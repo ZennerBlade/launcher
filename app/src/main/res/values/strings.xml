@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Obsidian Launcher</string>
+    <string name="accessibility_lock_desc">Allows double-tapping an empty Home screen area to turn off and lock the display without disabling fingerprint unlock.</string>
+</resources>

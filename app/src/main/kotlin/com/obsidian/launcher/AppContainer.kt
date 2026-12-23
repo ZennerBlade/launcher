@@ -1,0 +1,22 @@
+package com.obsidian.launcher
+
+import android.content.Context
+import com.obsidian.launcher.core.data.InstalledAppsRepository
+import com.obsidian.launcher.core.data.SettingsRepository
+import com.obsidian.launcher.core.data.WorkspaceRepository
+import com.obsidian.launcher.core.icons.IconResolver
+import com.obsidian.launcher.core.smarthome.WizLightController
+import com.obsidian.launcher.core.widgets.LauncherWidgetHost
+
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val appsRepository: InstalledAppsRepository by lazy { InstalledAppsRepository(appContext) }
+    val settingsRepository: SettingsRepository by lazy { SettingsRepository(appContext) }
+    val wizLightController: WizLightController by lazy { WizLightController(appContext) }
+    val widgetHost: LauncherWidgetHost by lazy { LauncherWidgetHost(appContext, hostId = 1024) }
+    val workspaceRepository: WorkspaceRepository by lazy {
+        WorkspaceRepository(appContext, appsRepository, settingsRepository, widgetHost)
+    }
+    val iconResolver: IconResolver by lazy { IconResolver(appContext, appsRepository) }
+}

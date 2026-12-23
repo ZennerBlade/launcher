@@ -1,0 +1,865 @@
+package com.obsidian.launcher.feature.drawer
+
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import com.obsidian.launcher.core.icons.IconResolver
+import com.obsidian.launcher.core.model.AppEntry
+import com.obsidian.launcher.core.model.ComponentKey
+import com.obsidian.launcher.core.model.LauncherSettings
+import com.obsidian.launcher.ui.components.ObsidianCircleIconButton
+import com.obsidian.launcher.ui.components.ObsidianPillChip
+import com.obsidian.launcher.ui.components.ObsidianSearchPill
+import com.obsidian.launcher.ui.components.opticalEdgeFade
+import com.obsidian.launcher.ui.components.rememberOverlayProgressDecay
+import com.obsidian.launcher.ui.glass.GlassColors
+import com.obsidian.launcher.ui.glass.LauncherIcons
+import com.obsidian.launcher.ui.glass.SpotlightContextMenuOverlay
+import com.obsidian.launcher.ui.glass.SpotlightMenuAction
+import com.obsidian.launcher.ui.glass.homeBackdropBlur
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private sealed interface DrawerGridRow {
+    val key: String
+
+    data class SectionHeader(val letter: Char) : DrawerGridRow {
+        override val key: String = "header_$letter"
+    }
+
+    data class AppRow(val app: AppEntry) : DrawerGridRow {
+        override val key: String = app.key.toStorageString()
+    }
+}
+
+private data class AppContextTarget(
+    val app: AppEntry,
+    val boundsInHost: Rect
+)
+
+/**
+ * Smoked Obsidian Double-Bezel App Drawer sheet hosting:
+ * - 1:1 vertical drag-down collapse (handle + NestedScrollConnection) and Close button
+ * - Two-tab HorizontalPager (`Remaining` vs `All Apps`) with fluid [DrawerTabSwitcher]
+ * - Bottom-thumb or top-header frosted Search Pill
+ * - Right-edge Wave-to-Bubble [AlphabetFastScroller]
+ * - Single-RenderNode Depth-of-Field [SpotlightGridOverlay]
+ * - Compact frosted [GlassPopupCard] on app long-press (`Place on Home` / `App Info`)
+ *
+ * Contract:
+ * - [onSheetProgressDrag] receives the updated clamped target `sheetProgress` in `0f..1f`.
+ * - [onSheetDragEnd] receives vertical release velocity in `px/s` (`> 0f` = downward toward close).
+ */
+@Composable
+fun DrawerSheetHost(
+    sheetProgressProvider: () -> Float,
+    allApps: List<AppEntry>,
+    placedKeys: Set<ComponentKey>,
+    settings: LauncherSettings,
+    iconResolver: IconResolver,
+    isExternalDragActive: Boolean = false,
+    sheetHeightOverridePx: Float = 0f,
+    onSheetProgressDrag: (Float) -> Unit,
+    onSheetDragEnd: (Float) -> Unit,
+    onLaunchApp: (AppEntry) -> Unit,
+    onPlaceOnHome: (AppEntry) -> Unit,
+    onAddToShelf: (AppEntry) -> Unit = {},
+    onAppInfo: (AppEntry) -> Unit,
+    canUninstallApp: (AppEntry) -> Boolean = { false },
+    onUninstallApp: (AppEntry) -> Unit = {},
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+
+    var searchQuery by remember { mutableStateOf("") }
+    var activeScrubLetter by remember { mutableStateOf<Char?>(null) }
+    var lastScrubLetter by remember { mutableStateOf<Char?>(null) }
+    var contextTarget by remember { mutableStateOf<AppContextTarget?>(null) }
+
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+
+    val remainingGridState = rememberLazyGridState()
+    val allAppsGridState = rememberLazyGridState()
+
+    LaunchedEffect(pagerState.currentPage) {
+        activeScrubLetter = null
+    }
+
+    LaunchedEffect(activeScrubLetter) {
+        if (activeScrubLetter != null) {
+            lastScrubLetter = activeScrubLetter
+        }
+    }
+
+    val enterBlurSpec = remember { spring<Float>(dampingRatio = 0.9f, stiffness = 520f) }
+    val exitBlurSpec = remember { spring<Float>(dampingRatio = 1f, stiffness = 260f) }
+    val blurProgressState = animateFloatAsState(
+        targetValue = if (activeScrubLetter != null) 1f else 0f,
+        animationSpec = if (activeScrubLetter != null) enterBlurSpec else exitBlurSpec,
+        label = "drawerSpotlightBlur"
+    )
+
+    val remainingBase = remember(allApps, placedKeys) {
+        allApps.filterNot { it.key in placedKeys }
+    }
+    val remainingFiltered = remember(remainingBase, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) remainingBase else remainingBase.filter { it.label.contains(q, ignoreCase = true) }
+    }
+    val allFiltered = remember(allApps, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) allApps else allApps.filter { it.label.contains(q, ignoreCase = true) }
+    }
+
+    val remainingRows = remember(remainingFiltered) {
+        remainingFiltered.map { DrawerGridRow.AppRow(it) }
+    }
+    val allAppsRows = remember(allFiltered, searchQuery) {
+        if (searchQuery.isNotBlank()) {
+            allFiltered.map { DrawerGridRow.AppRow(it) }
+        } else {
+            buildList<DrawerGridRow>(allFiltered.size + 26) {
+                var prevLetter: Char? = null
+                for (app in allFiltered) {
+                    if (app.sortLetter != prevLetter) {
+                        add(DrawerGridRow.SectionHeader(app.sortLetter))
+                        prevLetter = app.sortLetter
+                    }
+                    add(DrawerGridRow.AppRow(app))
+                }
+            }
+        }
+    }
+
+    val activeSections = remember(pagerState.currentPage, remainingFiltered, allFiltered) {
+        val source = if (pagerState.currentPage == 0) remainingFiltered else allFiltered
+        source.map { it.sortLetter }.distinct()
+    }
+
+    var sheetHeightPx by remember { mutableFloatStateOf(if (sheetHeightOverridePx > 0f) sheetHeightOverridePx else 1800f) }
+    val effectiveSheetHeightPx = if (sheetHeightOverridePx > 0f) sheetHeightOverridePx else sheetHeightPx
+    val hostCoordinatesHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
+
+    val currentProgressProvider by rememberUpdatedState(sheetProgressProvider)
+    val currentSheetHeightPx by rememberUpdatedState(effectiveSheetHeightPx)
+    val currentOnDrag by rememberUpdatedState(onSheetProgressDrag)
+    val currentOnDragEnd by rememberUpdatedState(onSheetDragEnd)
+
+    val drawerNestedScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                val p = currentProgressProvider()
+                if (p < 0.999f && available.y != 0f) {
+                    val h = currentSheetHeightPx.coerceAtLeast(1f)
+                    val deltaProgress = -available.y / h
+                    val next = (p + deltaProgress).coerceIn(0f, 1f)
+                    val consumedProgress = next - p
+                    val consumedY = -consumedProgress * h
+                    currentOnDrag(next)
+                    return Offset(0f, consumedY)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f) {
+                    val h = currentSheetHeightPx.coerceAtLeast(1f)
+                    val next = (currentProgressProvider() - available.y / h).coerceIn(0f, 1f)
+                    currentOnDrag(next)
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (currentProgressProvider() < 0.999f) {
+                    currentOnDragEnd(available.y)
+                    return Velocity(0f, available.y)
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
+    val openContextForApp: (AppEntry, LayoutCoordinates) -> Unit = { app, cellCoords ->
+        val rootCoords = hostCoordinatesHolder[0]
+        if (rootCoords != null && rootCoords.isAttached && cellCoords.isAttached) {
+            focusManager.clearFocus()
+            contextTarget = AppContextTarget(
+                app = app,
+                boundsInHost = rootCoords.localBoundingBoxOf(cellCoords, clipBounds = false)
+            )
+        }
+    }
+
+    val density = LocalDensity.current
+    val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomBarInsets = WindowInsets.navigationBars.union(WindowInsets.ime)
+    val bottomInsetDp = bottomBarInsets.asPaddingValues().calculateBottomPadding()
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+
+    LaunchedEffect(isImeVisible, searchQuery.isNotBlank(), activeSections.isEmpty()) {
+        if (isImeVisible || searchQuery.isNotBlank() || activeSections.isEmpty()) {
+            activeScrubLetter = null
+        }
+    }
+
+    BackHandler(enabled = searchQuery.isNotEmpty() && contextTarget == null) {
+        searchQuery = ""
+        focusManager.clearFocus()
+    }
+
+    val maxTravelPx = with(density) { 140.dp.toPx() }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords -> hostCoordinatesHolder[0] = coords }
+            .onSizeChanged { size ->
+                if (size.height > 0) sheetHeightPx = size.height.toFloat()
+            }
+    ) {
+        // Layer 0: Full-screen translucent smoked obsidian backdrop (wallpaper breathes through softly)
+        val backdropInteraction = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = (sheetProgressProvider() / 0.35f).coerceIn(0f, 1f) }
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color(0xD90A0A0B),
+                        0.50f to Color(0xCC0D0D0E),
+                        1.0f to Color(0xE0080809)
+                    )
+                )
+                .then(
+                    if (!isExternalDragActive) {
+                        Modifier.clickable(
+                            interactionSource = backdropInteraction,
+                            indication = null,
+                            onClick = {}
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+        )
+
+        val drawerBackdropLayer = rememberGraphicsLayer()
+        val backdropCoordsHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
+        val backdropTrigger: () -> Int = {
+            (remainingGridState.firstVisibleItemIndex * 7919) xor
+                remainingGridState.firstVisibleItemScrollOffset xor
+                (allAppsGridState.firstVisibleItemIndex * 65537) xor
+                (allAppsGridState.firstVisibleItemScrollOffset shl 8) xor
+                ((pagerState.currentPageOffsetFraction * 1000f).toInt() shl 4) xor
+                (searchQuery.hashCode() shl 2) xor
+                (if (isImeVisible) 0x101 else 0)
+        }
+
+        val contextMenuProgress = remember { mutableFloatStateOf(0f) }
+        rememberOverlayProgressDecay(
+            isClosed = contextTarget == null,
+            progress = contextMenuProgress
+        )
+
+        // Foreground Full-Bleed Drawer Content Stack
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val p = sheetProgressProvider().coerceIn(0f, 1f)
+                    translationY = maxTravelPx * (1f - p)
+                    alpha = ((p - 0.08f) / 0.65f).coerceIn(0f, 1f)
+                    val s = lerp(0.96f, 1f, p)
+                    scaleX = s
+                    scaleY = s
+                }
+                .homeBackdropBlur(
+                    progressProvider = { contextMenuProgress.floatValue },
+                    maxBlurDp = 18.dp,
+                    maxScaleDelta = 0.04f
+                )
+        ) {
+            // Layer 1 (recorded into drawerBackdropLayer): Full-height grid + soft smoked base
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { backdropCoordsHolder[0] = it }
+                    .drawWithContent {
+                        drawerBackdropLayer.record {
+                            this@drawWithContent.drawContent()
+                        }
+                        drawLayer(drawerBackdropLayer)
+                    }
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = activeScrubLetter == null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .opticalEdgeFade(
+                            topZeroDp = statusBarTopDp + 4.dp,
+                            topFullDp = statusBarTopDp + 22.dp,
+                            bottomFullInsetDp = bottomInsetDp + (if (settings.searchAtBottom) 70.dp else 28.dp),
+                            bottomZeroInsetDp = bottomInsetDp + (if (settings.searchAtBottom) 36.dp else 8.dp)
+                        )
+                ) { pageIndex ->
+                    val rows = if (pageIndex == 0) remainingRows else allAppsRows
+                    val gridState = if (pageIndex == 0) remainingGridState else allAppsGridState
+                    val isCurrentPage = pagerState.currentPage == pageIndex
+
+                    DrawerGridTabPage(
+                        pageIndex = pageIndex,
+                        rows = rows,
+                        gridState = gridState,
+                        isCurrentPage = isCurrentPage,
+                        searchQuery = searchQuery,
+                        activeScrubLetter = if (isCurrentPage) activeScrubLetter else null,
+                        spotlightLetter = if (isCurrentPage) (activeScrubLetter ?: lastScrubLetter) else null,
+                        blurProgressProvider = if (isCurrentPage) ({ blurProgressState.value }) else ({ 0f }),
+                        hiddenContextKey = contextTarget?.app?.key,
+                        settings = settings,
+                        iconResolver = iconResolver,
+                        nestedScrollConnection = drawerNestedScroll,
+                        topPadding = statusBarTopDp + (if (settings.searchAtBottom) 76.dp else 134.dp),
+                        bottomPadding = bottomInsetDp + (if (settings.searchAtBottom) 88.dp else 28.dp),
+                        onLaunchApp = onLaunchApp,
+                        onLongPressApp = openContextForApp,
+                        onSwitchToAllApps = {
+                            scope.launch { pagerState.animateScrollToPage(1) }
+                        }
+                    )
+                }
+            }
+
+            // Minimal status-bar readability mask & solid cap strictly behind bottom inset (IME / nav bar)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(statusBarTopDp + 16.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color(0xD909090A),
+                            1.0f to Color.Transparent
+                        )
+                    )
+            )
+            if (settings.searchAtBottom && bottomInsetDp > 0.dp) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(bottomInsetDp)
+                        .background(Color(0xF0080809))
+                )
+            }
+
+            // Layer 3: Floating Top Header (Segmented Tab Switcher + Gear only; drag down to close)
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = 10.dp, start = 16.dp, end = 16.dp)
+                    .pointerInput(Unit) {
+                        var cumulativeY = 0f
+                        val tracker = VelocityTracker()
+                        detectVerticalDragGestures(
+                            onDragStart = {
+                                cumulativeY = 0f
+                                tracker.resetTracking()
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                cumulativeY += dragAmount
+                                tracker.addPosition(change.uptimeMillis, Offset(0f, cumulativeY))
+                                val h = currentSheetHeightPx.coerceAtLeast(1f)
+                                val next = (currentProgressProvider() - dragAmount / h).coerceIn(0f, 1f)
+                                currentOnDrag(next)
+                            },
+                            onDragEnd = {
+                                currentOnDragEnd(tracker.calculateVelocity().y)
+                            },
+                            onDragCancel = {
+                                currentOnDragEnd(0f)
+                            }
+                        )
+                    }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DrawerTabSwitcher(
+                        pagerProgressProvider = {
+                            (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                        },
+                        remainingCount = remainingBase.size,
+                        allCount = allApps.size,
+                        onSelectTab = { target ->
+                            scope.launch { pagerState.animateScrollToPage(target) }
+                        },
+                        backdropLayer = drawerBackdropLayer,
+                        backdropCoordsProvider = { backdropCoordsHolder[0] },
+                        backdropTrigger = backdropTrigger,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    ObsidianCircleIconButton(
+                        contentDescription = "System Settings",
+                        icon = LauncherIcons.Settings,
+                        visualSize = 44.dp,
+                        iconSize = 19.dp,
+                        backdropLayer = drawerBackdropLayer,
+                        backdropCoordsProvider = { backdropCoordsHolder[0] },
+                        backdropTrigger = backdropTrigger,
+                        onClick = onOpenSettings
+                    )
+                }
+
+                if (!settings.searchAtBottom) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    ObsidianSearchPill(
+                        query = searchQuery,
+                        placeholder = if (pagerState.currentPage == 0) {
+                            "Search Remaining..."
+                        } else {
+                            "Search All Apps..."
+                        },
+                        onQueryChange = { searchQuery = it },
+                        onSubmit = {
+                            val list = if (pagerState.currentPage == 0) remainingFiltered else allFiltered
+                            list.firstOrNull()?.let(onLaunchApp)
+                        },
+                        backdropLayer = drawerBackdropLayer,
+                        backdropCoordsProvider = { backdropCoordsHolder[0] },
+                        backdropTrigger = backdropTrigger,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // Layer 4: Seamless Right-Edge Morphing A-Z Scroller
+            if (activeSections.isNotEmpty() && searchQuery.isBlank() && !isImeVisible) {
+                AlphabetFastScroller(
+                    sections = activeSections,
+                    activeLetter = activeScrubLetter,
+                    onScrubLetter = { letter ->
+                        activeScrubLetter = letter
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .padding(
+                            top = statusBarTopDp + 52.dp,
+                            bottom = navBarBottomDp + (if (settings.searchAtBottom) 56.dp else 12.dp)
+                        )
+                )
+            }
+
+            // Layer 5: Floating Liquid Glass Bottom Search Pill
+            if (settings.searchAtBottom) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(bottomBarInsets)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    ObsidianSearchPill(
+                        query = searchQuery,
+                        placeholder = if (pagerState.currentPage == 0) {
+                            "Search Remaining..."
+                        } else {
+                            "Search All Apps..."
+                        },
+                        onQueryChange = { searchQuery = it },
+                        onSubmit = {
+                            val list = if (pagerState.currentPage == 0) remainingFiltered else allFiltered
+                            list.firstOrNull()?.let(onLaunchApp)
+                        },
+                        backdropLayer = drawerBackdropLayer,
+                        backdropCoordsProvider = { backdropCoordsHolder[0] },
+                        backdropTrigger = backdropTrigger,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // Unified Spotlight Context Menu Overlay
+        val activePopup = contextTarget
+        if (activePopup != null) {
+            val canUninstall = remember(activePopup.app.key) { canUninstallApp(activePopup.app) }
+            val actions = remember(activePopup.app.key, canUninstall) {
+                buildList {
+                    add(SpotlightMenuAction("place_home", "Place on Home", LauncherIcons.HomeGlyph))
+                    add(SpotlightMenuAction("add_shelf", "Add to Shelf", LauncherIcons.LayersStack))
+                    add(SpotlightMenuAction("info", "App Info", LauncherIcons.InfoCircle))
+                    if (canUninstall) {
+                        add(SpotlightMenuAction("uninstall", "Uninstall", LauncherIcons.TrashBin, isDestructive = true))
+                    }
+                }
+            }
+            val drawerMenuTint = remember {
+                Brush.verticalGradient(listOf(Color(0xB4141419), Color(0xC20C0C10)))
+            }
+            SpotlightContextMenuOverlay(
+                anchorBounds = activePopup.boundsInHost,
+                actions = actions,
+                externalProgress = contextMenuProgress,
+                anchorIsRootCoords = false,
+                scrimAlpha = 0.48f,
+                backdropLayer = drawerBackdropLayer,
+                backdropTrigger = backdropTrigger,
+                backdropBlurRadius = 26.dp,
+                backdropOcclusionColor = Color(0xB80A0A0E),
+                tintBrush = drawerMenuTint,
+                onActionClick = { action ->
+                    val app = activePopup.app
+                    contextTarget = null
+                    when (action.id) {
+                        "place_home" -> onPlaceOnHome(app)
+                        "add_shelf" -> onAddToShelf(app)
+                        "info" -> onAppInfo(app)
+                        "uninstall" -> onUninstallApp(app)
+                    }
+                },
+                onDismiss = { contextTarget = null }
+            ) {
+                DrawerAppCell(
+                    app = activePopup.app,
+                    settings = settings,
+                    iconResolver = iconResolver,
+                    onClick = {},
+                    onLongClick = null,
+                    elevatedLabelShadow = true
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerGridTabPage(
+    pageIndex: Int,
+    rows: List<DrawerGridRow>,
+    gridState: LazyGridState,
+    isCurrentPage: Boolean,
+    searchQuery: String,
+    activeScrubLetter: Char?,
+    spotlightLetter: Char?,
+    blurProgressProvider: () -> Float,
+    hiddenContextKey: ComponentKey? = null,
+    settings: LauncherSettings,
+    iconResolver: IconResolver,
+    nestedScrollConnection: NestedScrollConnection,
+    topPadding: Dp,
+    bottomPadding: Dp,
+    onLaunchApp: (AppEntry) -> Unit,
+    onLongPressApp: (AppEntry, LayoutCoordinates) -> Unit,
+    onSwitchToAllApps: () -> Unit
+) {
+    // Only scroll when matching app is outside the comfortable [12%, 76%] viewport band to stop scrub flicker
+    LaunchedEffect(activeScrubLetter, isCurrentPage, rows) {
+        if (!isCurrentPage || activeScrubLetter == null) return@LaunchedEffect
+        val layoutInfo = gridState.layoutInfo
+        val viewportH = layoutInfo.viewportSize.height.toFloat()
+        if (viewportH > 0f) {
+            val matchingKeys = buildSet {
+                for (row in rows) {
+                    if (row is DrawerGridRow.AppRow && row.app.sortLetter == activeScrubLetter) {
+                        add(row.key)
+                    }
+                }
+            }
+            val alreadyInSafeBand = layoutInfo.visibleItemsInfo.any { info ->
+                val visualTop = info.offset.y + layoutInfo.beforeContentPadding
+                info.key in matchingKeys &&
+                    visualTop >= viewportH * 0.12f &&
+                    (visualTop + info.size.height) <= viewportH * 0.76f
+            }
+            if (alreadyInSafeBand) return@LaunchedEffect
+        }
+        val targetIndex = rows.indexOfFirst { row ->
+            when (row) {
+                is DrawerGridRow.SectionHeader -> row.letter == activeScrubLetter
+                is DrawerGridRow.AppRow -> row.app.sortLetter == activeScrubLetter
+            }
+        }
+        if (targetIndex >= 0) {
+            val safeZoneOffset = if (viewportH > 0f) -(viewportH * 0.26f).roundToInt() else 0
+            gridState.scrollToItem(targetIndex, safeZoneOffset)
+        }
+    }
+
+    val isSpotlightActive by remember { derivedStateOf { blurProgressProvider() > 0.01f } }
+    val matchingByKey = remember(rows, spotlightLetter, isSpotlightActive) {
+        if (!isSpotlightActive || spotlightLetter == null) {
+            emptyMap()
+        } else {
+            buildMap<Any, AppEntry> {
+                for (row in rows) {
+                    if (row is DrawerGridRow.AppRow && row.app.sortLetter == spotlightLetter) {
+                        put(row.key, row.app)
+                    }
+                }
+            }
+        }
+    }
+    val overlayVisibleKeys by remember(gridState, matchingByKey) {
+        derivedStateOf {
+            if (matchingByKey.isEmpty()) {
+                emptySet()
+            } else {
+                buildSet {
+                    for (info in gridState.layoutInfo.visibleItemsInfo) {
+                        if (info.key in matchingByKey) add(info.key)
+                    }
+                }
+            }
+        }
+    }
+
+    val cols = settings.cols.coerceIn(4, 6)
+    val gridContentStartPadding = 16.dp
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (rows.isEmpty()) {
+            DrawerEmptyState(
+                isRemainingTab = pageIndex == 0,
+                searchQuery = searchQuery,
+                onSwitchToAllApps = onSwitchToAllApps,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        } else {
+            val gridBlurCache = remember { arrayOfNulls<Pair<Float, androidx.compose.ui.graphics.RenderEffect>>(1) }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(cols),
+                state = gridState,
+                contentPadding = PaddingValues(
+                    start = gridContentStartPadding,
+                    end = 34.dp,
+                    top = topPadding,
+                    bottom = bottomPadding
+                ),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(nestedScrollConnection)
+                    .graphicsLayer {
+                        val bp = blurProgressProvider()
+                        if (bp > 0.01f) {
+                            val q = ((20.dp.toPx() * bp) * 2f).toInt() * 0.5f
+                            val radiusPx = q.coerceAtLeast(0.5f)
+                            val cached = gridBlurCache[0]
+                            val effect = if (cached != null && cached.first == radiusPx) {
+                                cached.second
+                            } else {
+                                RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
+                                    .asComposeRenderEffect()
+                                    .also { gridBlurCache[0] = radiusPx to it }
+                            }
+                            renderEffect = effect
+                            alpha = lerp(1f, 0.20f, bp)
+                            val s = lerp(1f, 0.93f, bp)
+                            scaleX = s
+                            scaleY = s
+                        } else {
+                            renderEffect = null
+                            alpha = 1f
+                            scaleX = 1f
+                            scaleY = 1f
+                        }
+                    }
+            ) {
+                items(
+                    items = rows,
+                    key = { it.key },
+                    contentType = { row ->
+                        when (row) {
+                            is DrawerGridRow.SectionHeader -> "header"
+                            is DrawerGridRow.AppRow -> "app"
+                        }
+                    },
+                    span = { row ->
+                        when (row) {
+                            is DrawerGridRow.SectionHeader -> GridItemSpan(maxLineSpan)
+                            is DrawerGridRow.AppRow -> GridItemSpan(1)
+                        }
+                    }
+                ) { row ->
+                    when (row) {
+                        is DrawerGridRow.SectionHeader -> {
+                            Text(
+                                text = row.letter.toString(),
+                                color = Color.White.copy(alpha = 0.28f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 6.dp, top = 6.dp, bottom = 2.dp)
+                            )
+                        }
+
+                        is DrawerGridRow.AppRow -> {
+                            DrawerAppCell(
+                                app = row.app,
+                                settings = settings,
+                                iconResolver = iconResolver,
+                                onClick = { onLaunchApp(row.app) },
+                                onLongClick = { coords -> onLongPressApp(row.app, coords) },
+                                modifier = Modifier.graphicsLayer {
+                                    val hideInBlurLayer = (isSpotlightActive && row.key in overlayVisibleKeys) ||
+                                        row.app.key == hiddenContextKey
+                                    alpha = if (hideInBlurLayer) 0f else 1f
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isSpotlightActive && matchingByKey.isNotEmpty()) {
+                SpotlightGridOverlay(
+                    gridState = gridState,
+                    matchingByKey = matchingByKey,
+                    spotlightProgressProvider = blurProgressProvider,
+                    contentStartPadding = gridContentStartPadding,
+                    gridScale = 1f,
+                    settings = settings,
+                    iconResolver = iconResolver,
+                    onLaunchApp = onLaunchApp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerEmptyState(
+    isRemainingTab: Boolean,
+    searchQuery: String,
+    onSwitchToAllApps: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = when {
+                searchQuery.isNotBlank() -> "No apps matching \"$searchQuery\""
+                isRemainingTab -> "Everything is on Home"
+                else -> "No apps found"
+            },
+            color = GlassColors.TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+        if (isRemainingTab && searchQuery.isBlank()) {
+            Text(
+                text = "All installed apps are already placed on your Home pages or Dock.",
+                color = GlassColors.TextSecondary,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            ObsidianPillChip(
+                label = "Browse All Apps",
+                accent = true,
+                onClick = onSwitchToAllApps,
+                modifier = Modifier.heightIn(min = 48.dp)
+            )
+        }
+    }
+}
