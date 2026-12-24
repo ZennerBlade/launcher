@@ -110,7 +110,7 @@ data class LauncherSettings(
     val doubleTapLock: Boolean = true,
     val defaultHomePageId: Int = 0,
     val activeThemeId: String = ThemeRegistry.DEFAULT_THEME_ID,
-    val themeShelfSurface: String = "clear",
+    val themeGlassFrost: Float = 0.0f,
     val themeGlassPolarity: String = "auto",
     val badgeStyle: String = "count"
 )

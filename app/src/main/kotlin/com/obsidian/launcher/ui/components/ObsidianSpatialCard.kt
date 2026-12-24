@@ -23,6 +23,7 @@ import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 fun ObsidianSpatialCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = LocalLauncherTheme.current.surfaces.spatialCornerRadius,
+    stackedOnGlass: Boolean = false,
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -42,10 +43,11 @@ fun ObsidianSpatialCard(
             modifier = modifier
                 .thickMoldedGlass(
                     cornerRadius = cornerRadius,
-                    isFrosted = surfaces.isFrostedGlass,
+                    frostLevel = if (stackedOnGlass) 1f else surfaces.glassFrostLevel,
                     isLight = surfaces.isLightGlass,
                     subtle = false,
-                    useBackdropRefraction = true
+                    useBackdropRefraction = true,
+                    stackedOnGlass = stackedOnGlass
                 )
                 .clip(shape),
             contentAlignment = contentAlignment,

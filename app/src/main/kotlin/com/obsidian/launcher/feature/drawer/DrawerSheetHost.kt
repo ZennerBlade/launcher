@@ -1,5 +1,7 @@
 package com.obsidian.launcher.feature.drawer
 
+import android.graphics.Paint as AndroidPaint
+import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import androidx.activity.compose.BackHandler
@@ -52,14 +54,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -96,6 +101,7 @@ import com.obsidian.launcher.ui.glass.SpotlightMenuAction
 import com.obsidian.launcher.ui.glass.SpotlightShortcutItem
 import com.obsidian.launcher.ui.glass.homeBackdropBlur
 import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassBackdrop
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -312,6 +318,9 @@ fun DrawerSheetHost(
             }
     ) {
         val drawerSurfaces = LocalLauncherTheme.current.surfaces
+        val thickGlassBackdrop = LocalThickGlassBackdrop.current
+        val wallpaperPaint = remember { AndroidPaint(AndroidPaint.FILTER_BITMAP_FLAG) }
+        val wallpaperDestRect = remember { RectF() }
         val drawerBgBrush = remember(
             drawerSurfaces.drawerBgTop,
             drawerSurfaces.drawerBgMid,
@@ -328,6 +337,27 @@ fun DrawerSheetHost(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = (sheetProgressProvider() / 0.35f).coerceIn(0f, 1f) }
+                .drawBehind {
+                    val frostedBmp = if (drawerSurfaces.useThickMoldedGlass) thickGlassBackdrop?.frostedBitmap else null
+                    if (frostedBmp != null && thickGlassBackdrop != null) {
+                        val screenW = thickGlassBackdrop.screenWidthPx.coerceAtLeast(1f)
+                        val screenH = thickGlassBackdrop.screenHeightPx.coerceAtLeast(1f)
+                        val bmpW = frostedBmp.width.toFloat().coerceAtLeast(1f)
+                        val bmpH = frostedBmp.height.toFloat().coerceAtLeast(1f)
+                        val cropScale = maxOf(screenW / bmpW, screenH / bmpH)
+                        val cropOffX = (screenW - bmpW * cropScale) * 0.5f
+                        val cropOffY = (screenH - bmpH * cropScale) * 0.5f
+                        wallpaperDestRect.set(
+                            cropOffX,
+                            cropOffY,
+                            cropOffX + bmpW * cropScale,
+                            cropOffY + bmpH * cropScale
+                        )
+                        drawIntoCanvas { canvas ->
+                            canvas.nativeCanvas.drawBitmap(frostedBmp, null, wallpaperDestRect, wallpaperPaint)
+                        }
+                    }
+                }
                 .background(drawerBgBrush)
                 .then(
                     if (!isExternalDragActive) {

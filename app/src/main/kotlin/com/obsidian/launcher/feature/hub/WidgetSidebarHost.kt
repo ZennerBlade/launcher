@@ -1,6 +1,8 @@
 package com.obsidian.launcher.feature.hub
 
 import android.appwidget.AppWidgetProviderInfo
+import android.graphics.Paint as AndroidPaint
+import android.graphics.RectF
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -55,10 +57,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.boundsInRoot
@@ -89,6 +93,7 @@ import com.obsidian.launcher.ui.glass.SpotlightContextMenuOverlay
 import com.obsidian.launcher.ui.glass.SpotlightMenuAction
 import com.obsidian.launcher.ui.glass.homeBackdropBlur
 import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassBackdrop
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -158,6 +163,9 @@ fun WidgetSidebarHost(
     val view = LocalView.current
     val viewConfig = LocalViewConfiguration.current
     val surfaces = LocalLauncherTheme.current.surfaces
+    val thickGlassBackdrop = LocalThickGlassBackdrop.current
+    val wallpaperPaint = remember { AndroidPaint(AndroidPaint.FILTER_BITMAP_FLAG) }
+    val wallpaperDestRect = remember { RectF() }
     val sidebarBlurEffect = remember(density, surfaces.sidebarBlurRadius) {
         val r = with(density) { surfaces.sidebarBlurRadius.toPx().coerceAtLeast(0.5f) }
         BlurEffect(r, r, TileMode.Clamp)
@@ -457,6 +465,25 @@ fun WidgetSidebarHost(
                         val p = currentProgress().coerceIn(0f, 1f)
                         if (p > 0.002f) {
                             translate(left = (1f - p) * size.width, top = -sidebarTopPx) {
+                                val clearBmp = thickGlassBackdrop?.clearBitmap
+                                if (clearBmp != null && thickGlassBackdrop != null) {
+                                    val screenW = thickGlassBackdrop.screenWidthPx.coerceAtLeast(1f)
+                                    val screenH = thickGlassBackdrop.screenHeightPx.coerceAtLeast(1f)
+                                    val bmpW = clearBmp.width.toFloat().coerceAtLeast(1f)
+                                    val bmpH = clearBmp.height.toFloat().coerceAtLeast(1f)
+                                    val cropScale = maxOf(screenW / bmpW, screenH / bmpH)
+                                    val cropOffX = (screenW - bmpW * cropScale) * 0.5f
+                                    val cropOffY = (screenH - bmpH * cropScale) * 0.5f
+                                    wallpaperDestRect.set(
+                                        cropOffX,
+                                        cropOffY,
+                                        cropOffX + bmpW * cropScale,
+                                        cropOffY + bmpH * cropScale
+                                    )
+                                    drawIntoCanvas { canvas ->
+                                        canvas.nativeCanvas.drawBitmap(clearBmp, null, wallpaperDestRect, wallpaperPaint)
+                                    }
+                                }
                                 drawLayer(homeBackdropLayer)
                             }
                         }

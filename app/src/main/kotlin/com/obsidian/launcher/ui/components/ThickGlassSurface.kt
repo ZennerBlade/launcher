@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -33,26 +34,30 @@ import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassMotion
 import com.obsidian.launcher.ui.theme.thickglass.ThickGlassBackdropState
 
 /**
- * Full optical molded thick glass AGSL shader sampling the real active ColorOS System Wallpaper:
- * - Snell's-law curved bevel refraction + convex slab lensing
- * - 5-tap optical lens micro-diffusion in Clear Glass mode
- * - Silky ~55px pre-blurred sampling + luminous chroma lift in Frosted Acrylic mode
- * - Subtle outer chromatic prism dispersion along the curved bevel
- * - Exponentially feathered top sheen, dark TIR internal thickness groove,
- *   paper-thin directional Fresnel specular lip, swipe tilt, and unlock glint sweep.
+ * Full optical molded thick glass AGSL shader sampling a 3-mip pyramid of the real active
+ * ColorOS System Wallpaper (`clear` -> `soft` ~18px -> `frosted` ~55px) for smooth continuous
+ * frost-level control with zero shader rebuilds and zero sharp double-image artifacts.
  */
 private const val MOLDED_GLASS_AGSL = """
-    uniform shader wallpaper;
+    uniform shader wallpaperClear;
+    uniform shader wallpaperSoft;
+    uniform shader wallpaperFrosted;
+    uniform float2 cropOffsetClear;
+    uniform float cropScaleClear;
+    uniform float2 bmpSizeClear;
+    uniform float2 cropOffsetSoft;
+    uniform float cropScaleSoft;
+    uniform float2 bmpSizeSoft;
+    uniform float2 cropOffsetFrosted;
+    uniform float cropScaleFrosted;
+    uniform float2 bmpSizeFrosted;
     uniform float2 resolution;
     uniform float2 surfaceOrigin;
-    uniform float2 cropOffset;
-    uniform float cropScale;
-    uniform float2 bmpSize;
     uniform float cornerRadius;
     uniform float bevelWidth;
     uniform float refractionPx;
     uniform float dpPx;
-    uniform float isFrosted;
+    uniform float frostLevel;
     uniform float isLight;
     uniform float2 screenSize;
     uniform float lightSweep;
@@ -63,12 +68,22 @@ private const val MOLDED_GLASS_AGSL = """
         return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
     }
 
-    float2 sampleBmpCoord(float2 rootPos) {
-        float2 bmpPos = (rootPos - cropOffset) / max(cropScale, 1e-4);
-        return clamp(bmpPos, float2(0.0), bmpSize - float2(1.0));
+    float2 sampleCoord(float2 rootPos, float2 offset, float scale, float2 sz) {
+        float2 bmpPos = (rootPos - offset) / max(scale, 1e-4);
+        return clamp(bmpPos, float2(0.0), sz - float2(1.0));
+    }
+
+    float3 sampleClearTap(float2 rootPos, float spread) {
+        float3 c0 = float3(wallpaperClear.eval(sampleCoord(rootPos, cropOffsetClear, cropScaleClear, bmpSizeClear)).rgb);
+        float3 s1 = float3(wallpaperClear.eval(sampleCoord(rootPos + float2(spread, spread), cropOffsetClear, cropScaleClear, bmpSizeClear)).rgb);
+        float3 s2 = float3(wallpaperClear.eval(sampleCoord(rootPos + float2(-spread, spread), cropOffsetClear, cropScaleClear, bmpSizeClear)).rgb);
+        float3 s3 = float3(wallpaperClear.eval(sampleCoord(rootPos + float2(spread, -spread), cropOffsetClear, cropScaleClear, bmpSizeClear)).rgb);
+        float3 s4 = float3(wallpaperClear.eval(sampleCoord(rootPos + float2(-spread, -spread), cropOffsetClear, cropScaleClear, bmpSizeClear)).rgb);
+        return 0.44 * c0 + 0.14 * (s1 + s2 + s3 + s4);
     }
 
     half4 main(float2 fragCoord) {
+        float f = clamp(frostLevel, 0.0, 1.0);
         float2 halfSize = resolution * 0.5;
         float r = clamp(cornerRadius, 0.0, min(halfSize.x, halfSize.y));
         float2 p = fragCoord - halfSize;
@@ -86,22 +101,25 @@ private const val MOLDED_GLASS_AGSL = """
 
         // Snell's-law curved bevel refraction + convex slab lensing
         float tSafe = max(t, 0.0001);
-        float2 lensedLocal = halfSize + p * mix(0.958, 0.980, isFrosted);
+        float2 lensedLocal = halfSize + p * mix(0.958, 0.980, f);
         float2 disp = -normal * (pow(tSafe, 1.80) * refractionPx);
         float2 baseRoot = surfaceOrigin + lensedLocal + disp;
 
         float3 rgb;
-        if (isFrosted >= 0.5) {
-            rgb = float3(wallpaper.eval(sampleBmpCoord(baseRoot)).rgb);
-        } else {
-            // 5-tap optical micro-diffusion so Clear Glass bends & softens sharp lines like real glass
+        if (f <= 0.001) {
             float spread = (2.6 + t * 4.0) * dpPx;
-            float3 c0 = float3(wallpaper.eval(sampleBmpCoord(baseRoot)).rgb);
-            float3 s1 = float3(wallpaper.eval(sampleBmpCoord(baseRoot + float2(spread, spread))).rgb);
-            float3 s2 = float3(wallpaper.eval(sampleBmpCoord(baseRoot + float2(-spread, spread))).rgb);
-            float3 s3 = float3(wallpaper.eval(sampleBmpCoord(baseRoot + float2(spread, -spread))).rgb);
-            float3 s4 = float3(wallpaper.eval(sampleBmpCoord(baseRoot + float2(-spread, -spread))).rgb);
-            rgb = 0.44 * c0 + 0.14 * (s1 + s2 + s3 + s4);
+            rgb = sampleClearTap(baseRoot, spread);
+        } else if (f < 0.45) {
+            float w = smoothstep(0.0, 0.45, f);
+            float spread = (2.6 + t * 4.0 + w * 5.4) * dpPx;
+            float3 clearCol = sampleClearTap(baseRoot, spread);
+            float3 softCol = float3(wallpaperSoft.eval(sampleCoord(baseRoot, cropOffsetSoft, cropScaleSoft, bmpSizeSoft)).rgb);
+            rgb = mix(clearCol, softCol, w);
+        } else {
+            float w = smoothstep(0.45, 1.0, f);
+            float3 softCol = float3(wallpaperSoft.eval(sampleCoord(baseRoot, cropOffsetSoft, cropScaleSoft, bmpSizeSoft)).rgb);
+            float3 frostCol = float3(wallpaperFrosted.eval(sampleCoord(baseRoot, cropOffsetFrosted, cropScaleFrosted, bmpSizeFrosted)).rgb);
+            rgb = mix(softCol, frostCol, w);
         }
 
         // Precompute unified diagonal unlock glint so bevel prism dispersion flares with the shine
@@ -117,29 +135,33 @@ private const val MOLDED_GLASS_AGSL = """
             unlockGlint = exp(-dist * dist) * fadeEnvelope;
         }
 
-        // Outer chromatic prism dispersion along curved bevel
+        // Outer chromatic prism dispersion along curved bevel using matching mip
         if (t > 0.30) {
             float chroma = (3.6 + abs(lightSweep) * 2.2 + unlockGlint * 4.0) * dpPx * (t * t);
-            float2 uvR = sampleBmpCoord(baseRoot + normal * chroma);
-            float2 uvB = sampleBmpCoord(baseRoot - normal * chroma);
-            rgb.r = float(wallpaper.eval(uvR).r);
-            rgb.b = float(wallpaper.eval(uvB).b);
+            float2 posR = baseRoot + normal * chroma;
+            float2 posB = baseRoot - normal * chroma;
+            if (f < 0.25) {
+                rgb.r = float(wallpaperClear.eval(sampleCoord(posR, cropOffsetClear, cropScaleClear, bmpSizeClear)).r);
+                rgb.b = float(wallpaperClear.eval(sampleCoord(posB, cropOffsetClear, cropScaleClear, bmpSizeClear)).b);
+            } else if (f < 0.70) {
+                rgb.r = float(wallpaperSoft.eval(sampleCoord(posR, cropOffsetSoft, cropScaleSoft, bmpSizeSoft)).r);
+                rgb.b = float(wallpaperSoft.eval(sampleCoord(posB, cropOffsetSoft, cropScaleSoft, bmpSizeSoft)).b);
+            } else {
+                rgb.r = float(wallpaperFrosted.eval(sampleCoord(posR, cropOffsetFrosted, cropScaleFrosted, bmpSizeFrosted)).r);
+                rgb.b = float(wallpaperFrosted.eval(sampleCoord(posB, cropOffsetFrosted, cropScaleFrosted, bmpSizeFrosted)).b);
+            }
         }
 
-        // Luminous chroma lift so refracted/blurred wallpaper colors glow cleanly through glass
+        // Luminous chroma lift smoothly scaled from Clear (1.20) to Frosted (1.32)
         float luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));
-        float satBoost = mix(1.20, 1.32, isFrosted);
+        float satBoost = mix(1.20, 1.32, f);
         rgb = mix(float3(luma), rgb, satBoost);
 
-        // Optical core fill: crystal transmission vs luminous satin frosted acrylic
-        if (isFrosted >= 0.5) {
-            float3 frostTone = mix(float3(0.10, 0.12, 0.17), float3(0.98, 0.97, 0.95), isLight);
-            float frostAmt = mix(0.16, 0.26, isLight);
-            rgb = mix(rgb, frostTone, frostAmt);
-        } else {
-            float veil = mix(0.03, 0.14, isLight);
-            rgb = mix(rgb, float3(1.0), veil);
-        }
+        // Smooth optical veil blend from Clear Glass white veil to Frosted Acrylic satin veil
+        float3 clearRgb = mix(rgb, float3(1.0), mix(0.03, 0.14, isLight));
+        float3 frostTone = mix(float3(0.10, 0.12, 0.17), float3(0.98, 0.97, 0.95), isLight);
+        float3 frostRgb = mix(rgb, frostTone, mix(0.16, 0.26, isLight));
+        rgb = mix(clearRgb, frostRgb, f);
 
         // Exponentially feathered top edge sheen (zero horizontal cut line)
         float ny = fragCoord.y / max(resolution.y, 1.0);
@@ -198,9 +220,10 @@ private const val TRANSLUCENT_MOLDED_GLASS_AGSL = """
     uniform float cornerRadius;
     uniform float bevelWidth;
     uniform float dpPx;
-    uniform float isFrosted;
+    uniform float frostLevel;
     uniform float isLight;
     uniform float subtle;
+    uniform float stacked;
     uniform float3 ambientTint;
     uniform float lightSweep;
     uniform float shimmerProgress;
@@ -217,6 +240,7 @@ private const val TRANSLUCENT_MOLDED_GLASS_AGSL = """
     }
 
     half4 main(float2 fragCoord) {
+        float f = clamp(frostLevel, 0.0, 1.0);
         float2 halfSize = resolution * 0.5;
         float r = clamp(cornerRadius, 0.0, min(halfSize.x, halfSize.y));
         float2 p = fragCoord - halfSize;
@@ -234,27 +258,27 @@ private const val TRANSLUCENT_MOLDED_GLASS_AGSL = """
         float ny = fragCoord.y / max(resolution.y, 1.0);
         float4 outCol = float4(0.0);
 
-        if (isFrosted >= 0.5) {
-            float3 frostRgb = mix(
-                mix(float3(0.08, 0.10, 0.14), ambientTint, 0.10),
-                float3(0.98, 0.97, 0.95),
-                isLight
-            );
-            float frostA = mix(mix(0.48, 0.36, ny), mix(0.72, 0.56, ny), isLight);
-            outCol = overPremul(outCol, frostRgb, frostA);
-        } else {
-            float3 clearRgb = mix(
-                mix(float3(0.08, 0.10, 0.14), ambientTint, 0.08),
-                float3(1.0),
-                isLight
-            );
-            float clearA = mix(
-                mix(0.14, 0.07, ny) * mix(1.0, 0.78, subtle),
-                mix(0.40, 0.18, ny),
-                isLight
-            );
-            outCol = overPremul(outCol, clearRgb, clearA);
-        }
+        float3 clearRgb = mix(
+            mix(float3(0.08, 0.10, 0.14), ambientTint, 0.08),
+            float3(1.0),
+            isLight
+        );
+        float clearA = mix(
+            mix(0.14, 0.07, ny) * mix(1.0, 0.78, subtle),
+            mix(0.40, 0.18, ny),
+            isLight
+        );
+        float3 frostRgb = mix(
+            mix(float3(0.08, 0.10, 0.14), ambientTint, 0.10),
+            float3(0.98, 0.97, 0.95),
+            isLight
+        );
+        float frostA = mix(
+            mix(mix(0.48, 0.36, ny), mix(0.72, 0.56, ny), isLight),
+            mix(mix(0.68, 0.58, ny), mix(0.84, 0.72, ny), isLight),
+            stacked
+        );
+        outCol = overPremul(outCol, mix(clearRgb, frostRgb, f), mix(clearA, frostA, f));
 
         float topSheen = exp(-ny * 5.0) * mix(0.10, 0.20, isLight);
         outCol = overPremul(outCol, float3(1.0), topSheen);
@@ -319,28 +343,38 @@ private const val TRANSLUCENT_MOLDED_GLASS_AGSL = """
 
 /**
  * True optical molded thick glass surface:
- * - Uses full [MOLDED_GLASS_AGSL] refraction + silky blur when a matching System Wallpaper
- *   bitmap is available via [LocalThickGlassBackdrop].
- * - Gracefully falls back to [TRANSLUCENT_MOLDED_GLASS_AGSL] otherwise so stale bitmaps
- *   are never refracted.
+ * - Uses full 3-mip [MOLDED_GLASS_AGSL] refraction + continuous frost blur when matching
+ *   System Wallpaper mipmaps are available via [LocalThickGlassBackdrop].
+ * - Gracefully falls back to [TRANSLUCENT_MOLDED_GLASS_AGSL] otherwise.
  * - For dimmed-overlay cards (e.g., [SettingsSheet]), pass `useBackdropRefraction = false`.
  */
 @Composable
 fun Modifier.thickMoldedGlass(
     cornerRadius: Dp,
-    isFrosted: Boolean,
+    frostLevel: Float,
     isLight: Boolean,
     subtle: Boolean = false,
-    useBackdropRefraction: Boolean = true
+    useBackdropRefraction: Boolean = true,
+    stackedOnGlass: Boolean = false
 ): Modifier {
+    val clampedFrost = frostLevel.coerceIn(0f, 1f)
     if (!useBackdropRefraction) {
         val shape = RoundedCornerShape(cornerRadius)
-        val fillBrush = remember(isLight, isFrosted) {
-            when {
-                isLight && isFrosted -> Brush.verticalGradient(listOf(Color(0x9CFFFFFF), Color(0x78FFFFFF)))
-                isLight -> Brush.verticalGradient(listOf(Color(0x48FFFFFF), Color(0x22FFFFFF)))
-                isFrosted -> Brush.verticalGradient(listOf(Color(0x2E181B24), Color(0x1E10121A)))
-                else -> Brush.verticalGradient(listOf(Color(0x1AFFFFFF), Color(0x09FFFFFF)))
+        val fillBrush = remember(isLight, clampedFrost) {
+            if (isLight) {
+                Brush.verticalGradient(
+                    listOf(
+                        lerp(Color(0x48FFFFFF), Color(0x9CFFFFFF), clampedFrost),
+                        lerp(Color(0x22FFFFFF), Color(0x78FFFFFF), clampedFrost)
+                    )
+                )
+            } else {
+                Brush.verticalGradient(
+                    listOf(
+                        lerp(Color(0x1AFFFFFF), Color(0x2E181B24), clampedFrost),
+                        lerp(Color(0x09FFFFFF), Color(0x1E10121A), clampedFrost)
+                    )
+                )
             }
         }
         val rimBrush = remember(isLight) {
@@ -358,18 +392,28 @@ fun Modifier.thickMoldedGlass(
     }
 
     val backdrop = LocalThickGlassBackdrop.current
-    val targetBitmap = if (backdrop != null) {
-        if (isFrosted) backdrop.frostedBitmap else backdrop.clearBitmap
-    } else {
-        null
+    if (stackedOnGlass) {
+        return thickTranslucentGlass(
+            backdrop = backdrop,
+            cornerRadius = cornerRadius,
+            frostLevel = 1f,
+            isLight = isLight,
+            subtle = subtle,
+            stackedOnGlass = true
+        )
     }
+    val clearBmp = backdrop?.clearBitmap
+    val softBmp = backdrop?.softBitmap
+    val frostedBmp = backdrop?.frostedBitmap
 
-    return if (backdrop != null && targetBitmap != null) {
+    return if (backdrop != null && clearBmp != null && softBmp != null && frostedBmp != null) {
         thickRefractedGlass(
             backdrop = backdrop,
-            targetBitmap = targetBitmap,
+            clearBitmap = clearBmp,
+            softBitmap = softBmp,
+            frostedBitmap = frostedBmp,
             cornerRadius = cornerRadius,
-            isFrosted = isFrosted,
+            frostLevel = clampedFrost,
             isLight = isLight,
             subtle = subtle
         )
@@ -377,9 +421,10 @@ fun Modifier.thickMoldedGlass(
         thickTranslucentGlass(
             backdrop = backdrop,
             cornerRadius = cornerRadius,
-            isFrosted = isFrosted,
+            frostLevel = clampedFrost,
             isLight = isLight,
-            subtle = subtle
+            subtle = subtle,
+            stackedOnGlass = false
         )
     }
 }
@@ -387,18 +432,30 @@ fun Modifier.thickMoldedGlass(
 @Composable
 private fun Modifier.thickRefractedGlass(
     backdrop: ThickGlassBackdropState,
-    targetBitmap: Bitmap,
+    clearBitmap: Bitmap,
+    softBitmap: Bitmap,
+    frostedBitmap: Bitmap,
     cornerRadius: Dp,
-    isFrosted: Boolean,
+    frostLevel: Float,
     isLight: Boolean,
     subtle: Boolean
 ): Modifier {
     val originState = remember { mutableStateOf(Offset.Zero) }
     val glassMotion = LocalThickGlassMotion.current
-    val shaderBundle = remember(targetBitmap) {
+    val shaderBundle = remember(clearBitmap, softBitmap, frostedBitmap) {
         val runtimeShader = RuntimeShader(MOLDED_GLASS_AGSL)
-        val bmpShader = BitmapShader(targetBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        runtimeShader.setInputShader("wallpaper", bmpShader)
+        runtimeShader.setInputShader(
+            "wallpaperClear",
+            BitmapShader(clearBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        )
+        runtimeShader.setInputShader(
+            "wallpaperSoft",
+            BitmapShader(softBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        )
+        runtimeShader.setInputShader(
+            "wallpaperFrosted",
+            BitmapShader(frostedBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        )
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = runtimeShader
         }
@@ -420,12 +477,25 @@ private fun Modifier.thickRefractedGlass(
             val origin = originState.value
             val screenW = backdrop.screenWidthPx.coerceAtLeast(1f)
             val screenH = backdrop.screenHeightPx.coerceAtLeast(1f)
-            val bmpW = targetBitmap.width.toFloat().coerceAtLeast(1f)
-            val bmpH = targetBitmap.height.toFloat().coerceAtLeast(1f)
 
-            val cropScale = maxOf(screenW / bmpW, screenH / bmpH)
-            val cropOffsetX = (screenW - bmpW * cropScale) * 0.5f
-            val cropOffsetY = (screenH - bmpH * cropScale) * 0.5f
+            val cW = clearBitmap.width.toFloat().coerceAtLeast(1f)
+            val cH = clearBitmap.height.toFloat().coerceAtLeast(1f)
+            val cScale = maxOf(screenW / cW, screenH / cH)
+            val cOffX = (screenW - cW * cScale) * 0.5f
+            val cOffY = (screenH - cH * cScale) * 0.5f
+
+            val sW = softBitmap.width.toFloat().coerceAtLeast(1f)
+            val sH = softBitmap.height.toFloat().coerceAtLeast(1f)
+            val sScale = maxOf(screenW / sW, screenH / sH)
+            val sOffX = (screenW - sW * sScale) * 0.5f
+            val sOffY = (screenH - sH * sScale) * 0.5f
+
+            val fW = frostedBitmap.width.toFloat().coerceAtLeast(1f)
+            val fH = frostedBitmap.height.toFloat().coerceAtLeast(1f)
+            val fScale = maxOf(screenW / fW, screenH / fH)
+            val fOffX = (screenW - fW * fScale) * 0.5f
+            val fOffY = (screenH - fH * fScale) * 0.5f
+
             val crPx = cornerRadius.toPx().coerceAtMost(minOf(w, h) * 0.5f)
             val bevelPx = (if (subtle) 11.dp else 24.dp).toPx()
             val refractPx = (if (subtle) 16.dp else 44.dp).toPx()
@@ -434,22 +504,28 @@ private fun Modifier.thickRefractedGlass(
             val shimmer = glassMotion?.unlockShimmerProgress?.floatValue ?: 0f
 
             val (runtimeShader, paint, glassPath) = shaderBundle
+            runtimeShader.setFloatUniform("cropOffsetClear", cOffX, cOffY)
+            runtimeShader.setFloatUniform("cropScaleClear", cScale)
+            runtimeShader.setFloatUniform("bmpSizeClear", cW, cH)
+            runtimeShader.setFloatUniform("cropOffsetSoft", sOffX, sOffY)
+            runtimeShader.setFloatUniform("cropScaleSoft", sScale)
+            runtimeShader.setFloatUniform("bmpSizeSoft", sW, sH)
+            runtimeShader.setFloatUniform("cropOffsetFrosted", fOffX, fOffY)
+            runtimeShader.setFloatUniform("cropScaleFrosted", fScale)
+            runtimeShader.setFloatUniform("bmpSizeFrosted", fW, fH)
             runtimeShader.setFloatUniform("resolution", w, h)
             runtimeShader.setFloatUniform("surfaceOrigin", origin.x, origin.y)
-            runtimeShader.setFloatUniform("cropOffset", cropOffsetX, cropOffsetY)
-            runtimeShader.setFloatUniform("cropScale", cropScale)
-            runtimeShader.setFloatUniform("bmpSize", bmpW, bmpH)
             runtimeShader.setFloatUniform("cornerRadius", crPx)
             runtimeShader.setFloatUniform("bevelWidth", bevelPx)
             runtimeShader.setFloatUniform("refractionPx", refractPx)
             runtimeShader.setFloatUniform("dpPx", dpPx)
-            runtimeShader.setFloatUniform("isFrosted", if (isFrosted) 1f else 0f)
+            runtimeShader.setFloatUniform("frostLevel", frostLevel)
             runtimeShader.setFloatUniform("isLight", if (isLight) 1f else 0f)
             runtimeShader.setFloatUniform("screenSize", screenW, screenH)
             runtimeShader.setFloatUniform("lightSweep", lightSweep)
             runtimeShader.setFloatUniform("shimmerProgress", shimmer)
 
-            // Re-bind shader to guarantee HWUI uploads fresh uniforms on every scroll/shimmer frame.
+            // Re-bind shader to guarantee HWUI uploads fresh uniforms on every slider/scroll frame.
             paint.shader = null
             paint.shader = runtimeShader
 
@@ -480,9 +556,10 @@ private fun Modifier.thickRefractedGlass(
 private fun Modifier.thickTranslucentGlass(
     backdrop: ThickGlassBackdropState?,
     cornerRadius: Dp,
-    isFrosted: Boolean,
+    frostLevel: Float,
     isLight: Boolean,
-    subtle: Boolean
+    subtle: Boolean,
+    stackedOnGlass: Boolean = false
 ): Modifier {
     val originState = remember { mutableStateOf(Offset.Zero) }
     val glassMotion = LocalThickGlassMotion.current
@@ -523,9 +600,10 @@ private fun Modifier.thickTranslucentGlass(
             runtimeShader.setFloatUniform("cornerRadius", crPx)
             runtimeShader.setFloatUniform("bevelWidth", bevelPx)
             runtimeShader.setFloatUniform("dpPx", dpPx)
-            runtimeShader.setFloatUniform("isFrosted", if (isFrosted) 1f else 0f)
+            runtimeShader.setFloatUniform("frostLevel", frostLevel)
             runtimeShader.setFloatUniform("isLight", if (isLight) 1f else 0f)
             runtimeShader.setFloatUniform("subtle", if (subtle) 1f else 0f)
+            runtimeShader.setFloatUniform("stacked", if (stackedOnGlass) 1f else 0f)
             runtimeShader.setFloatUniform("ambientTint", tint.red, tint.green, tint.blue)
             runtimeShader.setFloatUniform("lightSweep", lightSweep)
             runtimeShader.setFloatUniform("shimmerProgress", shimmer)

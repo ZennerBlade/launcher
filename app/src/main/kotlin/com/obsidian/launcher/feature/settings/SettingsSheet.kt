@@ -91,7 +91,6 @@ import com.obsidian.launcher.ui.components.BadgeStyle
 import com.obsidian.launcher.ui.theme.thickglass.SystemWallpaperOpticalStore
 import com.obsidian.launcher.ui.theme.thickglass.THICK_GLASS_THEME_ID
 import com.obsidian.launcher.ui.theme.thickglass.ThickGlassPolarity
-import com.obsidian.launcher.ui.theme.thickglass.ThickGlassShelfSurface
 import com.obsidian.launcher.ui.components.ObsidianCircleIconButton
 import com.obsidian.launcher.ui.components.ObsidianGlassCard
 import com.obsidian.launcher.ui.components.ObsidianPillChip
@@ -397,12 +396,21 @@ fun SettingsSheet(
                         }
                         if (activeTheme.id == THICK_GLASS_THEME_ID) {
                             Spacer(modifier = Modifier.height(2.dp))
-                            SettingsSegmentRow(
-                                title = "Shelf Surface",
-                                options = ThickGlassShelfSurface.entries.toList(),
-                                selected = ThickGlassShelfSurface.fromId(settings.themeShelfSurface),
-                                labelFor = { it.label },
-                                onSelect = { s -> settingsRepository.update { it.copy(themeShelfSurface = s.id) } }
+                            SettingsSliderRow(
+                                title = "Glass Frost",
+                                value = settings.themeGlassFrost,
+                                valueRange = 0f..1f,
+                                valueLabel = when {
+                                    settings.themeGlassFrost <= 0.02f -> "Clear"
+                                    settings.themeGlassFrost >= 0.98f -> "Frosted"
+                                    else -> "${(settings.themeGlassFrost * 100f).roundToInt()}%"
+                                },
+                                onValueChange = { v ->
+                                    val snapped = ((v * 20f).roundToInt() / 20f).coerceIn(0f, 1f)
+                                    if (snapped != settings.themeGlassFrost) {
+                                        settingsRepository.update { it.copy(themeGlassFrost = snapped) }
+                                    }
+                                }
                             )
                             SettingsSegmentRow(
                                 title = "Glass Tone",
@@ -758,7 +766,7 @@ private fun SettingsSectionGroup(
                     .fillMaxWidth()
                     .thickMoldedGlass(
                         cornerRadius = 24.dp,
-                        isFrosted = true,
+                        frostLevel = 1f,
                         isLight = surfaces.isLightGlass,
                         subtle = false,
                         useBackdropRefraction = true

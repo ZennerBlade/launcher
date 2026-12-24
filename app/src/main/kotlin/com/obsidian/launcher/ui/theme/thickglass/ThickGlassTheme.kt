@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -62,28 +63,16 @@ enum class ThickGlassPolarity(
     }
 }
 
-enum class ThickGlassShelfSurface(
-    val id: String,
-    val label: String
-) {
-    CLEAR("clear", "Clear Glass"),
-    FROSTED("frosted", "Frosted Acrylic");
-
-    companion object {
-        fun fromId(id: String?): ThickGlassShelfSurface =
-            entries.firstOrNull { it.id == id } ?: CLEAR
-    }
-}
-
 /**
- * Screen-aligned optical wallpaper sampling state for [MOLDED_GLASS_AGSL].
+ * Screen-aligned 3-mip optical wallpaper sampling state for [MOLDED_GLASS_AGSL].
  * The native Android/ColorOS System Wallpaper renders directly behind the transparent window
  * (`overlayBackdrop = null`); these bitmaps are sampled strictly INSIDE glass shelves, Dock,
- * page pill, and cards for Snell's-law refraction and silky frosted blur.
+ * page pill, and cards for continuous clear -> soft -> frosted optical refraction.
  */
 @Immutable
 data class ThickGlassBackdropState(
     val clearBitmap: Bitmap?,
+    val softBitmap: Bitmap?,
     val frostedBitmap: Bitmap?,
     val screenWidthPx: Float,
     val screenHeightPx: Float,
@@ -109,6 +98,7 @@ val LocalThickGlassMotion = staticCompositionLocalOf<ThickGlassMotionState?> { n
 data class CachedOpticalPair(
     val wallpaperId: Int,
     val clearBitmap: Bitmap,
+    val softBitmap: Bitmap,
     val frostedBitmap: Bitmap
 )
 
@@ -128,7 +118,13 @@ object SystemWallpaperOpticalStore {
     private const val MAX_SAMPLE_H = 3120
     private const val MAX_SET_W = 1600
     private const val MAX_SET_H = 3400
+    private const val SOFT_TARGET_W = 360
+    private const val SOFT_MIN_H = 360
+    private const val SOFT_MAX_H = 840
+    private const val SOFT_RADIUS = 5
     private const val FROST_TARGET_W = 256
+    private const val FROST_MIN_H = 256
+    private const val FROST_MAX_H = 640
     private const val FROST_RADIUS = 11
 
     val syncRevision = mutableIntStateOf(0)
@@ -245,10 +241,12 @@ object SystemWallpaperOpticalStore {
             syncedIdFile(appContext).writeText(effectiveWpId.toString())
 
             val clearSoftware = ensureSoftwareArgb8888(finalBmp)
-            val frosted = createFrostedBackdropBitmap(clearSoftware)
+            val soft = createFrostedBackdropBitmap(clearSoftware, SOFT_TARGET_W, SOFT_MIN_H, SOFT_MAX_H, SOFT_RADIUS)
+            val frosted = createFrostedBackdropBitmap(clearSoftware, FROST_TARGET_W, FROST_MIN_H, FROST_MAX_H, FROST_RADIUS)
             cachedPair = CachedOpticalPair(
                 wallpaperId = effectiveWpId,
                 clearBitmap = clearSoftware,
+                softBitmap = soft,
                 frostedBitmap = frosted
             )
             syncRevision.intValue++
@@ -322,10 +320,12 @@ object SystemWallpaperOpticalStore {
         }
 
         val clearSoftware = ensureSoftwareArgb8888(chosenBmp)
-        val frosted = createFrostedBackdropBitmap(clearSoftware)
+        val soft = createFrostedBackdropBitmap(clearSoftware, SOFT_TARGET_W, SOFT_MIN_H, SOFT_MAX_H, SOFT_RADIUS)
+        val frosted = createFrostedBackdropBitmap(clearSoftware, FROST_TARGET_W, FROST_MIN_H, FROST_MAX_H, FROST_RADIUS)
         return CachedOpticalPair(
             wallpaperId = wpId,
             clearBitmap = clearSoftware,
+            softBitmap = soft,
             frostedBitmap = frosted
         ).also {
             cachedPair = it
@@ -376,14 +376,19 @@ object SystemWallpaperOpticalStore {
     }
 
     /**
-     * Aspect-preserving 3-pass separable box blur (width 256, radius 11 ~= silky ~55px Gaussian
-     * blur on 1272x2772) so Frosted Acrylic glass glows with soft color clouds like the reference.
+     * Aspect-preserving 3-pass separable box blur used to build both the soft (~18px)
+     * and deep frosted (~55px) optical mips for continuous frost-slider blending.
      */
-    private fun createFrostedBackdropBitmap(src: Bitmap): Bitmap {
-        val targetW = FROST_TARGET_W
-        val targetH = (FROST_TARGET_W.toFloat() * src.height.toFloat() / src.width.toFloat().coerceAtLeast(1f))
+    private fun createFrostedBackdropBitmap(
+        src: Bitmap,
+        targetW: Int,
+        minH: Int,
+        maxH: Int,
+        radius: Int
+    ): Bitmap {
+        val targetH = (targetW.toFloat() * src.height.toFloat() / src.width.toFloat().coerceAtLeast(1f))
             .roundToInt()
-            .coerceIn(256, 640)
+            .coerceIn(minH, maxH)
         val scaled = Bitmap.createScaledBitmap(src, targetW, targetH, true)
         val working = if (scaled.config == Bitmap.Config.ARGB_8888) {
             scaled
@@ -396,8 +401,8 @@ object SystemWallpaperOpticalStore {
         val temp = IntArray(targetW * targetH)
         working.getPixels(pixels, 0, targetW, 0, 0, targetW, targetH)
         repeat(3) {
-            boxBlurHorizontal(pixels, temp, targetW, targetH, FROST_RADIUS)
-            boxBlurVertical(temp, pixels, targetW, targetH, FROST_RADIUS)
+            boxBlurHorizontal(pixels, temp, targetW, targetH, radius)
+            boxBlurVertical(temp, pixels, targetW, targetH, radius)
         }
         val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
         out.setPixels(pixels, 0, targetW, 0, 0, targetW, targetH)
@@ -481,6 +486,7 @@ fun rememberSystemWallpaperBackdropState(
 
     return ThickGlassBackdropState(
         clearBitmap = pair?.clearBitmap,
+        softBitmap = pair?.softBitmap,
         frostedBitmap = pair?.frostedBitmap,
         screenWidthPx = screenWidthPx,
         screenHeightPx = screenHeightPx,
@@ -491,7 +497,7 @@ fun rememberSystemWallpaperBackdropState(
 }
 
 fun buildThickGlassThemeSpec(
-    shelfSurface: String? = null,
+    glassFrost: Float = 0f,
     glassPolarity: String? = null,
     systemWallpaperIsLight: Boolean = false
 ): LauncherThemeSpec {
@@ -501,8 +507,7 @@ fun buildThickGlassThemeSpec(
         ThickGlassPolarity.DARK -> false
         ThickGlassPolarity.LIGHT -> true
     }
-    val surface = ThickGlassShelfSurface.fromId(shelfSurface)
-    val isFrosted = surface == ThickGlassShelfSurface.FROSTED
+    val frost = glassFrost.coerceIn(0f, 1f)
 
     val palette = if (effectiveIsLight) {
         ThemePalette(
@@ -542,8 +547,8 @@ fun buildThickGlassThemeSpec(
     }
 
     val surfaces = if (effectiveIsLight) {
-        val fillTop = if (isFrosted) Color(0x94FFFFFF) else Color(0x57FFFFFF)
-        val fillBottom = if (isFrosted) Color(0x6BFFFFFF) else Color(0x1AFFFFFF)
+        val fillTop = lerp(Color(0x57FFFFFF), Color(0x94FFFFFF), frost)
+        val fillBottom = lerp(Color(0x1AFFFFFF), Color(0x6BFFFFFF), frost)
         val rimStops = listOf(
             0.00f to Color(0xE6FFFFFF),
             0.34f to Color(0x30282C36),
@@ -575,15 +580,15 @@ fun buildThickGlassThemeSpec(
             glassBorderWidth = 0.95.dp,
 
             dockCornerRadius = 30.dp,
-            dockTopColor = if (isFrosted) Color(0x99FFFFFF) else Color(0x61FFFFFF),
-            dockBottomColor = if (isFrosted) Color(0x70FFFFFF) else Color(0x24FFFFFF),
+            dockTopColor = lerp(Color(0x61FFFFFF), Color(0x99FFFFFF), frost),
+            dockBottomColor = lerp(Color(0x24FFFFFF), Color(0x70FFFFFF), frost),
             dockRimTop = Color(0xE6FFFFFF),
             dockRimMid = Color(0x30282C36),
             dockRimBottom = Color(0xB8FFFFFF),
             dockBorderWidth = 1.0.dp,
             dockDrawerBtnBg = Color(0x1E18181B),
 
-            indicatorBg = if (isFrosted) Color(0xADFFFFFF) else Color(0x70FFFFFF),
+            indicatorBg = lerp(Color(0x70FFFFFF), Color(0xADFFFFFF), frost),
             indicatorBorder = Color(0x2E282C36),
             indicatorInactiveDot = Color(0x5218181B),
             indicatorSidebarTint = Color(0x8818181B),
@@ -599,8 +604,8 @@ fun buildThickGlassThemeSpec(
                 0.68f to Color(0x22FFFFFF),
                 1.00f to Color(0x8AFFFFFF)
             ),
-            folderClosedTopColor = if (isFrosted) Color(0x9EFFFFFF) else Color(0x66FFFFFF),
-            folderClosedBottomColor = if (isFrosted) Color(0x75FFFFFF) else Color(0x2EFFFFFF),
+            folderClosedTopColor = lerp(Color(0x66FFFFFF), Color(0x9EFFFFFF), frost),
+            folderClosedBottomColor = lerp(Color(0x2EFFFFFF), Color(0x75FFFFFF), frost),
             folderClosedRimTop = Color(0xF0FFFFFF),
             folderClosedRimMid = Color(0x30282C36),
             folderClosedRimBottom = Color(0xB8FFFFFF),
@@ -674,12 +679,12 @@ fun buildThickGlassThemeSpec(
             settingsInactiveInk = Color(0xC427272A),
             settingsOutlineSubtle = Color(0x2E18181B),
             useThickMoldedGlass = true,
-            isFrostedGlass = isFrosted,
+            glassFrostLevel = frost,
             isLightGlass = true
         )
     } else {
-        val fillTop = if (isFrosted) Color(0x32FFFFFF) else Color(0x16FFFFFF)
-        val fillBottom = if (isFrosted) Color(0x1EFFFFFF) else Color(0x06FFFFFF)
+        val fillTop = lerp(Color(0x16FFFFFF), Color(0x32FFFFFF), frost)
+        val fillBottom = lerp(Color(0x06FFFFFF), Color(0x1EFFFFFF), frost)
         val rimStops = listOf(
             0.00f to Color(0x5CFFFFFF),
             0.38f to Color(0x22FFFFFF),
@@ -703,23 +708,23 @@ fun buildThickGlassThemeSpec(
             shelfHoverBorder = Color(0x88FFFFFF),
 
             glassCornerRadius = 24.dp,
-            glassTopColor = if (isFrosted) Color(0x34FFFFFF) else Color(0x1AFFFFFF),
-            glassBottomColor = if (isFrosted) Color(0x1EFFFFFF) else Color(0x08FFFFFF),
+            glassTopColor = lerp(Color(0x1AFFFFFF), Color(0x34FFFFFF), frost),
+            glassBottomColor = lerp(Color(0x08FFFFFF), Color(0x1EFFFFFF), frost),
             glassRimTop = Color(0x5CFFFFFF),
             glassRimMid = Color(0x22FFFFFF),
             glassRimBottom = Color(0x34FFFFFF),
             glassBorderWidth = 0.95.dp,
 
             dockCornerRadius = 30.dp,
-            dockTopColor = if (isFrosted) Color(0x36FFFFFF) else Color(0x1CFFFFFF),
-            dockBottomColor = if (isFrosted) Color(0x20FFFFFF) else Color(0x08FFFFFF),
+            dockTopColor = lerp(Color(0x1CFFFFFF), Color(0x36FFFFFF), frost),
+            dockBottomColor = lerp(Color(0x08FFFFFF), Color(0x20FFFFFF), frost),
             dockRimTop = Color(0x5CFFFFFF),
             dockRimMid = Color(0x22FFFFFF),
             dockRimBottom = Color(0x34FFFFFF),
             dockBorderWidth = 1.0.dp,
             dockDrawerBtnBg = Color(0x24FFFFFF),
 
-            indicatorBg = if (isFrosted) Color(0x3AFFFFFF) else Color(0x1EFFFFFF),
+            indicatorBg = lerp(Color(0x1EFFFFFF), Color(0x3AFFFFFF), frost),
             indicatorBorder = Color(0x46FFFFFF),
             indicatorInactiveDot = Color(0x66FFFFFF),
             indicatorSidebarTint = Color(0x88FFFFFF),
@@ -735,8 +740,8 @@ fun buildThickGlassThemeSpec(
                 0.68f to Color(0x18FFFFFF),
                 1.00f to Color(0x5CFFFFFF)
             ),
-            folderClosedTopColor = if (isFrosted) Color(0x38FFFFFF) else Color(0x20FFFFFF),
-            folderClosedBottomColor = if (isFrosted) Color(0x22FFFFFF) else Color(0x0AFFFFFF),
+            folderClosedTopColor = lerp(Color(0x20FFFFFF), Color(0x38FFFFFF), frost),
+            folderClosedBottomColor = lerp(Color(0x0AFFFFFF), Color(0x22FFFFFF), frost),
             folderClosedRimTop = Color(0x70FFFFFF),
             folderClosedRimMid = Color(0x26FFFFFF),
             folderClosedRimBottom = Color(0x42FFFFFF),
@@ -810,7 +815,7 @@ fun buildThickGlassThemeSpec(
             settingsInactiveInk = Color(0xCCFFFFFF),
             settingsOutlineSubtle = Color(0x38FFFFFF),
             useThickMoldedGlass = true,
-            isFrostedGlass = isFrosted,
+            glassFrostLevel = frost,
             isLightGlass = false
         )
     }
@@ -829,7 +834,7 @@ fun buildThickGlassThemeSpec(
         surfaces = surfaces,
         optics = ThemeGlassOptics(
             enableAgslBevel = true,
-            folderBlurRadius = if (isFrosted) 24.dp else 18.dp,
+            folderBlurRadius = (18f + 6f * frost).dp,
             folderBevelWidth = 26.dp,
             folderBevelRefractionStrength = 22.dp,
             folderSaturationBoost = 1.32f,

@@ -128,7 +128,7 @@ fun PageIndicatorPill(
                     Modifier
                         .thickMoldedGlass(
                             cornerRadius = 14.dp,
-                            isFrosted = surfaces.isFrostedGlass,
+                            frostLevel = surfaces.glassFrostLevel,
                             isLight = surfaces.isLightGlass,
                             subtle = true,
                             useBackdropRefraction = true
@@ -527,7 +527,7 @@ fun PersistentDock(
             modifier = modifier
                 .thickMoldedGlass(
                     cornerRadius = surfaces.dockCornerRadius,
-                    isFrosted = surfaces.isFrostedGlass,
+                    frostLevel = surfaces.glassFrostLevel,
                     isLight = surfaces.isLightGlass,
                     subtle = false,
                     useBackdropRefraction = true

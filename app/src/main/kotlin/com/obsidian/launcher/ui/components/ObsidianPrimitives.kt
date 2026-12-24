@@ -222,7 +222,7 @@ fun ObsidianCircleIconButton(
                     }
                     .thickMoldedGlass(
                         cornerRadius = 999.dp,
-                        isFrosted = true,
+                        frostLevel = 1f,
                         isLight = surfaces.isLightGlass,
                         subtle = true,
                         useBackdropRefraction = true
@@ -464,7 +464,7 @@ fun ObsidianSearchPill(
                 .height(height)
                 .thickMoldedGlass(
                     cornerRadius = 999.dp,
-                    isFrosted = true,
+                    frostLevel = 1f,
                     isLight = surfaces.isLightGlass,
                     subtle = true,
                     useBackdropRefraction = true

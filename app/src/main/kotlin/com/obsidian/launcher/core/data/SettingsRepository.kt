@@ -31,8 +31,11 @@ class SettingsRepository(context: Context) {
         doubleTapLock = prefs.getBoolean("double_tap_lock", true),
         defaultHomePageId = prefs.getInt("default_home_page_id", 0),
         activeThemeId = ThemeRegistry.resolve(prefs.getString("active_theme_id", null)).id,
-        themeShelfSurface = prefs.getString("theme_shelf_surface", null)?.takeIf { it.isNotBlank() }
-            ?: "clear",
+        themeGlassFrost = if (prefs.contains("theme_glass_frost")) {
+            prefs.getFloat("theme_glass_frost", 0.0f).coerceIn(0f, 1f)
+        } else {
+            if (prefs.getString("theme_shelf_surface", "clear") == "frosted") 1.0f else 0.0f
+        },
         themeGlassPolarity = prefs.getString("theme_glass_polarity", null)?.takeIf { it.isNotBlank() }
             ?: "auto",
         badgeStyle = prefs.getString("badge_style", null)?.takeIf { it.isNotBlank() }
@@ -47,7 +50,8 @@ class SettingsRepository(context: Context) {
                 rows = raw.rows.coerceIn(5, 7),
                 dockCount = raw.dockCount.coerceIn(3, 5),
                 iconScale = raw.iconScale.coerceIn(0.75f, 1.25f),
-                activeThemeId = ThemeRegistry.resolve(raw.activeThemeId).id
+                activeThemeId = ThemeRegistry.resolve(raw.activeThemeId).id,
+                themeGlassFrost = raw.themeGlassFrost.coerceIn(0f, 1f)
             )
             _settings.value = normalized
             normalized
@@ -68,7 +72,7 @@ class SettingsRepository(context: Context) {
             .putBoolean("double_tap_lock", clamped.doubleTapLock)
             .putInt("default_home_page_id", clamped.defaultHomePageId)
             .putString("active_theme_id", clamped.activeThemeId)
-            .putString("theme_shelf_surface", clamped.themeShelfSurface)
+            .putFloat("theme_glass_frost", clamped.themeGlassFrost)
             .putString("theme_glass_polarity", clamped.themeGlassPolarity)
             .putString("badge_style", clamped.badgeStyle)
             .apply()

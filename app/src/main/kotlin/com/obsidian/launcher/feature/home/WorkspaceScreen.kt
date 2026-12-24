@@ -3341,7 +3341,7 @@ private fun WorkspaceGridPage(
                                     .onGloballyPositioned { widgetBoundsHolder.rect = it.boundsInRoot() }
                                     .thickMoldedGlass(
                                         cornerRadius = 32.dp,
-                                        isFrosted = activeTheme.surfaces.isFrostedGlass,
+                                        frostLevel = activeTheme.surfaces.glassFrostLevel,
                                         isLight = activeTheme.surfaces.isLightGlass,
                                         subtle = false,
                                         useBackdropRefraction = true

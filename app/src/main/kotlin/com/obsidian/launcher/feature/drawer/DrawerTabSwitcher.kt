@@ -142,7 +142,7 @@ fun DrawerTabSwitcher(
                     .padding(vertical = 2.dp)
                     .thickMoldedGlass(
                         cornerRadius = 999.dp,
-                        isFrosted = true,
+                        frostLevel = 1f,
                         isLight = surfaces.isLightGlass,
                         subtle = true,
                         useBackdropRefraction = true

@@ -191,7 +191,7 @@ data class ThemeSurfaces(
 
     // Thick Molded 3D Glass flags (Encased Thick Glass theme)
     val useThickMoldedGlass: Boolean = false,
-    val isFrostedGlass: Boolean = false,
+    val glassFrostLevel: Float = 0f,
     val isLightGlass: Boolean = false
 )
 

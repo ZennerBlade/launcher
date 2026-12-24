@@ -95,6 +95,7 @@ import com.obsidian.launcher.ui.components.ObsidianSpatialCard
 import com.obsidian.launcher.ui.components.RectHolder
 import com.obsidian.launcher.ui.glass.GlassColors
 import com.obsidian.launcher.ui.glass.LauncherIcons
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 import kotlin.math.roundToInt
 
 private val WarmAmber = Color(0xFFFBBF24)
@@ -159,6 +160,7 @@ internal fun WizLightsCard(
 
     ObsidianSpatialCard(
         cornerRadius = 26.dp,
+        stackedOnGlass = true,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
@@ -333,12 +335,29 @@ private fun WizRoomTile(
         obsidianShimmerBrush(shimmerProgress, base = Color(0x14FFFFFF), peak = Color(0x28FFFFFF))
     } else null
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
+    val useThickGlass = LocalLauncherTheme.current.surfaces.useThickMoldedGlass
+    val tileBgModifier = if (useThickGlass) {
+        val wellBrush = remember {
+            Brush.verticalGradient(listOf(Color(0xBD1E2028), Color(0xAD15171E)))
+        }
+        val wellRim = remember {
+            Brush.linearGradient(listOf(Color(0x38FFFFFF), Color(0x16FFFFFF), Color(0x22FFFFFF)))
+        }
+        Modifier
+            .clip(shape)
+            .background(wellBrush)
+            .border(0.85.dp, wellRim, shape)
+    } else {
+        Modifier
             .clip(shape)
             .background(Color(0x6619191F))
             .border(0.75.dp, Color(0x1EFFFFFF), shape)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(tileBgModifier)
     ) {
         if (warmAlpha > 0.005f) {
             Box(
@@ -963,6 +982,7 @@ internal fun HubHostedWidgetSlot(
         }
         ObsidianSpatialCard(
             cornerRadius = 24.dp,
+            stackedOnGlass = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(82.dp)

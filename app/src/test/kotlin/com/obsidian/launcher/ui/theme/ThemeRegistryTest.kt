@@ -4,10 +4,8 @@ import androidx.compose.ui.graphics.Color
 import com.obsidian.launcher.ui.theme.thickglass.EncasedThickGlassTheme
 import com.obsidian.launcher.ui.theme.thickglass.THICK_GLASS_THEME_ID
 import com.obsidian.launcher.ui.theme.thickglass.ThickGlassPolarity
-import com.obsidian.launcher.ui.theme.thickglass.ThickGlassShelfSurface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -60,76 +58,91 @@ class ThemeRegistryTest {
     }
 
     @Test
-    fun thickGlassPolarityAndSurfaceVariants() {
-        val autoDark = ThemeRegistry.resolve(
+    fun thickGlassPolarityAndContinuousFrostInterpolation() {
+        val darkClear = ThemeRegistry.resolve(
             themeId = THICK_GLASS_THEME_ID,
-            shelfSurface = "clear",
+            glassFrost = 0f,
             glassPolarity = "auto",
             systemWallpaperIsLight = false
         )
-        val autoLight = ThemeRegistry.resolve(
+        val darkMid = ThemeRegistry.resolve(
             themeId = THICK_GLASS_THEME_ID,
-            shelfSurface = "frosted",
+            glassFrost = 0.5f,
             glassPolarity = "auto",
-            systemWallpaperIsLight = true
-        )
-        assertFalse(autoDark.surfaces.isLightGlass)
-        assertEquals(Color(0xFFF6F4EF), autoDark.palette.wallpaperLabel)
-        assertEquals(Color(0x16FFFFFF), autoDark.surfaces.spatialFillTop)
-        assertEquals(Color(0x06FFFFFF), autoDark.surfaces.spatialFillBottom)
-
-        assertTrue(autoLight.surfaces.isLightGlass)
-        assertEquals(Color(0xFF18181B), autoLight.palette.wallpaperLabel)
-        assertEquals(Color(0x94FFFFFF), autoLight.surfaces.spatialFillTop)
-        assertEquals(Color(0x6BFFFFFF), autoLight.surfaces.spatialFillBottom)
-
-        val lightClear = ThemeRegistry.resolve(
-            themeId = THICK_GLASS_THEME_ID,
-            shelfSurface = "clear",
-            glassPolarity = "light",
             systemWallpaperIsLight = false
         )
         val darkFrosted = ThemeRegistry.resolve(
             themeId = THICK_GLASS_THEME_ID,
-            shelfSurface = "frosted",
+            glassFrost = 1f,
             glassPolarity = "dark",
+            systemWallpaperIsLight = true
+        )
+        assertFalse(darkClear.surfaces.isLightGlass)
+        assertEquals(0f, darkClear.surfaces.glassFrostLevel, 1e-4f)
+        assertEquals(Color(0xFFF6F4EF), darkClear.palette.wallpaperLabel)
+        assertEquals(Color(0x16FFFFFF), darkClear.surfaces.spatialFillTop)
+        assertEquals(Color(0x06FFFFFF), darkClear.surfaces.spatialFillBottom)
+
+        assertEquals(0.5f, darkMid.surfaces.glassFrostLevel, 1e-4f)
+        assertTrue(darkMid.surfaces.spatialFillTop.alpha > darkClear.surfaces.spatialFillTop.alpha)
+        assertTrue(darkMid.surfaces.spatialFillTop.alpha < darkFrosted.surfaces.spatialFillTop.alpha)
+
+        assertFalse(darkFrosted.surfaces.isLightGlass)
+        assertEquals(1f, darkFrosted.surfaces.glassFrostLevel, 1e-4f)
+        assertEquals(Color(0x32FFFFFF), darkFrosted.surfaces.spatialFillTop)
+        assertEquals(Color(0x1EFFFFFF), darkFrosted.surfaces.spatialFillBottom)
+
+        val lightClear = ThemeRegistry.resolve(
+            themeId = THICK_GLASS_THEME_ID,
+            glassFrost = 0f,
+            glassPolarity = "light",
+            systemWallpaperIsLight = false
+        )
+        val lightFrosted = ThemeRegistry.resolve(
+            themeId = THICK_GLASS_THEME_ID,
+            glassFrost = 1f,
+            glassPolarity = "auto",
             systemWallpaperIsLight = true
         )
         assertTrue(lightClear.surfaces.isLightGlass)
         assertEquals(Color(0xFF18181B), lightClear.palette.wallpaperLabel)
         assertEquals(Color(0x57FFFFFF), lightClear.surfaces.spatialFillTop)
-        assertNotEquals(lightClear.surfaces.spatialFillTop.alpha, autoLight.surfaces.spatialFillTop.alpha)
-
-        assertFalse(darkFrosted.surfaces.isLightGlass)
-        assertEquals(Color(0xFFF6F4EF), darkFrosted.palette.wallpaperLabel)
-        assertEquals(Color(0x32FFFFFF), darkFrosted.surfaces.spatialFillTop)
-        assertEquals(Color(0x1EFFFFFF), darkFrosted.surfaces.spatialFillBottom)
+        assertTrue(lightFrosted.surfaces.isLightGlass)
+        assertEquals(Color(0x94FFFFFF), lightFrosted.surfaces.spatialFillTop)
+        assertEquals(Color(0x6BFFFFFF), lightFrosted.surfaces.spatialFillBottom)
     }
 
     @Test
-    fun unknownPolarityAndShelfFallBackToDefaults() {
+    fun frostClampingAndUnknownPolarityFallBackCleanly() {
         assertEquals(3, ThickGlassPolarity.entries.size)
         assertEquals(ThickGlassPolarity.AUTO, ThickGlassPolarity.fromId(null))
         assertEquals(ThickGlassPolarity.AUTO, ThickGlassPolarity.fromId("unknown_polarity"))
         assertEquals(ThickGlassPolarity.DARK, ThickGlassPolarity.fromId("dark"))
         assertEquals(ThickGlassPolarity.LIGHT, ThickGlassPolarity.fromId("light"))
-        assertEquals(ThickGlassShelfSurface.CLEAR, ThickGlassShelfSurface.fromId(null))
-        assertEquals(ThickGlassShelfSurface.CLEAR, ThickGlassShelfSurface.fromId("unknown_surface"))
 
-        val fallback = ThemeRegistry.resolve(
+        val lowClamp = ThemeRegistry.resolve(
             themeId = THICK_GLASS_THEME_ID,
-            shelfSurface = "unknown_surface",
+            glassFrost = -0.5f,
             glassPolarity = "unknown_polarity",
             systemWallpaperIsLight = false
         )
+        val highClamp = ThemeRegistry.resolve(
+            themeId = THICK_GLASS_THEME_ID,
+            glassFrost = 2.0f,
+            glassPolarity = "auto",
+            systemWallpaperIsLight = false
+        )
+        assertEquals(0f, lowClamp.surfaces.glassFrostLevel, 1e-4f)
+        assertEquals(1f, highClamp.surfaces.glassFrostLevel, 1e-4f)
+
         val explicitDefault = ThemeRegistry.resolve(
             themeId = THICK_GLASS_THEME_ID,
-            shelfSurface = ThickGlassShelfSurface.CLEAR.id,
+            glassFrost = 0f,
             glassPolarity = ThickGlassPolarity.AUTO.id,
             systemWallpaperIsLight = false
         )
-        assertEquals(explicitDefault.palette, fallback.palette)
-        assertEquals(explicitDefault.surfaces, fallback.surfaces)
-        assertEquals(explicitDefault.previewSwatches, fallback.previewSwatches)
+        assertEquals(explicitDefault.palette, lowClamp.palette)
+        assertEquals(explicitDefault.surfaces, lowClamp.surfaces)
+        assertEquals(explicitDefault.previewSwatches, lowClamp.previewSwatches)
     }
 }

@@ -222,13 +222,13 @@ class MainLauncherActivity : ComponentActivity() {
             }
             val activeTheme = remember(
                 rootSettings.activeThemeId,
-                rootSettings.themeShelfSurface,
+                rootSettings.themeGlassFrost,
                 rootSettings.themeGlassPolarity,
                 systemWallpaperIsLight
             ) {
                 ThemeRegistry.resolve(
                     themeId = rootSettings.activeThemeId,
-                    shelfSurface = rootSettings.themeShelfSurface,
+                    glassFrost = rootSettings.themeGlassFrost,
                     glassPolarity = rootSettings.themeGlassPolarity,
                     systemWallpaperIsLight = systemWallpaperIsLight
                 )

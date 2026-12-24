@@ -27,13 +27,13 @@ object ThemeRegistry {
 
     fun resolve(
         themeId: String?,
-        shelfSurface: String?,
+        glassFrost: Float = 0f,
         glassPolarity: String? = null,
         systemWallpaperIsLight: Boolean = false
     ): LauncherThemeSpec =
         if (themeId == THICK_GLASS_THEME_ID) {
             buildThickGlassThemeSpec(
-                shelfSurface = shelfSurface,
+                glassFrost = glassFrost,
                 glassPolarity = glassPolarity,
                 systemWallpaperIsLight = systemWallpaperIsLight
             )
