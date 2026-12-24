@@ -39,10 +39,67 @@ import androidx.compose.ui.unit.sp
 import com.obsidian.launcher.core.icons.IconResolver
 import com.obsidian.launcher.core.model.AppEntry
 import com.obsidian.launcher.core.model.ComponentKey
+import com.obsidian.launcher.core.model.GridItem.FolderEntry
 import com.obsidian.launcher.core.model.IconSurface
 import com.obsidian.launcher.core.model.LauncherSettings
+import com.obsidian.launcher.core.shortcuts.AppShortcutRepository
 import com.obsidian.launcher.ui.glass.GlassColors
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 import kotlin.math.roundToInt
+
+/**
+ * Resolves a pinned Android shortcut icon (using bespoke Thick Glass shortcut artwork
+ * when mapped, otherwise falling back to the app's native shortcut drawable).
+ */
+@Composable
+fun rememberResolvedShortcutIcon(
+    key: ComponentKey,
+    shortcutId: String?,
+    label: String,
+    iconResolver: IconResolver,
+    appShortcutRepository: AppShortcutRepository?,
+    allAppsByKey: Map<ComponentKey, AppEntry>,
+    settings: LauncherSettings,
+    surface: IconSurface = IconSurface.HOME,
+    customIconUri: String? = null,
+    sizePx: Int = 192,
+    initialFallback: ImageBitmap? = null
+): ImageBitmap? {
+    val fallback = rememberResolvedIcon(
+        key = key,
+        iconResolver = iconResolver,
+        settings = settings,
+        surface = surface,
+        customIconUri = customIconUri,
+        sizePx = sizePx
+    )
+    if (shortcutId == null || appShortcutRepository == null) return fallback
+    val userHandle = allAppsByKey[key]?.userHandle ?: android.os.Process.myUserHandle()
+    val cachedShortcut = appShortcutRepository.peekCachedPinnedShortcutIcon(
+        packageName = key.packageName,
+        shortcutId = shortcutId,
+        activeThemeId = settings.activeThemeId,
+        sizePx = sizePx
+    )
+    val shortcutBmp by produceState<ImageBitmap?>(
+        initialValue = cachedShortcut ?: initialFallback,
+        key,
+        shortcutId,
+        label,
+        settings.activeThemeId,
+        sizePx
+    ) {
+        value = cachedShortcut ?: appShortcutRepository.resolvePinnedShortcutIcon(
+            packageName = key.packageName,
+            shortcutId = shortcutId,
+            label = label,
+            userHandle = userHandle,
+            activeThemeId = settings.activeThemeId,
+            sizePx = sizePx
+        ) ?: initialFallback
+    }
+    return cachedShortcut ?: shortcutBmp ?: initialFallback ?: fallback
+}
 
 /**
  * Single shared icon resolver hook with synchronous RAM cache hit initialization
@@ -64,7 +121,8 @@ fun rememberResolvedIcon(
         applyPackToDrawer = settings.applyPackToDrawer,
         materialYouMonochrome = settings.materialYouMonochrome,
         customIconUri = customIconUri,
-        sizePx = sizePx
+        sizePx = sizePx,
+        activeThemeId = settings.activeThemeId
     )
     val bitmap by produceState<ImageBitmap?>(
         initialValue = cached,
@@ -73,6 +131,7 @@ fun rememberResolvedIcon(
         settings.activeIconPack,
         settings.applyPackToDrawer,
         settings.materialYouMonochrome,
+        settings.activeThemeId,
         customIconUri,
         sizePx
     ) {
@@ -83,7 +142,8 @@ fun rememberResolvedIcon(
             applyPackToDrawer = settings.applyPackToDrawer,
             materialYouMonochrome = settings.materialYouMonochrome,
             customIconUri = customIconUri,
-            sizePx = sizePx
+            sizePx = sizePx,
+            activeThemeId = settings.activeThemeId
         )
     }
     return cached ?: bitmap
@@ -98,7 +158,7 @@ fun AppIconImage(
     label: String,
     size: Dp,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = LocalLauncherTheme.current.icons.defaultCornerRadius,
     showPlaceholder: Boolean = true
 ) {
     val tileShape = RoundedCornerShape(cornerRadius)
@@ -146,9 +206,10 @@ fun HomeIconLabel(
     modifier: Modifier = Modifier,
     fontSize: Float = 11.5f
 ) {
+    val palette = LocalLauncherTheme.current.palette
     Text(
         text = text,
-        color = Color(0xFFF8FAFC),
+        color = palette.wallpaperLabel,
         fontSize = fontSize.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
@@ -156,7 +217,7 @@ fun HomeIconLabel(
         textAlign = TextAlign.Center,
         style = TextStyle(
             shadow = Shadow(
-                color = Color(0xA6000000),
+                color = palette.wallpaperLabelShadow,
                 offset = Offset(0f, 1.5f),
                 blurRadius = 3f
             )
@@ -181,6 +242,10 @@ fun FolderMiniGrid(
     innerPad: Dp,
     iconSizePx: Int = 96,
     gridDim: Int = if (keys.size > 4) 3 else 2,
+    unreadCounts: Map<String, Int> = emptyMap(),
+    badgeStyle: BadgeStyle = BadgeStyle.OFF,
+    entries: List<FolderEntry> = keys.map { FolderEntry(it) },
+    appShortcutRepository: AppShortcutRepository? = null,
     modifier: Modifier = Modifier
 ) {
     val safeDim = gridDim.coerceIn(2, 3)
@@ -196,20 +261,33 @@ fun FolderMiniGrid(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 for (colIdx in 0 until safeDim) {
-                    val slotKey = keys.getOrNull(rowIdx * safeDim + colIdx)
-                    if (slotKey != null) {
-                        val bmp = rememberResolvedIcon(
-                            key = slotKey,
+                    val slotEntry = entries.getOrNull(rowIdx * safeDim + colIdx)
+                    if (slotEntry != null) {
+                        val appLabel = slotEntry.shortcutLabel
+                            ?: allAppsByKey[slotEntry.appKey]?.label
+                            ?: slotEntry.appKey.packageName
+                        val bmp = rememberResolvedShortcutIcon(
+                            key = slotEntry.appKey,
+                            shortcutId = slotEntry.shortcutId,
+                            label = appLabel,
                             iconResolver = iconResolver,
+                            appShortcutRepository = appShortcutRepository,
+                            allAppsByKey = allAppsByKey,
                             settings = settings,
                             sizePx = iconSizePx
                         )
-                        val appLabel = allAppsByKey[slotKey]?.label ?: slotKey.packageName
-                        AppIconImage(
+                        val count = if (slotEntry.shortcutId == null) {
+                            unreadCounts[slotEntry.appKey.packageName] ?: 0
+                        } else 0
+                        BadgedAppIcon(
                             bitmap = bmp,
                             label = appLabel,
+                            packageName = slotEntry.appKey.packageName,
                             size = miniSize,
-                            cornerRadius = miniRadius
+                            badgeCount = count,
+                            badgeStyle = badgeStyle,
+                            cornerRadius = miniRadius,
+                            isMini = true
                         )
                     } else {
                         Spacer(modifier = Modifier.size(miniSize))

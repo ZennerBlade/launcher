@@ -1,6 +1,7 @@
 package com.obsidian.launcher.feature.home
 
 import android.graphics.Rect as AndroidRect
+import android.os.Process
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
@@ -62,6 +63,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -116,22 +118,31 @@ import com.obsidian.launcher.core.icons.IconResolver
 import com.obsidian.launcher.core.model.AppEntry
 import com.obsidian.launcher.core.model.ComponentKey
 import com.obsidian.launcher.core.model.GridItem
+import com.obsidian.launcher.core.model.GridItem.FolderEntry
 import com.obsidian.launcher.core.model.LauncherSettings
+import com.obsidian.launcher.core.shortcuts.AppShortcutRepository
 import com.obsidian.launcher.ui.components.AppIconImage
+import com.obsidian.launcher.ui.components.BadgeStyle
+import com.obsidian.launcher.ui.components.BadgedAppIcon
 import com.obsidian.launcher.ui.components.FolderMiniGrid
+import com.obsidian.launcher.ui.components.FolderOverflowDropletOverlay
+import com.obsidian.launcher.ui.components.badgeTintForPackage
 import com.obsidian.launcher.ui.components.HomeIconLabel
 import com.obsidian.launcher.ui.components.ObsidianCircleIconButton
 import com.obsidian.launcher.ui.components.ObsidianGlassCard
 import com.obsidian.launcher.ui.components.RectHolder
 import com.obsidian.launcher.ui.components.rememberOverlayProgressDecay
 import com.obsidian.launcher.ui.components.rememberResolvedIcon
+import com.obsidian.launcher.ui.components.rememberResolvedShortcutIcon
 import com.obsidian.launcher.ui.components.toAndroidRect
 import com.obsidian.launcher.ui.glass.GlassColors
 import com.obsidian.launcher.ui.glass.LauncherIcons
 import com.obsidian.launcher.ui.glass.LiquidGlassSurface
 import com.obsidian.launcher.ui.glass.SpotlightContextMenuOverlay
 import com.obsidian.launcher.ui.glass.SpotlightMenuAction
+import com.obsidian.launcher.ui.glass.SpotlightShortcutItem
 import com.obsidian.launcher.ui.glass.homeBackdropBlur
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -139,25 +150,6 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
-private val FolderCardShape = RoundedCornerShape(30.dp)
-private val FolderTintBrush = Brush.verticalGradient(listOf(Color(0xA615151A), Color(0xB80E0E12)))
-private val FolderSheenBrush = Brush.linearGradient(
-    0.00f to Color(0x20FFFFFF),
-    0.28f to Color(0x08FFFFFF),
-    0.55f to Color(0x00FFFFFF),
-    1.00f to Color(0x0CFFFFFF)
-)
-private val FolderRimStops = arrayOf(
-    0.00f to Color(0xA8FFFFFF),
-    0.36f to Color(0x22FFFFFF),
-    0.68f to Color(0x16FFFFFF),
-    1.00f to Color(0x6CFFFFFF)
-)
-private val ClosedFolderSheenBrush = Brush.linearGradient(
-    0.00f to Color(0x18FFFFFF),
-    0.50f to Color(0x00FFFFFF),
-    1.00f to Color(0x08FFFFFF)
-)
 private val FolderTextShadow = Shadow(
     color = Color(0x66000000),
     offset = Offset(0f, 1.5f),
@@ -176,6 +168,8 @@ fun StackedFolderIcon(
     iconResolver: IconResolver,
     settings: LauncherSettings,
     allAppsByKey: Map<ComponentKey, AppEntry>,
+    unreadCounts: Map<String, Int> = emptyMap(),
+    appShortcutRepository: AppShortcutRepository? = null,
     isMergeTargetLocked: Boolean = false,
     isBeingDragged: Boolean = false,
     baseSlotSize: Dp = 54.dp,
@@ -205,7 +199,11 @@ fun StackedFolderIcon(
     val slotSize = baseSlotSize * settings.iconScale
     val boxSize = slotSize * 0.91f
     val outerRadius = boxSize * 0.278f
-    val isDensePreview = folder.appKeys.size > 4
+    val surfaces = LocalLauncherTheme.current.surfaces
+    val closedFolderSheenBrush = remember(surfaces.folderClosedSheenStops) {
+        Brush.linearGradient(*surfaces.folderClosedSheenStops.toTypedArray())
+    }
+    val isDensePreview = folder.entries.size > 4
     val gridDim = if (isDensePreview) 3 else 2
     val innerPad = if (isDensePreview) boxSize * 0.100f else boxSize * 0.102f
     val cellGap = if (isDensePreview) boxSize * 0.048f else boxSize * 0.074f
@@ -217,7 +215,14 @@ fun StackedFolderIcon(
     val miniRadius = if (isDensePreview) miniSize * 0.27f else miniSize * 0.28f
     val miniIconPx = if (isDensePreview) 72 else 96
     val squircleShape = RoundedCornerShape(outerRadius)
-    val previewKeys = folder.appKeys.take(if (isDensePreview) 9 else 4)
+    val previewEntries = folder.entries.take(if (isDensePreview) 9 else 4)
+    val badgeStyle = BadgeStyle.fromId(settings.badgeStyle)
+    val overflowPkg = if (badgeStyle != BadgeStyle.OFF && unreadCounts.isNotEmpty() && folder.entries.size > previewEntries.size) {
+        folder.entries.drop(previewEntries.size)
+            .firstOrNull { it.shortcutId == null && (unreadCounts[it.appKey.packageName] ?: 0) > 0 }?.appKey?.packageName
+    } else {
+        null
+    }
 
     val gestureMod = if (onDragStart != null && onDragMove != null && onDragEnd != null) {
         Modifier.homeTilePointerGesture(
@@ -253,7 +258,6 @@ fun StackedFolderIcon(
         modifier = modifier
             .onGloballyPositioned { boundsHolder.rect = it.boundsInRoot() }
             .graphicsLayer { alpha = if (isBeingDragged) 0f else 1f }
-            .clip(squircleShape)
             .then(gestureMod)
             .padding(horizontal = 2.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -268,11 +272,11 @@ fun StackedFolderIcon(
             }
             ObsidianGlassCard(
                 shape = squircleShape,
-                topColor = Color(0xB8202026),
-                bottomColor = Color(0xA8111115),
-                rimTop = Color(0x70FFFFFF),
-                rimMid = Color(0x1CFFFFFF),
-                rimBottom = Color(0x42FFFFFF),
+                topColor = surfaces.folderClosedTopColor,
+                bottomColor = surfaces.folderClosedBottomColor,
+                rimTop = surfaces.folderClosedRimTop,
+                rimMid = surfaces.folderClosedRimMid,
+                rimBottom = surfaces.folderClosedRimBottom,
                 borderWidth = 0.9.dp,
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -286,9 +290,9 @@ fun StackedFolderIcon(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(ClosedFolderSheenBrush)
+                        .background(closedFolderSheenBrush)
                 )
-                when (previewKeys.size) {
+                when (previewEntries.size) {
                     0 -> {
                         Icon(
                             imageVector = LauncherIcons.AppsGrid,
@@ -298,9 +302,20 @@ fun StackedFolderIcon(
                         )
                     }
                     1 -> {
-                        val key0 = previewKeys[0]
-                        val bmp0 = rememberResolvedIcon(key0, iconResolver, settings, sizePx = 128)
-                        val label0 = allAppsByKey[key0]?.label ?: key0.packageName
+                        val entry0 = previewEntries[0]
+                        val label0 = entry0.shortcutLabel
+                            ?: allAppsByKey[entry0.appKey]?.label
+                            ?: entry0.appKey.packageName
+                        val bmp0 = rememberResolvedShortcutIcon(
+                            key = entry0.appKey,
+                            shortcutId = entry0.shortcutId,
+                            label = label0,
+                            iconResolver = iconResolver,
+                            appShortcutRepository = appShortcutRepository,
+                            allAppsByKey = allAppsByKey,
+                            settings = settings,
+                            sizePx = 128
+                        )
                         AppIconImage(
                             bitmap = bmp0,
                             label = label0,
@@ -310,7 +325,9 @@ fun StackedFolderIcon(
                     }
                     else -> {
                         FolderMiniGrid(
-                            keys = previewKeys,
+                            keys = previewEntries.map { it.appKey },
+                            entries = previewEntries,
+                            appShortcutRepository = appShortcutRepository,
                             iconResolver = iconResolver,
                             settings = settings,
                             allAppsByKey = allAppsByKey,
@@ -319,10 +336,18 @@ fun StackedFolderIcon(
                             cellGap = cellGap,
                             innerPad = innerPad,
                             iconSizePx = miniIconPx,
-                            gridDim = gridDim
+                            gridDim = gridDim,
+                            unreadCounts = unreadCounts,
+                            badgeStyle = badgeStyle
                         )
                     }
                 }
+            }
+            if (overflowPkg != null) {
+                FolderOverflowDropletOverlay(
+                    badgeTint = badgeTintForPackage(overflowPkg),
+                    size = boxSize
+                )
             }
         }
 
@@ -334,7 +359,7 @@ fun StackedFolderIcon(
 }
 
 private data class FolderAppMenuTarget(
-    val appKey: ComponentKey,
+    val entry: FolderEntry,
     val label: String,
     val anchorBounds: Rect
 )
@@ -344,7 +369,7 @@ private data class FolderAppMenuTarget(
  * unified centered title (tap to rename, zero redundant count), `3x3 = 9` apps/page
  * [HorizontalPager] with locked height across pages, centered monochrome page dots,
  * touch-isolated backdrop, unified Spotlight long-press menus, live drag-to-reorder with
- * cross-page edge-flip, and drag-out-to-Home ejection.
+ * cross-page edge-flip, and seamless live background-view drag-out handoff.
  */
 @Composable
 fun ThumbFolderSheet(
@@ -353,14 +378,25 @@ fun ThumbFolderSheet(
     iconResolver: IconResolver,
     allAppsByKey: Map<ComponentKey, AppEntry>,
     settings: LauncherSettings,
+    unreadCounts: Map<String, Int> = emptyMap(),
+    appShortcutRepository: AppShortcutRepository? = null,
     onLaunchApp: (ComponentKey, AndroidRect?) -> Unit,
+    onLaunchShortcut: ((SpotlightShortcutItem, AndroidRect?) -> Unit)? = null,
+    onStartShortcutDrag: ((SpotlightShortcutItem, Offset) -> Unit)? = null,
+    onShortcutDragMove: ((Offset, Float) -> Unit)? = null,
+    onShortcutDragEnd: (() -> Unit)? = null,
+    onShortcutDragCancel: (() -> Unit)? = null,
+    onStartEntryDragOut: ((GridItem.FolderItem, FolderEntry, String, Offset) -> Unit)? = null,
+    onEntryDragOutMove: ((Offset, Float) -> Unit)? = null,
+    onEntryDragOutEnd: (() -> Unit)? = null,
+    onEntryDragOutCancel: (() -> Unit)? = null,
     onOpenAppInfo: (ComponentKey) -> Unit,
     onUninstallApp: (ComponentKey) -> Unit,
     canUninstallApp: (ComponentKey) -> Boolean,
     onRenameFolder: (Long, String) -> Unit,
-    onReorderFolderApps: (Long, List<ComponentKey>) -> Unit,
-    onRemoveAppFromFolder: (Long, ComponentKey) -> Unit,
-    onMoveAppOutToHome: (GridItem.FolderItem, ComponentKey) -> Unit,
+    onReorderFolderApps: (Long, List<FolderEntry>) -> Unit,
+    onRemoveAppFromFolder: (Long, FolderEntry) -> Unit,
+    onMoveAppOutToHome: (GridItem.FolderItem, FolderEntry, String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     backdropLayer: GraphicsLayer? = null,
@@ -386,10 +422,13 @@ fun ThumbFolderSheet(
     }
     val titleFocusRequester = remember { FocusRequester() }
 
-    var workingAppKeys by remember(folder.id, folder.appKeys) { mutableStateOf(folder.appKeys) }
-    val itemBoundsMap = remember(folder.id) { HashMap<ComponentKey, Rect>() }
+    var workingEntries by remember(folder.id, folder.entries) { mutableStateOf(folder.entries) }
+    val itemBoundsMap = remember(folder.id) { HashMap<String, Rect>() }
 
     var activeAppMenu by remember(folder.id) { mutableStateOf<FolderAppMenuTarget?>(null) }
+    var draggingShortcutOut by remember(folder.id) { mutableStateOf(false) }
+    var draggingEntryOut by remember(folder.id) { mutableStateOf(false) }
+    val isHandedOffToWorkspace = draggingShortcutOut || draggingEntryOut
     val appMenuProgress = remember { mutableFloatStateOf(0f) }
     rememberOverlayProgressDecay(
         isClosed = activeAppMenu == null,
@@ -404,7 +443,7 @@ fun ThumbFolderSheet(
     val folderBackdropTrigger: () -> Int = { (appMenuProgress.floatValue * 100f).toInt() }
 
     // Direct drag-to-reorder & drag-out-to-Home state
-    var draggedKey by remember(folder.id) { mutableStateOf<ComponentKey?>(null) }
+    var draggedEntry by remember(folder.id) { mutableStateOf<FolderEntry?>(null) }
     var hoverTargetGlobalIdx by remember(folder.id) { mutableIntStateOf(-1) }
     val dragPointerState = remember(folder.id) { mutableStateOf(Offset.Zero) }
     val dragVelocityXState = remember(folder.id) { mutableFloatStateOf(0f) }
@@ -412,9 +451,9 @@ fun ThumbFolderSheet(
     var folderEdgeFlipDir by remember(folder.id) { mutableIntStateOf(0) }
     val folderShiftSpring = remember { spring<Float>(dampingRatio = 0.72f, stiffness = 420f) }
 
-    val gridCols = if (workingAppKeys.size <= 2) 2 else 3
+    val gridCols = if (workingEntries.size <= 2) 2 else 3
     val pageCapacity = if (gridCols == 2) 2 else 9
-    val pageCount = ceil(workingAppKeys.size.coerceAtLeast(1) / pageCapacity.toFloat())
+    val pageCount = ceil(workingEntries.size.coerceAtLeast(1) / pageCapacity.toFloat())
         .toInt()
         .coerceAtLeast(1)
     val folderPagerState = rememberPagerState(initialPage = 0, pageCount = { pageCount })
@@ -427,14 +466,14 @@ fun ThumbFolderSheet(
 
     LaunchedEffect(folderEdgeFlipDir, folderPagerState.currentPage, pageCount) {
         val dir = folderEdgeFlipDir
-        if (dir != 0 && draggedKey != null) {
+        if (dir != 0 && draggedEntry != null && !draggingEntryOut) {
             delay(420L)
-            val dk = draggedKey ?: return@LaunchedEffect
+            val de = draggedEntry ?: return@LaunchedEffect
             val targetPage = (folderPagerState.currentPage + dir).coerceIn(0, pageCount - 1)
             if (targetPage != folderPagerState.currentPage) {
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                val curList = workingAppKeys.toMutableList()
-                val fromIdx = curList.indexOf(dk)
+                val curList = workingEntries.toMutableList()
+                val fromIdx = curList.indexOfFirst { it.storageKey() == de.storageKey() }
                 if (fromIdx >= 0) {
                     val boundaryIdx = if (dir > 0) {
                         (targetPage * pageCapacity).coerceIn(0, curList.lastIndex)
@@ -443,7 +482,7 @@ fun ThumbFolderSheet(
                     }
                     val moved = curList.removeAt(fromIdx)
                     curList.add(boundaryIdx, moved)
-                    workingAppKeys = curList
+                    workingEntries = curList
                     hoverTargetGlobalIdx = boundaryIdx
                 }
                 folderPagerState.animateScrollToPage(targetPage)
@@ -451,11 +490,15 @@ fun ThumbFolderSheet(
         }
     }
 
-    val currentWorkingKeys by rememberUpdatedState(workingAppKeys)
+    val currentWorkingEntries by rememberUpdatedState(workingEntries)
     val currentFolder by rememberUpdatedState(folder)
     val currentAllApps by rememberUpdatedState(allAppsByKey)
     val currentOnReorder by rememberUpdatedState(onReorderFolderApps)
     val currentOnMoveOut by rememberUpdatedState(onMoveAppOutToHome)
+    val currentOnStartEntryDragOut by rememberUpdatedState(onStartEntryDragOut)
+    val currentOnEntryDragOutMove by rememberUpdatedState(onEntryDragOutMove)
+    val currentOnEntryDragOutEnd by rememberUpdatedState(onEntryDragOutEnd)
+    val currentOnEntryDragOutCancel by rememberUpdatedState(onEntryDragOutCancel)
     val currentPageCapacity by rememberUpdatedState(pageCapacity)
     val currentPageCount by rememberUpdatedState(pageCount)
 
@@ -473,7 +516,7 @@ fun ThumbFolderSheet(
         isClosing = true
         activeAppMenu = null
         appMenuProgress.floatValue = 0f
-        draggedKey = null
+        draggedEntry = null
         hoverTargetGlobalIdx = -1
         folderEdgeFlipDir = 0
         if (isEditingTitle) {
@@ -525,19 +568,19 @@ fun ThumbFolderSheet(
     val navBarBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val cardAlphaForDragState = animateFloatAsState(
-        targetValue = if (isOutsideCard && draggedKey != null) 0.28f else 1f,
+        targetValue = if (isOutsideCard && draggedEntry != null && !draggingEntryOut) 0.28f else 1f,
         animationSpec = tween(durationMillis = 160),
         label = "folderDragRecedeAlpha"
     )
     val cardScaleForDragState = animateFloatAsState(
-        targetValue = if (isOutsideCard && draggedKey != null) 0.94f else 1f,
+        targetValue = if (isOutsideCard && draggedEntry != null && !draggingEntryOut) 0.94f else 1f,
         animationSpec = tween(durationMillis = 160),
         label = "folderDragRecedeScale"
     )
 
     val showOriginProxy by remember { derivedStateOf { openProgress.value < 0.42f } }
 
-    val outsideMarginPx = with(density) { 28.dp.toPx() }
+    val outsideMarginPx = with(density) { 12.dp.toPx() }
     val cardEdgeZonePx = with(density) { 28.dp.toPx() }
     val cardDismissDragPx = with(density) { 52.dp.toPx() }
     val outsideDismissDragPx = with(density) { 24.dp.toPx() }
@@ -573,8 +616,8 @@ fun ThumbFolderSheet(
         val rowHeight = 82.dp
         val rowSpacing = 14.dp
         val rowsPerPage = when {
-            workingAppKeys.size <= 3 -> 1
-            workingAppKeys.size <= 6 -> 2
+            workingEntries.size <= 3 -> 1
+            workingEntries.size <= 6 -> 2
             else -> 3
         }
         val pagerHeight = rowHeight * rowsPerPage + rowSpacing * (rowsPerPage - 1)
@@ -601,12 +644,14 @@ fun ThumbFolderSheet(
             modifier = Modifier
                 .matchParentSize()
                 .drawBehind {
+                    if (isHandedOffToWorkspace) return@drawBehind
                     val p = openProgress.value.coerceIn(0f, 1f)
                     drawRect(Color(0xFF050507).copy(alpha = 0.44f * (p / 0.72f).coerceIn(0f, 1f)))
                 }
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        if (isHandedOffToWorkspace) return@awaitEachGesture
                         down.consume()
                         var totalDx = 0f
                         var totalDy = 0f
@@ -634,7 +679,7 @@ fun ThumbFolderSheet(
         )
 
         // Morphing source folder proxy above blur for exact 1:1 grid-slot departure & landing
-        if (showOriginProxy && originBounds != Rect.Zero) {
+        if (showOriginProxy && originBounds != Rect.Zero && !isHandedOffToWorkspace) {
             Box(
                 modifier = Modifier
                     .offset { IntOffset(localOrigin.left.roundToInt(), localOrigin.top.roundToInt()) }
@@ -657,6 +702,7 @@ fun ThumbFolderSheet(
                     iconResolver = iconResolver,
                     settings = settings,
                     allAppsByKey = allAppsByKey,
+                    appShortcutRepository = appShortcutRepository,
                     onOpen = {},
                     onLongPress = {},
                     modifier = Modifier.matchParentSize()
@@ -666,27 +712,42 @@ fun ThumbFolderSheet(
 
         // True Liquid Glass Paged Folder Card with hardware AGSL curved bevel refraction
         val closedScale = (closedBoxPx / cardW.coerceAtLeast(1f)).coerceIn(0.18f, 0.38f)
+        val theme = LocalLauncherTheme.current
+        val surfaces = theme.surfaces
+        val optics = theme.optics
+        val folderCardShape = remember(surfaces.folderCardCornerRadius) {
+            RoundedCornerShape(surfaces.folderCardCornerRadius)
+        }
+        val folderTintBrush = remember(surfaces.folderTintTop, surfaces.folderTintBottom) {
+            Brush.verticalGradient(listOf(surfaces.folderTintTop, surfaces.folderTintBottom))
+        }
+        val folderSheenBrush = remember(surfaces.folderSheenStops) {
+            Brush.linearGradient(*surfaces.folderSheenStops.toTypedArray())
+        }
+        val folderRimStops = remember(surfaces.folderRimStops) {
+            surfaces.folderRimStops.toTypedArray()
+        }
 
         LiquidGlassSurface(
             backdropLayer = backdropLayer,
-            shape = FolderCardShape,
-            blurRadius = 16.dp,
+            shape = folderCardShape,
+            blurRadius = optics.folderBlurRadius,
             refractionScale = 1.04f,
             backdropTrigger = backdropTrigger,
             backdropSampleOffsetProvider = { Offset(clampedX, clampedY) },
-            backdropOcclusionColor = Color(0x7A09090D),
-            tintBrush = FolderTintBrush,
-            rimStops = FolderRimStops,
+            backdropOcclusionColor = surfaces.folderOcclusionColor,
+            tintBrush = folderTintBrush,
+            rimStops = folderRimStops,
             rimWidth = 1.0.dp,
-            innerSheenBrush = FolderSheenBrush,
+            innerSheenBrush = folderSheenBrush,
             showInnerMeniscus = true,
             innerMeniscusColor = Color(0x45000000),
             innerMeniscusWidth = 1.2.dp,
-            cornerRadius = 30.dp,
-            bevelWidth = 26.dp,
-            bevelRefractionStrength = 22.dp,
-            saturationBoost = 1.24f,
-            rimLightStrength = 1.05f,
+            cornerRadius = surfaces.folderCardCornerRadius,
+            bevelWidth = optics.folderBevelWidth,
+            bevelRefractionStrength = optics.folderBevelRefractionStrength,
+            saturationBoost = optics.folderSaturationBoost,
+            rimLightStrength = optics.folderRimLightStrength,
             modifier = Modifier
                 .offset { IntOffset(clampedX.roundToInt(), clampedY.roundToInt()) }
                 .width(targetCardWidthDp)
@@ -700,11 +761,12 @@ fun ThumbFolderSheet(
                     val containerScale = lerp(closedScale, 1f, p) * cardScaleForDragState.value
                     scaleX = containerScale
                     scaleY = containerScale
-                    alpha = ((p - 0.10f) / 0.32f).coerceIn(0f, 1f) * cardAlphaForDragState.value
+                    alpha = if (isHandedOffToWorkspace) 0f else ((p - 0.10f) / 0.32f).coerceIn(0f, 1f) * cardAlphaForDragState.value
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
+                    enabled = !isHandedOffToWorkspace,
                     onClick = {}
                 )
         ) {
@@ -735,7 +797,7 @@ fun ThumbFolderSheet(
                                 tracker.resetTracking()
                             },
                             onVerticalDrag = { change, dragAmount ->
-                                if (draggedKey == null && activeAppMenu == null) {
+                                if (draggedEntry == null && activeAppMenu == null) {
                                     totalDy += dragAmount
                                     tracker.addPosition(change.uptimeMillis, Offset(0f, totalDy))
                                     if (totalDy > cardDismissDragPx) {
@@ -745,7 +807,7 @@ fun ThumbFolderSheet(
                                 }
                             },
                             onDragEnd = {
-                                if (draggedKey == null &&
+                                if (draggedEntry == null &&
                                     activeAppMenu == null &&
                                     tracker.calculateVelocity().y > 580f
                                 ) {
@@ -869,7 +931,7 @@ fun ThumbFolderSheet(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = if (workingAppKeys.size == 1) "1 app" else "${workingAppKeys.size} apps",
+                            text = if (workingEntries.size == 1) "1 item" else "${workingEntries.size} items",
                             color = Color(0x78FFFFFF),
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
@@ -896,21 +958,24 @@ fun ThumbFolderSheet(
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 val downRoot = gridBoundsHolder.rect.topLeft + down.position
-                                val keysNow = currentWorkingKeys
+                                val entriesNow = currentWorkingEntries
                                 val cap = currentPageCapacity
                                 val curPage = folderPagerState.currentPage.coerceIn(0, currentPageCount - 1)
-                                val sliceStart = (curPage * cap).coerceAtMost(keysNow.size)
-                                val sliceEnd = (sliceStart + cap).coerceAtMost(keysNow.size)
-                                val visiblePageKeys = keysNow.subList(sliceStart, sliceEnd).toSet()
+                                val sliceStart = (curPage * cap).coerceAtMost(entriesNow.size)
+                                val sliceEnd = (sliceStart + cap).coerceAtMost(entriesNow.size)
+                                val pageSlice = entriesNow.subList(sliceStart, sliceEnd)
+                                val visibleKeys = pageSlice.map { it.storageKey() }.toSet()
 
-                                val hitEntry = itemBoundsMap.entries.firstOrNull { (k, rect) ->
-                                    k in visiblePageKeys && rect.contains(downRoot)
+                                val hitBound = itemBoundsMap.entries.firstOrNull { (sk, rect) ->
+                                    sk in visibleKeys && rect.contains(downRoot)
                                 } ?: return@awaitEachGesture
 
-                                val hitKey = hitEntry.key
-                                val hitRect = hitEntry.value
-                                val hitLabel = currentAllApps[hitKey]?.label
-                                    ?: hitKey.className.substringAfterLast('.')
+                                val hitEntry = pageSlice.firstOrNull { it.storageKey() == hitBound.key }
+                                    ?: return@awaitEachGesture
+                                val hitRect = hitBound.value
+                                val hitLabel = hitEntry.shortcutLabel
+                                    ?: currentAllApps[hitEntry.appKey]?.label
+                                    ?: hitEntry.appKey.className.substringAfterLast('.')
 
                                 var longPressed = false
                                 var dragging = false
@@ -927,7 +992,7 @@ fun ThumbFolderSheet(
                                             longPressed = true
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             activeAppMenu = FolderAppMenuTarget(
-                                                appKey = hitKey,
+                                                entry = hitEntry,
                                                 label = hitLabel,
                                                 anchorBounds = hitRect
                                             )
@@ -948,29 +1013,43 @@ fun ThumbFolderSheet(
                                             ?: event.changes.firstOrNull()
                                         if (ch == null || !ch.pressed) {
                                             if (dragging) {
-                                                val activeKey = draggedKey
+                                                if (draggingEntryOut) {
+                                                    draggingEntryOut = false
+                                                    draggedEntry = null
+                                                    hoverTargetGlobalIdx = -1
+                                                    isOutsideCard = false
+                                                    folderEdgeFlipDir = 0
+                                                    dragging = false
+                                                    currentOnEntryDragOutEnd?.invoke()
+                                                    onDismiss()
+                                                    return@awaitEachGesture
+                                                }
+                                                val activeEntry = draggedEntry
                                                 val tgtIdx = hoverTargetGlobalIdx
-                                                val shouldEject = isOutsideCard && activeKey != null
-                                                draggedKey = null
+                                                val shouldEject = isOutsideCard && activeEntry != null
+                                                draggedEntry = null
                                                 hoverTargetGlobalIdx = -1
                                                 isOutsideCard = false
                                                 folderEdgeFlipDir = 0
                                                 dragging = false
-                                                if (shouldEject && activeKey != null) {
-                                                    currentOnMoveOut(currentFolder, activeKey)
+                                                if (shouldEject && activeEntry != null) {
+                                                    val ejectLabel = activeEntry.shortcutLabel
+                                                        ?: currentAllApps[activeEntry.appKey]?.label
+                                                        ?: activeEntry.appKey.className.substringAfterLast('.')
+                                                    currentOnMoveOut(currentFolder, activeEntry, ejectLabel)
                                                     dismissAnimated()
-                                                } else if (activeKey != null) {
-                                                    val curList = currentWorkingKeys.toMutableList()
-                                                    val fromIdx = curList.indexOf(activeKey)
+                                                } else if (activeEntry != null) {
+                                                    val curList = currentWorkingEntries.toMutableList()
+                                                    val fromIdx = curList.indexOfFirst { it.storageKey() == activeEntry.storageKey() }
                                                     if (fromIdx >= 0 && tgtIdx >= 0) {
                                                         val safeTgt = tgtIdx.coerceIn(0, curList.lastIndex)
                                                         if (safeTgt != fromIdx) {
                                                             val moved = curList.removeAt(fromIdx)
                                                             curList.add(safeTgt, moved)
-                                                            workingAppKeys = curList
+                                                            workingEntries = curList
                                                         }
                                                     }
-                                                    if (curList != currentFolder.appKeys) {
+                                                    if (curList != currentFolder.entries) {
                                                         currentOnReorder(currentFolder.id, curList)
                                                     }
                                                 }
@@ -988,8 +1067,10 @@ fun ThumbFolderSheet(
                                                 ch.consume()
                                                 activeAppMenu = null
                                                 appMenuProgress.floatValue = 0f
-                                                draggedKey = hitKey
-                                                hoverTargetGlobalIdx = currentWorkingKeys.indexOf(hitKey).coerceAtLeast(0)
+                                                draggedEntry = hitEntry
+                                                hoverTargetGlobalIdx = currentWorkingEntries.indexOfFirst {
+                                                    it.storageKey() == hitEntry.storageKey()
+                                                }.coerceAtLeast(0)
                                                 dragPointerState.value = pointerRoot
                                                 dragVelocityXState.floatValue = vx
                                                 isOutsideCard = false
@@ -999,6 +1080,11 @@ fun ThumbFolderSheet(
                                             dragPointerState.value = pointerRoot
                                             dragVelocityXState.floatValue = vx
 
+                                            if (draggingEntryOut) {
+                                                currentOnEntryDragOutMove?.invoke(pointerRoot, vx)
+                                                continue
+                                            }
+
                                             val cb = cardBoundsHolder.rect
                                             val expandedCard = Rect(
                                                 left = cb.left - outsideMarginPx,
@@ -1006,8 +1092,21 @@ fun ThumbFolderSheet(
                                                 right = cb.right + outsideMarginPx,
                                                 bottom = cb.bottom + outsideMarginPx
                                             )
+                                            val curDragged = draggedEntry
                                             if (cb != Rect.Zero && !expandedCard.contains(pointerRoot)) {
                                                 folderEdgeFlipDir = 0
+                                                val handoff = currentOnStartEntryDragOut
+                                                if (handoff != null && curDragged != null) {
+                                                    draggingEntryOut = true
+                                                    isOutsideCard = true
+                                                    externalProgress?.floatValue = 0f
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    val outLabel = curDragged.shortcutLabel
+                                                        ?: currentAllApps[curDragged.appKey]?.label
+                                                        ?: curDragged.appKey.className.substringAfterLast('.')
+                                                    handoff(currentFolder, curDragged, outLabel, pointerRoot)
+                                                    continue
+                                                }
                                                 if (outsideSinceMs == 0L) outsideSinceMs = ch.uptimeMillis
                                                 val nowOutside = (ch.uptimeMillis - outsideSinceMs) >= 180L
                                                 if (nowOutside && !isOutsideCard) {
@@ -1030,15 +1129,15 @@ fun ThumbFolderSheet(
                                                 }
                                             }
 
-                                            val curDragged = draggedKey
                                             if (!isOutsideCard && curDragged != null && folderEdgeFlipDir == 0) {
-                                                val nowKeys = currentWorkingKeys
+                                                val nowEntries = currentWorkingEntries
                                                 val nowPage = folderPagerState.currentPage.coerceIn(0, currentPageCount - 1)
-                                                val start = (nowPage * currentPageCapacity).coerceAtMost(nowKeys.size)
-                                                val end = (start + currentPageCapacity).coerceAtMost(nowKeys.size)
-                                                val otherOnPage = nowKeys.subList(start, end).filter { it != curDragged }
-                                                val beforeCount = otherOnPage.count { k ->
-                                                    val r = itemBoundsMap[k]
+                                                val start = (nowPage * currentPageCapacity).coerceAtMost(nowEntries.size)
+                                                val end = (start + currentPageCapacity).coerceAtMost(nowEntries.size)
+                                                val otherOnPage = nowEntries.subList(start, end)
+                                                    .filter { it.storageKey() != curDragged.storageKey() }
+                                                val beforeCount = otherOnPage.count { e ->
+                                                    val r = itemBoundsMap[e.storageKey()]
                                                     r != null && (r.bottom < pointerRoot.y || (pointerRoot.y in r.top..r.bottom && r.center.x < pointerRoot.x))
                                                 }
                                                 val newGlobalTarget = (start + beforeCount).coerceIn(start, (end - 1).coerceAtLeast(start))
@@ -1050,7 +1149,12 @@ fun ThumbFolderSheet(
                                         }
                                     }
                                 } finally {
-                                    draggedKey = null
+                                    if (draggingEntryOut) {
+                                        draggingEntryOut = false
+                                        currentOnEntryDragOutCancel?.invoke()
+                                        onDismiss()
+                                    }
+                                    draggedEntry = null
                                     hoverTargetGlobalIdx = -1
                                     isOutsideCard = false
                                     folderEdgeFlipDir = 0
@@ -1060,19 +1164,19 @@ fun ThumbFolderSheet(
                 ) {
                     HorizontalPager(
                         state = folderPagerState,
-                        userScrollEnabled = draggedKey == null && activeAppMenu == null,
+                        userScrollEnabled = draggedEntry == null && activeAppMenu == null,
                         modifier = Modifier.fillMaxSize()
                     ) { pageIndex ->
-                        val startIdx = (pageIndex * pageCapacity).coerceAtMost(workingAppKeys.size)
-                        val endIdx = (startIdx + pageCapacity).coerceAtMost(workingAppKeys.size)
-                        val pageKeys = workingAppKeys.subList(startIdx, endIdx)
-                        val activeKeyOnPage = draggedKey
-                        val srcLocalIdx = if (activeKeyOnPage != null && !isOutsideCard && pageIndex == folderPagerState.currentPage) {
-                            pageKeys.indexOf(activeKeyOnPage)
+                        val startIdx = (pageIndex * pageCapacity).coerceAtMost(workingEntries.size)
+                        val endIdx = (startIdx + pageCapacity).coerceAtMost(workingEntries.size)
+                        val pageEntries = workingEntries.subList(startIdx, endIdx)
+                        val activeOnPage = draggedEntry
+                        val srcLocalIdx = if (activeOnPage != null && !isOutsideCard && pageIndex == folderPagerState.currentPage) {
+                            pageEntries.indexOfFirst { it.storageKey() == activeOnPage.storageKey() }
                         } else -1
                         val isFolderReordering = srcLocalIdx >= 0 && hoverTargetGlobalIdx in startIdx until endIdx
                         val tgtLocalIdx = if (isFolderReordering) {
-                            (hoverTargetGlobalIdx - startIdx).coerceIn(0, (pageKeys.size - 1).coerceAtLeast(0))
+                            (hoverTargetGlobalIdx - startIdx).coerceIn(0, (pageEntries.size - 1).coerceAtLeast(0))
                         } else -1
                         val cellWidthDp = ((targetCardWidthDp - 28.dp - gridColSpacing * (gridCols - 1)) / gridCols).coerceAtLeast(48.dp)
                         val slotStepXPx = with(density) { (cellWidthDp + gridColSpacing).toPx() }
@@ -1124,15 +1228,26 @@ fun ThumbFolderSheet(
                                     ) {
                                         for (colIdx in 0 until gridCols) {
                                             val localIdx = rowIdx * gridCols + colIdx
-                                            val appKey = pageKeys.getOrNull(localIdx)
-                                            if (appKey != null) {
-                                                key(appKey.toStorageString()) {
-                                                    val entry = allAppsByKey[appKey]
-                                                    val label = entry?.label ?: appKey.className.substringAfterLast('.')
-                                                    val bitmap = rememberResolvedIcon(appKey, iconResolver, settings)
+                                            val folderEntry = pageEntries.getOrNull(localIdx)
+                                            if (folderEntry != null) {
+                                                val sKey = folderEntry.storageKey()
+                                                key(sKey) {
+                                                    val entry = allAppsByKey[folderEntry.appKey]
+                                                    val label = folderEntry.shortcutLabel
+                                                        ?: entry?.label
+                                                        ?: folderEntry.appKey.className.substringAfterLast('.')
+                                                    val bitmap = rememberResolvedShortcutIcon(
+                                                        key = folderEntry.appKey,
+                                                        shortcutId = folderEntry.shortcutId,
+                                                        label = label,
+                                                        iconResolver = iconResolver,
+                                                        appShortcutRepository = appShortcutRepository,
+                                                        allAppsByKey = allAppsByKey,
+                                                        settings = settings
+                                                    )
                                                     val itemBoundsHolder = remember { RectHolder() }
-                                                    val isBeingDragged = draggedKey == appKey
-                                                    val isHidden = isBeingDragged || activeAppMenu?.appKey == appKey
+                                                    val isBeingDragged = draggedEntry?.storageKey() == sKey
+                                                    val isHidden = isBeingDragged || activeAppMenu?.entry?.storageKey() == sKey
 
                                                     val newLocalIdx = if (isFolderReordering && localIdx != srcLocalIdx) {
                                                         when {
@@ -1150,8 +1265,8 @@ fun ThumbFolderSheet(
                                                     val animTx by animateFloatAsState(targetTx, folderShiftSpring, label = "folderShiftX")
                                                     val animTy by animateFloatAsState(targetTy, folderShiftSpring, label = "folderShiftY")
 
-                                                    DisposableEffect(appKey) {
-                                                        onDispose { itemBoundsMap.remove(appKey) }
+                                                    DisposableEffect(sKey) {
+                                                        onDispose { itemBoundsMap.remove(sKey) }
                                                     }
 
                                                     val staggerNorm = (minOf(localIdx, 4) * 0.08f).coerceAtMost(0.32f)
@@ -1165,7 +1280,7 @@ fun ThumbFolderSheet(
                                                             .onGloballyPositioned { coords ->
                                                                 val r = coords.boundsInRoot()
                                                                 itemBoundsHolder.rect = r
-                                                                itemBoundsMap[appKey] = r
+                                                                itemBoundsMap[sKey] = r
                                                             }
                                                             .graphicsLayer {
                                                                 val p = openProgress.value.coerceIn(0f, 1f)
@@ -1243,22 +1358,38 @@ fun ThumbFolderSheet(
                                                         Column(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .clip(RoundedCornerShape(14.dp))
                                                                 .clickable(
                                                                     interactionSource = remember { MutableInteractionSource() },
                                                                     indication = null,
                                                                     enabled = !isBeingDragged && activeAppMenu == null && !isClosing
                                                                 ) {
-                                                                    onLaunchApp(appKey, itemBoundsHolder.rect.toAndroidRect())
+                                                                    val scId = folderEntry.shortcutId
+                                                                    if (scId != null && appShortcutRepository != null) {
+                                                                        val uh = allAppsByKey[folderEntry.appKey]?.userHandle
+                                                                            ?: Process.myUserHandle()
+                                                                        appShortcutRepository.startShortcut(
+                                                                            folderEntry.appKey.packageName,
+                                                                            scId,
+                                                                            uh,
+                                                                            itemBoundsHolder.rect.toAndroidRect()
+                                                                        )
+                                                                    } else {
+                                                                        onLaunchApp(folderEntry.appKey, itemBoundsHolder.rect.toAndroidRect())
+                                                                    }
                                                                     dismissAnimated()
                                                                 }
                                                                 .padding(vertical = 2.dp, horizontal = 2.dp),
                                                             horizontalAlignment = Alignment.CenterHorizontally
                                                         ) {
-                                                            AppIconImage(
+                                                            BadgedAppIcon(
                                                                 bitmap = bitmap,
                                                                 label = label,
-                                                                size = folderIconSize
+                                                                packageName = folderEntry.appKey.packageName,
+                                                                size = folderIconSize,
+                                                                badgeCount = if (folderEntry.shortcutId == null) {
+                                                                    unreadCounts[folderEntry.appKey.packageName] ?: 0
+                                                                } else 0,
+                                                                badgeStyle = BadgeStyle.fromId(settings.badgeStyle)
                                                             )
                                                             Spacer(modifier = Modifier.height(6.dp))
                                                             Text(
@@ -1301,20 +1432,56 @@ fun ThumbFolderSheet(
             }
         }
 
-        // Unified Liquid Glass Spotlight Context Menu Overlay for long-pressed folder apps
+        // Unified Liquid Glass Spotlight Context Menu Overlay for long-pressed folder items
         val appMenu = activeAppMenu
         if (appMenu != null) {
-            val actions = remember(appMenu.appKey) {
+            val menuEntry = appMenu.entry
+            val actions = remember(menuEntry.storageKey()) {
                 buildList {
                     add(SpotlightMenuAction("move_home", "Move to Home", LauncherIcons.HomeGlyph))
-                    add(SpotlightMenuAction("info", "App Info", LauncherIcons.InfoCircle))
+                    if (menuEntry.shortcutId == null) {
+                        add(SpotlightMenuAction("info", "App Info", LauncherIcons.InfoCircle))
+                    }
                     add(SpotlightMenuAction("remove", "Remove", LauncherIcons.MinusCircle))
-                    if (canUninstallApp(appMenu.appKey)) {
+                    if (menuEntry.shortcutId == null && canUninstallApp(menuEntry.appKey)) {
                         add(SpotlightMenuAction("uninstall", "Uninstall", LauncherIcons.TrashBin, isDestructive = true))
                     }
                 }
             }
-            val bitmap = rememberResolvedIcon(appMenu.appKey, iconResolver, settings)
+            val bitmap = rememberResolvedShortcutIcon(
+                key = menuEntry.appKey,
+                shortcutId = menuEntry.shortcutId,
+                label = appMenu.label,
+                iconResolver = iconResolver,
+                appShortcutRepository = appShortcutRepository,
+                allAppsByKey = allAppsByKey,
+                settings = settings
+            )
+            val folderContext = androidx.compose.ui.platform.LocalContext.current
+            val folderAppShortcuts by produceState(
+                initialValue = emptyList<SpotlightShortcutItem>(),
+                menuEntry.storageKey(),
+                settings.activeThemeId
+            ) {
+                if (menuEntry.shortcutId != null) return@produceState
+                val repo = appShortcutRepository ?: return@produceState
+                val uh = allAppsByKey[menuEntry.appKey]?.userHandle ?: Process.myUserHandle()
+                value = repo.queryShortcutsForPackage(
+                    packageName = menuEntry.appKey.packageName,
+                    userHandle = uh,
+                    limit = 4,
+                    activeThemeId = settings.activeThemeId
+                ).map { si ->
+                    SpotlightShortcutItem(
+                        id = si.id,
+                        label = si.shortLabel,
+                        packageName = menuEntry.appKey.packageName,
+                        className = menuEntry.appKey.className,
+                        userSerial = menuEntry.appKey.userSerial,
+                        iconBitmap = si.iconBitmap
+                    )
+                }
+            }
             SpotlightContextMenuOverlay(
                 anchorBounds = appMenu.anchorBounds,
                 actions = actions,
@@ -1324,23 +1491,71 @@ fun ThumbFolderSheet(
                 backdropTrigger = folderBackdropTrigger,
                 backdropBlurRadius = 14.dp,
                 backdropOcclusionColor = Color(0xA80A0A0E),
+                shortcuts = folderAppShortcuts,
+                shortcutPermissionPrompt = if (menuEntry.shortcutId == null && appShortcutRepository?.hasShortcutHostPermission() == false) {
+                    {
+                        activeAppMenu = null
+                        runCatching {
+                            folderContext.startActivity(
+                                com.obsidian.launcher.core.system.HomeRoleHelper.createDefaultHomeIntent(folderContext)
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                onShortcutClick = { sc ->
+                    activeAppMenu = null
+                    onLaunchShortcut?.invoke(sc, appMenu.anchorBounds.toAndroidRect())
+                    dismissAnimated()
+                },
+                onStartShortcutDrag = if (onStartShortcutDrag != null) {
+                    { sc, rootPos ->
+                        draggingShortcutOut = true
+                        externalProgress?.floatValue = 0f
+                        onStartShortcutDrag(sc, rootPos)
+                    }
+                } else {
+                    null
+                },
+                onShortcutDragMove = onShortcutDragMove,
+                onShortcutDragEnd = if (onShortcutDragEnd != null) {
+                    {
+                        draggingShortcutOut = false
+                        activeAppMenu = null
+                        onShortcutDragEnd()
+                        onDismiss()
+                    }
+                } else {
+                    null
+                },
+                onShortcutDragCancel = if (onShortcutDragCancel != null) {
+                    {
+                        draggingShortcutOut = false
+                        activeAppMenu = null
+                        onShortcutDragCancel()
+                        onDismiss()
+                    }
+                } else {
+                    null
+                },
                 onActionClick = { action ->
                     activeAppMenu = null
                     when (action.id) {
                         "move_home" -> {
-                            onMoveAppOutToHome(folder, appMenu.appKey)
+                            onMoveAppOutToHome(folder, menuEntry, appMenu.label)
                             dismissAnimated()
                         }
                         "info" -> {
-                            onOpenAppInfo(appMenu.appKey)
+                            onOpenAppInfo(menuEntry.appKey)
                             dismissAnimated()
                         }
                         "remove" -> {
-                            workingAppKeys = workingAppKeys.filterNot { it == appMenu.appKey }
-                            onRemoveAppFromFolder(folder.id, appMenu.appKey)
+                            workingEntries = workingEntries.filterNot { it.storageKey() == menuEntry.storageKey() }
+                            onRemoveAppFromFolder(folder.id, menuEntry)
                         }
                         "uninstall" -> {
-                            onUninstallApp(appMenu.appKey)
+                            onUninstallApp(menuEntry.appKey)
                             dismissAnimated()
                         }
                     }
@@ -1374,12 +1589,23 @@ fun ThumbFolderSheet(
             }
         }
 
-        // Lifted Folder Drag Proxy & Outside-Card Eject Hint Pill (120Hz graphicsLayer positioning)
-        val activeDragKey = draggedKey
-        if (activeDragKey != null) {
-            val dragEntry = allAppsByKey[activeDragKey]
-            val dragLabel = dragEntry?.label ?: activeDragKey.className.substringAfterLast('.')
-            val dragBitmap = rememberResolvedIcon(activeDragKey, iconResolver, settings)
+        // Lifted Folder Drag Proxy & Outside-Card Eject Hint Pill (only while dragging inside folder;
+        // once handed off to WorkspaceScreen, the Workspace proxy & live halos take over!)
+        val activeDragEntry = draggedEntry
+        if (activeDragEntry != null && !draggingEntryOut) {
+            val dragEntry = allAppsByKey[activeDragEntry.appKey]
+            val dragLabel = activeDragEntry.shortcutLabel
+                ?: dragEntry?.label
+                ?: activeDragEntry.appKey.className.substringAfterLast('.')
+            val dragBitmap = rememberResolvedShortcutIcon(
+                key = activeDragEntry.appKey,
+                shortcutId = activeDragEntry.shortcutId,
+                label = dragLabel,
+                iconResolver = iconResolver,
+                appShortcutRepository = appShortcutRepository,
+                allAppsByKey = allAppsByKey,
+                settings = settings
+            )
 
             val liftProgressState = animateFloatAsState(
                 targetValue = 1f,

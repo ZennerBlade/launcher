@@ -7,6 +7,7 @@ import com.obsidian.launcher.core.model.AppEntry
 import com.obsidian.launcher.core.model.ComponentKey
 import com.obsidian.launcher.core.model.DockEntry
 import com.obsidian.launcher.core.model.GridItem
+import com.obsidian.launcher.core.model.GridItem.FolderEntry
 import com.obsidian.launcher.core.model.ShelfGroup
 import com.obsidian.launcher.core.model.WorkspacePage
 import com.obsidian.launcher.core.widgets.LauncherWidgetHost
@@ -66,6 +67,10 @@ class WorkspaceRepository(
                     seeded = true
                     seedIfEmpty(installed)
                     settingsRepository.markSpatialHomeV8Migrated()
+                    if (!settingsRepository.isOccludedFreeItemsRepairedV1()) {
+                        repairOccludedFreeItemsOnce()
+                        settingsRepository.markOccludedFreeItemsRepairedV1()
+                    }
                     if (!widgetsReconciled) {
                         widgetsReconciled = true
                         reconcileWidgets()
@@ -210,7 +215,7 @@ class WorkspaceRepository(
         }
         val gridItems = mutableListOf<GridItemSnapshot>()
         db.rawQuery(
-            "SELECT id, page_id, item_type, col, row, col_span, row_span, title, pkg, cls, user_serial, custom_icon_uri FROM grid_items ORDER BY id ASC",
+            "SELECT id, page_id, item_type, col, row, col_span, row_span, title, pkg, cls, user_serial, custom_icon_uri, shortcut_id FROM grid_items ORDER BY id ASC",
             null
         ).use { c ->
             while (c.moveToNext()) {
@@ -227,30 +232,46 @@ class WorkspaceRepository(
                         pkg = if (c.isNull(8)) null else c.getString(8),
                         cls = if (c.isNull(9)) null else c.getString(9),
                         userSerial = c.getLong(10),
-                        customIconUri = if (c.isNull(11)) null else c.getString(11)
+                        customIconUri = if (c.isNull(11)) null else c.getString(11),
+                        shortcutId = if (c.isNull(12)) null else c.getString(12)
                     )
                 )
             }
         }
         val folderApps = mutableListOf<FolderAppSnapshot>()
         db.rawQuery(
-            "SELECT folder_id, sort_order, pkg, cls, user_serial FROM folder_apps ORDER BY folder_id ASC, sort_order ASC",
+            "SELECT folder_id, sort_order, pkg, cls, user_serial, shortcut_id, shortcut_label FROM folder_apps ORDER BY folder_id ASC, sort_order ASC",
             null
         ).use { c ->
             while (c.moveToNext()) {
                 folderApps.add(
-                    FolderAppSnapshot(c.getLong(0), c.getInt(1), c.getString(2), c.getString(3), c.getLong(4))
+                    FolderAppSnapshot(
+                        oldFolderId = c.getLong(0),
+                        sortOrder = c.getInt(1),
+                        pkg = c.getString(2),
+                        cls = c.getString(3),
+                        userSerial = c.getLong(4),
+                        shortcutId = c.getString(5)?.takeIf { it.isNotBlank() },
+                        shortcutLabel = c.getString(6)?.takeIf { it.isNotBlank() }
+                    )
                 )
             }
         }
         val dockItems = mutableListOf<DockItemSnapshot>()
         db.rawQuery(
-            "SELECT slot_index, pkg, cls, user_serial FROM dock_items ORDER BY slot_index ASC",
+            "SELECT slot_index, pkg, cls, user_serial, shortcut_id, shortcut_label FROM dock_items ORDER BY slot_index ASC",
             null
         ).use { c ->
             while (c.moveToNext()) {
                 dockItems.add(
-                    DockItemSnapshot(c.getInt(0), c.getString(1), c.getString(2), c.getLong(3))
+                    DockItemSnapshot(
+                        slotIndex = c.getInt(0),
+                        pkg = c.getString(1),
+                        cls = c.getString(2),
+                        userSerial = c.getLong(3),
+                        shortcutId = if (c.isNull(4)) null else c.getString(4),
+                        shortcutLabel = if (c.isNull(5)) null else c.getString(5)
+                    )
                 )
             }
         }
@@ -329,6 +350,7 @@ class WorkspaceRepository(
                     if (g.cls != null) put("cls", g.cls)
                     put("user_serial", g.userSerial)
                     if (g.customIconUri != null) put("custom_icon_uri", g.customIconUri)
+                    if (g.shortcutId != null) put("shortcut_id", g.shortcutId)
                     put("app_widget_id", -1)
                 })
                 if (newId > 0L) idMap[g.oldId] = newId
@@ -345,6 +367,8 @@ class WorkspaceRepository(
                         put("pkg", fa.pkg)
                         put("cls", fa.cls)
                         put("user_serial", fa.userSerial)
+                        put("shortcut_id", fa.shortcutId.orEmpty())
+                        if (!fa.shortcutLabel.isNullOrBlank()) put("shortcut_label", fa.shortcutLabel)
                     },
                     SQLiteDatabase.CONFLICT_IGNORE
                 )
@@ -359,6 +383,8 @@ class WorkspaceRepository(
                         put("pkg", d.pkg)
                         put("cls", d.cls)
                         put("user_serial", d.userSerial)
+                        if (d.shortcutId != null) put("shortcut_id", d.shortcutId)
+                        if (d.shortcutLabel != null) put("shortcut_label", d.shortcutLabel)
                     },
                     SQLiteDatabase.CONFLICT_REPLACE
                 )
@@ -403,19 +429,30 @@ class WorkspaceRepository(
             pagesList.add(WorkspacePage(0))
         }
 
-        val folderAppsMap = mutableMapOf<Long, MutableList<ComponentKey>>()
-        db.rawQuery("SELECT folder_id, pkg, cls, user_serial FROM folder_apps ORDER BY sort_order ASC", null).use { c ->
+        val folderAppsMap = mutableMapOf<Long, MutableList<FolderEntry>>()
+        db.rawQuery(
+            "SELECT folder_id, pkg, cls, user_serial, shortcut_id, shortcut_label FROM folder_apps ORDER BY sort_order ASC",
+            null
+        ).use { c ->
             while (c.moveToNext()) {
                 val fid = c.getLong(0)
                 val key = ComponentKey(c.getString(1), c.getString(2), c.getLong(3))
-                folderAppsMap.getOrPut(fid) { mutableListOf() }.add(key)
+                val shortcutId = c.getString(4)?.takeIf { it.isNotBlank() }
+                val shortcutLabel = c.getString(5)?.takeIf { it.isNotBlank() }
+                folderAppsMap.getOrPut(fid) { mutableListOf() }.add(
+                    FolderEntry(
+                        appKey = key,
+                        shortcutId = shortcutId,
+                        shortcutLabel = shortcutLabel
+                    )
+                )
             }
         }
 
         val itemsList = mutableListOf<GridItem>()
         val placed = mutableSetOf<ComponentKey>()
         db.rawQuery(
-            "SELECT id, page_id, item_type, col, row, col_span, row_span, title, pkg, cls, user_serial, custom_icon_uri, app_widget_id FROM grid_items",
+            "SELECT id, page_id, item_type, col, row, col_span, row_span, title, pkg, cls, user_serial, custom_icon_uri, app_widget_id, shortcut_id FROM grid_items",
             null
         ).use { c ->
             while (c.moveToNext()) {
@@ -432,11 +469,20 @@ class WorkspaceRepository(
                 val serial = c.getLong(10)
                 val customUri = c.getString(11)
                 val widgetId = c.getInt(12)
+                val shortcutId = c.getString(13)?.takeIf { it.isNotBlank() }
 
                 when (type) {
                     "APP" -> {
                         val key = ComponentKey(pkg, cls, serial)
-                        placed.add(key)
+                        // Pinned shortcuts must never hide their parent app from the App Drawer Remaining tab.
+                        if (shortcutId == null) {
+                            placed.add(key)
+                        }
+                        val resolvedLabel = if (shortcutId != null) {
+                            title.ifBlank { labelMap[key]?.label ?: cls.substringAfterLast('.') }
+                        } else {
+                            labelMap[key]?.label ?: title.ifBlank { cls.substringAfterLast('.') }
+                        }
                         itemsList.add(
                             GridItem.AppShortcut(
                                 id = id,
@@ -444,14 +490,18 @@ class WorkspaceRepository(
                                 col = col,
                                 row = row,
                                 appKey = key,
-                                label = labelMap[key]?.label ?: title.ifBlank { cls.substringAfterLast('.') },
-                                customIconUri = customUri
+                                label = resolvedLabel,
+                                customIconUri = customUri,
+                                shortcutId = shortcutId
                             )
                         )
                     }
                     "FOLDER" -> {
-                        val keys = folderAppsMap[id].orEmpty()
-                        placed.addAll(keys)
+                        val entries = folderAppsMap[id].orEmpty()
+                        // Pinned shortcuts inside folders must never hide their parent app from App Drawer Remaining.
+                        entries.forEach { entry ->
+                            if (entry.shortcutId == null) placed.add(entry.appKey)
+                        }
                         itemsList.add(
                             GridItem.FolderItem(
                                 id = id,
@@ -459,7 +509,7 @@ class WorkspaceRepository(
                                 col = col,
                                 row = row,
                                 title = title.ifBlank { "Folder" },
-                                appKeys = keys
+                                entries = entries
                             )
                         )
                     }
@@ -484,11 +534,24 @@ class WorkspaceRepository(
         }
 
         val dockList = mutableListOf<DockEntry>()
-        db.rawQuery("SELECT slot_index, pkg, cls, user_serial FROM dock_items ORDER BY slot_index ASC", null).use { c ->
+        db.rawQuery(
+            "SELECT slot_index, pkg, cls, user_serial, shortcut_id, shortcut_label FROM dock_items ORDER BY slot_index ASC",
+            null
+        ).use { c ->
             while (c.moveToNext()) {
                 val key = ComponentKey(c.getString(1), c.getString(2), c.getLong(3))
-                placed.add(key)
-                dockList.add(DockEntry(c.getInt(0), key, labelMap[key]?.label ?: key.className.substringAfterLast('.')))
+                val shortcutId = c.getString(4)?.takeIf { it.isNotBlank() }
+                val shortcutLabel = c.getString(5)?.takeIf { it.isNotBlank() }
+                // Pinned shortcuts in the dock must never hide their parent app from the App Drawer Remaining tab.
+                if (shortcutId == null) {
+                    placed.add(key)
+                }
+                val resolvedLabel = if (shortcutId != null) {
+                    shortcutLabel ?: labelMap[key]?.label ?: key.className.substringAfterLast('.')
+                } else {
+                    labelMap[key]?.label ?: key.className.substringAfterLast('.')
+                }
+                dockList.add(DockEntry(c.getInt(0), key, resolvedLabel, shortcutId = shortcutId))
             }
         }
 
@@ -575,6 +638,96 @@ class WorkspaceRepository(
                     }
                 }
 
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            reloadInternal(db)
+        }
+    }
+
+    fun ejectShelfItemToGrid(itemId: Long, pageId: Int, col: Int, row: Int) = scope.launch {
+        writeMutex.withLock {
+            val db = dbHelper.writableDatabase
+            val curSettings = settingsRepository.settings.value
+            val cols = curSettings.cols.coerceIn(4, 6)
+            val rows = curSettings.rows.coerceIn(5, 7)
+            db.beginTransaction()
+            try {
+                val exists = db.rawQuery(
+                    "SELECT 1 FROM grid_items WHERE id = ? AND item_type IN ('APP', 'FOLDER') LIMIT 1",
+                    arrayOf(itemId.toString())
+                ).use { it.moveToFirst() }
+                if (!exists) return@withLock
+                if (!pageExists(db, pageId)) return@withLock
+
+                db.delete("shelf_items", "grid_item_id = ?", arrayOf(itemId.toString()))
+
+                val safeCol = col.coerceIn(0, cols - 1)
+                val safeRow = row.coerceIn(0, rows - 1)
+                val target = if (isAreaFreeLocked(db, pageId, safeCol, safeRow, 1, 1, cols, rows, ignoreItemId = itemId)) {
+                    safeCol to safeRow
+                } else {
+                    findFirstFreeCellLocked(db, pageId, 1, 1, cols, rows) ?: return@withLock
+                }
+
+                db.update(
+                    "grid_items",
+                    ContentValues().apply {
+                        put("page_id", pageId)
+                        put("col", target.first)
+                        put("row", target.second)
+                    },
+                    "id = ?",
+                    arrayOf(itemId.toString())
+                )
+                ensureShelfPagesInternal(db)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            reloadInternal(db)
+        }
+    }
+
+    fun addGridItemToShelf(itemId: Long, targetShelfId: Long, targetIndex: Int) = scope.launch {
+        writeMutex.withLock {
+            val db = dbHelper.writableDatabase
+            db.beginTransaction()
+            try {
+                val itemExists = db.rawQuery(
+                    "SELECT 1 FROM grid_items WHERE id = ? AND item_type IN ('APP', 'FOLDER') LIMIT 1",
+                    arrayOf(itemId.toString())
+                ).use { it.moveToFirst() }
+                val shelfExists = db.rawQuery(
+                    "SELECT 1 FROM shelves WHERE id = ? LIMIT 1",
+                    arrayOf(targetShelfId.toString())
+                ).use { it.moveToFirst() }
+                if (!itemExists || !shelfExists) return@withLock
+
+                db.delete("shelf_items", "grid_item_id = ?", arrayOf(itemId.toString()))
+
+                val targetList = mutableListOf<Long>()
+                db.rawQuery(
+                    "SELECT grid_item_id FROM shelf_items WHERE shelf_id = ? ORDER BY sort_order ASC, id ASC",
+                    arrayOf(targetShelfId.toString())
+                ).use { c ->
+                    while (c.moveToNext()) targetList.add(c.getLong(0))
+                }
+                val safeIdx = targetIndex.coerceIn(0, targetList.size)
+                if (itemId !in targetList) {
+                    targetList.add(safeIdx, itemId)
+                }
+
+                db.delete("shelf_items", "shelf_id = ?", arrayOf(targetShelfId.toString()))
+                targetList.forEachIndexed { idx, gid ->
+                    db.insert("shelf_items", null, ContentValues().apply {
+                        put("shelf_id", targetShelfId)
+                        put("grid_item_id", gid)
+                        put("sort_order", idx)
+                    })
+                }
+                ensureShelfPagesInternal(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -736,7 +889,7 @@ class WorkspaceRepository(
                 var maxOrder = -1
                 db.rawQuery(
                     """
-                    SELECT si.sort_order, gi.pkg, gi.cls, gi.user_serial
+                    SELECT si.sort_order, gi.pkg, gi.cls, gi.user_serial, gi.shortcut_id
                     FROM shelf_items si
                     INNER JOIN grid_items gi ON gi.id = si.grid_item_id
                     WHERE si.shelf_id = ?
@@ -745,7 +898,7 @@ class WorkspaceRepository(
                 ).use { c ->
                     while (c.moveToNext()) {
                         maxOrder = maxOf(maxOrder, c.getInt(0))
-                        existingKeys.add("${c.getString(1)}/${c.getString(2)}/${c.getLong(3)}")
+                        existingKeys.add("${c.getString(1)}/${c.getString(2)}/${c.getLong(3)}/${c.getString(4).orEmpty()}")
                     }
                 }
                 db.insertWithOnConflict(
@@ -756,7 +909,7 @@ class WorkspaceRepository(
                 )
                 var nextOrder = maxOrder + 1
                 apps.distinctBy { it.key }.forEach { app ->
-                    val storageKey = "${app.key.packageName}/${app.key.className}/${app.key.userSerial}"
+                    val storageKey = "${app.key.packageName}/${app.key.className}/${app.key.userSerial}/"
                     if (storageKey !in existingKeys) {
                         val gridItemId = db.insert("grid_items", null, ContentValues().apply {
                             put("page_id", 1)
@@ -941,6 +1094,243 @@ class WorkspaceRepository(
         deletedWidgetIds.forEach { widgetHost?.deleteId(it) }
     }
 
+    suspend fun pinShortcutToHome(
+        pageId: Int,
+        pkg: String,
+        cls: String,
+        shortcutId: String,
+        label: String,
+        userSerial: Long = 0L
+    ): HomePlacementResult = writeMutex.withLock {
+        val db = dbHelper.writableDatabase
+        val alreadyOnHome = db.rawQuery(
+            """
+            SELECT 1 FROM grid_items
+            WHERE item_type = 'APP'
+              AND pkg = ?
+              AND shortcut_id = ?
+              AND user_serial = ?
+              AND id NOT IN (SELECT grid_item_id FROM shelf_items)
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(pkg, shortcutId, userSerial.toString())
+        ).use { it.moveToFirst() }
+        if (alreadyOnHome) {
+            return@withLock HomePlacementResult.ALREADY_PLACED
+        }
+        val curSettings = settingsRepository.settings.value
+        val cols = curSettings.cols.coerceIn(4, 6)
+        val rows = curSettings.rows.coerceIn(5, 7)
+        if (!pageExists(db, pageId)) {
+            return@withLock HomePlacementResult.PAGE_MISSING
+        }
+        val free = findFirstFreeCellLocked(db, pageId, 1, 1, cols, rows)
+            ?: return@withLock HomePlacementResult.PAGE_FULL
+        db.insert("grid_items", null, ContentValues().apply {
+            put("page_id", pageId)
+            put("item_type", "APP")
+            put("col", free.first)
+            put("row", free.second)
+            put("title", label)
+            put("pkg", pkg)
+            put("cls", cls)
+            put("user_serial", userSerial)
+            put("shortcut_id", shortcutId)
+        })
+        reloadInternal(db)
+        HomePlacementResult.PLACED
+    }
+
+    suspend fun pinShortcutToHomeAt(
+        pageId: Int,
+        col: Int,
+        row: Int,
+        pkg: String,
+        cls: String,
+        shortcutId: String,
+        label: String,
+        userSerial: Long = 0L
+    ): HomePlacementResult = writeMutex.withLock {
+        val db = dbHelper.writableDatabase
+        val alreadyOnHome = db.rawQuery(
+            """
+            SELECT 1 FROM grid_items
+            WHERE item_type = 'APP'
+              AND pkg = ?
+              AND shortcut_id = ?
+              AND user_serial = ?
+              AND id NOT IN (SELECT grid_item_id FROM shelf_items)
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(pkg, shortcutId, userSerial.toString())
+        ).use { it.moveToFirst() }
+        if (alreadyOnHome) {
+            return@withLock HomePlacementResult.ALREADY_PLACED
+        }
+        val curSettings = settingsRepository.settings.value
+        val cols = curSettings.cols.coerceIn(4, 6)
+        val rows = curSettings.rows.coerceIn(5, 7)
+        if (!pageExists(db, pageId)) {
+            return@withLock HomePlacementResult.PAGE_MISSING
+        }
+        val safeCol = col.coerceIn(0, cols - 1)
+        val safeRow = row.coerceIn(0, rows - 1)
+        val target = if (isAreaFreeLocked(db, pageId, safeCol, safeRow, 1, 1, cols, rows)) {
+            safeCol to safeRow
+        } else {
+            findFirstFreeCellLocked(db, pageId, 1, 1, cols, rows)
+                ?: return@withLock HomePlacementResult.PAGE_FULL
+        }
+        db.insert("grid_items", null, ContentValues().apply {
+            put("page_id", pageId)
+            put("item_type", "APP")
+            put("col", target.first)
+            put("row", target.second)
+            put("col_span", 1)
+            put("row_span", 1)
+            put("title", label)
+            put("pkg", pkg)
+            put("cls", cls)
+            put("user_serial", userSerial)
+            put("shortcut_id", shortcutId)
+        })
+        reloadInternal(db)
+        HomePlacementResult.PLACED
+    }
+
+    suspend fun pinShortcutToDock(
+        slotIndex: Int,
+        pkg: String,
+        cls: String,
+        shortcutId: String,
+        label: String,
+        userSerial: Long = 0L
+    ): Boolean = writeMutex.withLock {
+        val db = dbHelper.writableDatabase
+        val maxDockCount = settingsRepository.settings.value.dockCount.coerceIn(3, 5)
+        val newRow = DockRow(ComponentKey(pkg, cls, userSerial), shortcutId, label)
+        var placed = false
+        db.beginTransaction()
+        try {
+            val list = readDockRows(db)
+                .filterNot {
+                    it.key.packageName == pkg &&
+                        it.key.userSerial == userSerial &&
+                        it.shortcutId == shortcutId
+                }
+                .toMutableList()
+            when {
+                list.size < maxDockCount -> {
+                    val insertIdx = if (slotIndex >= 0) slotIndex.coerceIn(0, list.size) else list.size
+                    list.add(insertIdx, newRow)
+                    placed = true
+                }
+                slotIndex >= 0 && list.isNotEmpty() -> {
+                    list[slotIndex.coerceIn(0, list.lastIndex)] = newRow
+                    placed = true
+                }
+            }
+            if (placed) {
+                writeDockRows(db, list)
+                db.setTransactionSuccessful()
+            }
+        } finally {
+            db.endTransaction()
+        }
+        if (placed) {
+            reloadInternal(db)
+        }
+        placed
+    }
+
+    suspend fun addPinnedShortcutToShelf(
+        shelfId: Long,
+        pkg: String,
+        cls: String,
+        shortcutId: String,
+        label: String,
+        userSerial: Long = 0L,
+        targetIndex: Int = -1
+    ): Boolean = writeMutex.withLock {
+        val db = dbHelper.writableDatabase
+        var added = false
+        db.beginTransaction()
+        try {
+            val shelfExists = db.rawQuery(
+                "SELECT 1 FROM shelves WHERE id = ? LIMIT 1",
+                arrayOf(shelfId.toString())
+            ).use { it.moveToFirst() }
+            if (!shelfExists) return@withLock false
+
+            val existingIds = mutableListOf<Long>()
+            var alreadyPresent = false
+            db.rawQuery(
+                """
+                SELECT si.grid_item_id, gi.pkg, gi.user_serial, gi.shortcut_id
+                FROM shelf_items si
+                INNER JOIN grid_items gi ON gi.id = si.grid_item_id
+                WHERE si.shelf_id = ?
+                ORDER BY si.sort_order ASC, si.id ASC
+                """.trimIndent(),
+                arrayOf(shelfId.toString())
+            ).use { c ->
+                while (c.moveToNext()) {
+                    existingIds.add(c.getLong(0))
+                    if (c.getString(1) == pkg &&
+                        c.getLong(2) == userSerial &&
+                        c.getString(3) == shortcutId
+                    ) {
+                        alreadyPresent = true
+                    }
+                }
+            }
+            if (alreadyPresent) return@withLock false
+
+            db.insertWithOnConflict(
+                "pages",
+                null,
+                ContentValues().apply { put("page_id", 1) },
+                SQLiteDatabase.CONFLICT_IGNORE
+            )
+            val insertPos = if (targetIndex >= 0) targetIndex.coerceIn(0, existingIds.size) else existingIds.size
+            val gridItemId = db.insert("grid_items", null, ContentValues().apply {
+                put("page_id", 1)
+                put("item_type", "APP")
+                put("col", insertPos % 5)
+                put("row", 99)
+                put("col_span", 1)
+                put("row_span", 1)
+                put("title", label)
+                put("pkg", pkg)
+                put("cls", cls)
+                put("user_serial", userSerial)
+                put("shortcut_id", shortcutId)
+            })
+            if (gridItemId > 0L) {
+                existingIds.add(insertPos, gridItemId)
+                db.delete("shelf_items", "shelf_id = ?", arrayOf(shelfId.toString()))
+                existingIds.forEachIndexed { idx, gid ->
+                    db.insert("shelf_items", null, ContentValues().apply {
+                        put("shelf_id", shelfId)
+                        put("grid_item_id", gid)
+                        put("sort_order", idx)
+                    })
+                }
+                ensureShelfPagesInternal(db)
+                added = true
+            }
+            if (added) {
+                db.setTransactionSuccessful()
+            }
+        } finally {
+            db.endTransaction()
+        }
+        if (added) {
+            reloadInternal(db)
+        }
+        added
+    }
+
     fun placeAppOnFirstFreeCell(
         pageId: Int,
         app: AppEntry,
@@ -1005,29 +1395,54 @@ class WorkspaceRepository(
         if (sourceId == targetId) return@launch
         writeMutex.withLock {
             val db = dbHelper.writableDatabase
-            var srcKey: ComponentKey? = null
+            var srcEntry: FolderEntry? = null
             var dstPage = 0
             var dstCol = 0
             var dstRow = 0
-            var dstKey: ComponentKey? = null
+            var dstEntry: FolderEntry? = null
+            var targetShelfId: Long? = null
+            var targetSortOrder = 0
 
             db.rawQuery(
-                "SELECT pkg, cls, user_serial FROM grid_items WHERE id = ? AND item_type = 'APP'",
+                "SELECT pkg, cls, user_serial, shortcut_id, title FROM grid_items WHERE id = ? AND item_type = 'APP'",
                 arrayOf(sourceId.toString())
             ).use { c ->
-                if (c.moveToFirst()) srcKey = ComponentKey(c.getString(0), c.getString(1), c.getLong(2))
+                if (c.moveToFirst()) {
+                    val scId = c.getString(3)?.takeIf { it.isNotBlank() }
+                    val label = c.getString(4)?.takeIf { it.isNotBlank() }
+                    srcEntry = FolderEntry(
+                        appKey = ComponentKey(c.getString(0), c.getString(1), c.getLong(2)),
+                        shortcutId = scId,
+                        shortcutLabel = if (scId != null) label else null
+                    )
+                }
             }
             db.rawQuery(
-                "SELECT page_id, col, row, pkg, cls, user_serial FROM grid_items WHERE id = ? AND item_type = 'APP'",
+                "SELECT page_id, col, row, pkg, cls, user_serial, shortcut_id, title FROM grid_items WHERE id = ? AND item_type = 'APP'",
                 arrayOf(targetId.toString())
             ).use { c ->
                 if (c.moveToFirst()) {
                     dstPage = c.getInt(0); dstCol = c.getInt(1); dstRow = c.getInt(2)
-                    dstKey = ComponentKey(c.getString(3), c.getString(4), c.getLong(5))
+                    val scId = c.getString(6)?.takeIf { it.isNotBlank() }
+                    val label = c.getString(7)?.takeIf { it.isNotBlank() }
+                    dstEntry = FolderEntry(
+                        appKey = ComponentKey(c.getString(3), c.getString(4), c.getLong(5)),
+                        shortcutId = scId,
+                        shortcutLabel = if (scId != null) label else null
+                    )
                 }
             }
-            val sKey = srcKey ?: return@withLock
-            val dKey = dstKey ?: return@withLock
+            db.rawQuery(
+                "SELECT shelf_id, sort_order FROM shelf_items WHERE grid_item_id = ? LIMIT 1",
+                arrayOf(targetId.toString())
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    targetShelfId = c.getLong(0)
+                    targetSortOrder = c.getInt(1)
+                }
+            }
+            val sEntry = srcEntry ?: return@withLock
+            val dEntry = dstEntry ?: return@withLock
 
             db.beginTransaction()
             try {
@@ -1035,13 +1450,24 @@ class WorkspaceRepository(
                     put("page_id", dstPage); put("item_type", "FOLDER")
                     put("col", dstCol); put("row", dstRow); put("title", title)
                 })
-                listOf(dKey, sKey).distinct().forEachIndexed { idx, key ->
+                listOf(dEntry, sEntry).distinctBy { it.storageKey() }.forEachIndexed { idx, entry ->
                     db.insertWithOnConflict("folder_apps", null, ContentValues().apply {
                         put("folder_id", fid); put("sort_order", idx)
-                        put("pkg", key.packageName); put("cls", key.className); put("user_serial", key.userSerial)
+                        put("pkg", entry.appKey.packageName); put("cls", entry.appKey.className)
+                        put("user_serial", entry.appKey.userSerial)
+                        put("shortcut_id", entry.shortcutId.orEmpty())
+                        if (entry.shortcutLabel != null) put("shortcut_label", entry.shortcutLabel)
                     }, SQLiteDatabase.CONFLICT_IGNORE)
                 }
                 db.delete("grid_items", "id IN (?, ?)", arrayOf(sourceId.toString(), targetId.toString()))
+                if (targetShelfId != null) {
+                    db.insert("shelf_items", null, ContentValues().apply {
+                        put("shelf_id", targetShelfId)
+                        put("grid_item_id", fid)
+                        put("sort_order", targetSortOrder)
+                    })
+                }
+                ensureShelfPagesInternal(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -1050,7 +1476,13 @@ class WorkspaceRepository(
         }
     }
 
-    fun addAppToFolder(folderId: Long, appKey: ComponentKey, removeSourceItemId: Long? = null) = scope.launch {
+    fun addAppToFolder(
+        folderId: Long,
+        appKey: ComponentKey,
+        removeSourceItemId: Long? = null,
+        shortcutId: String? = null,
+        shortcutLabel: String? = null
+    ) = scope.launch {
         writeMutex.withLock {
             val db = dbHelper.writableDatabase
             val folderExists = db.rawQuery(
@@ -1061,16 +1493,21 @@ class WorkspaceRepository(
 
             db.beginTransaction()
             try {
-                val nextOrder = db.rawQuery("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folder_apps WHERE folder_id = ?", arrayOf(folderId.toString())).use {
-                    if (it.moveToFirst()) it.getInt(0) else 0
-                }
+                val nextOrder = db.rawQuery(
+                    "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folder_apps WHERE folder_id = ?",
+                    arrayOf(folderId.toString())
+                ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
                 db.insertWithOnConflict("folder_apps", null, ContentValues().apply {
                     put("folder_id", folderId); put("sort_order", nextOrder)
-                    put("pkg", appKey.packageName); put("cls", appKey.className); put("user_serial", appKey.userSerial)
+                    put("pkg", appKey.packageName); put("cls", appKey.className)
+                    put("user_serial", appKey.userSerial)
+                    put("shortcut_id", shortcutId.orEmpty())
+                    if (shortcutLabel != null) put("shortcut_label", shortcutLabel)
                 }, SQLiteDatabase.CONFLICT_IGNORE)
                 if (removeSourceItemId != null) {
                     db.delete("grid_items", "id = ?", arrayOf(removeSourceItemId.toString()))
                 }
+                ensureShelfPagesInternal(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -1079,22 +1516,150 @@ class WorkspaceRepository(
         }
     }
 
-    fun removeAppFromFolder(folderId: Long, appKey: ComponentKey) = scope.launch {
+    suspend fun addPinnedShortcutToFolder(
+        folderId: Long,
+        pkg: String,
+        cls: String,
+        shortcutId: String,
+        label: String,
+        userSerial: Long
+    ): Boolean = writeMutex.withLock {
+        val db = dbHelper.writableDatabase
+        val folderExists = db.rawQuery(
+            "SELECT 1 FROM grid_items WHERE id = ? AND item_type = 'FOLDER'",
+            arrayOf(folderId.toString())
+        ).use { it.moveToFirst() }
+        if (!folderExists) return@withLock false
+
+        var inserted = false
+        db.beginTransaction()
+        try {
+            val dup = db.rawQuery(
+                "SELECT 1 FROM folder_apps WHERE folder_id = ? AND pkg = ? AND cls = ? AND user_serial = ? AND shortcut_id = ? LIMIT 1",
+                arrayOf(folderId.toString(), pkg, cls, userSerial.toString(), shortcutId)
+            ).use { it.moveToFirst() }
+            if (!dup) {
+                val nextOrder = db.rawQuery(
+                    "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folder_apps WHERE folder_id = ?",
+                    arrayOf(folderId.toString())
+                ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+                val rowId = db.insertWithOnConflict("folder_apps", null, ContentValues().apply {
+                    put("folder_id", folderId); put("sort_order", nextOrder)
+                    put("pkg", pkg); put("cls", cls); put("user_serial", userSerial)
+                    put("shortcut_id", shortcutId); put("shortcut_label", label)
+                }, SQLiteDatabase.CONFLICT_IGNORE)
+                inserted = rowId != -1L
+            }
+            if (inserted) db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        if (inserted) reloadInternal(db)
+        inserted
+    }
+
+    suspend fun createFolderFromPinnedShortcutAndHomeItem(
+        targetItemId: Long,
+        pkg: String,
+        cls: String,
+        shortcutId: String,
+        label: String,
+        userSerial: Long,
+        title: String = "Folder"
+    ): Boolean = writeMutex.withLock {
+        val db = dbHelper.writableDatabase
+        var dstPage = 0
+        var dstCol = 0
+        var dstRow = 0
+        var dstEntry: FolderEntry? = null
+        var targetShelfId: Long? = null
+        var targetSortOrder = 0
+
+        db.rawQuery(
+            "SELECT page_id, col, row, pkg, cls, user_serial, shortcut_id, title FROM grid_items WHERE id = ? AND item_type = 'APP'",
+            arrayOf(targetItemId.toString())
+        ).use { c ->
+            if (c.moveToFirst()) {
+                dstPage = c.getInt(0); dstCol = c.getInt(1); dstRow = c.getInt(2)
+                val scId = c.getString(6)?.takeIf { it.isNotBlank() }
+                val tLabel = c.getString(7)?.takeIf { it.isNotBlank() }
+                dstEntry = FolderEntry(
+                    appKey = ComponentKey(c.getString(3), c.getString(4), c.getLong(5)),
+                    shortcutId = scId,
+                    shortcutLabel = if (scId != null) tLabel else null
+                )
+            }
+        }
+        val dEntry = dstEntry ?: return@withLock false
+        db.rawQuery(
+            "SELECT shelf_id, sort_order FROM shelf_items WHERE grid_item_id = ? LIMIT 1",
+            arrayOf(targetItemId.toString())
+        ).use { c ->
+            if (c.moveToFirst()) {
+                targetShelfId = c.getLong(0)
+                targetSortOrder = c.getInt(1)
+            }
+        }
+        val scEntry = FolderEntry(ComponentKey(pkg, cls, userSerial), shortcutId, label)
+        db.beginTransaction()
+        try {
+            val fid = db.insert("grid_items", null, ContentValues().apply {
+                put("page_id", dstPage); put("item_type", "FOLDER")
+                put("col", dstCol); put("row", dstRow); put("title", title)
+            })
+            listOf(dEntry, scEntry).distinctBy { it.storageKey() }.forEachIndexed { idx, entry ->
+                db.insertWithOnConflict("folder_apps", null, ContentValues().apply {
+                    put("folder_id", fid); put("sort_order", idx)
+                    put("pkg", entry.appKey.packageName); put("cls", entry.appKey.className)
+                    put("user_serial", entry.appKey.userSerial)
+                    put("shortcut_id", entry.shortcutId.orEmpty())
+                    if (entry.shortcutLabel != null) put("shortcut_label", entry.shortcutLabel)
+                }, SQLiteDatabase.CONFLICT_IGNORE)
+            }
+            db.delete("grid_items", "id = ?", arrayOf(targetItemId.toString()))
+            if (targetShelfId != null) {
+                db.insert("shelf_items", null, ContentValues().apply {
+                    put("shelf_id", targetShelfId)
+                    put("grid_item_id", fid)
+                    put("sort_order", targetSortOrder)
+                })
+            }
+            ensureShelfPagesInternal(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        reloadInternal(db)
+        true
+    }
+
+    private fun deleteFolderEntryAndPruneIfEmpty(db: SQLiteDatabase, folderId: Long, entry: FolderEntry) {
+        db.delete(
+            "folder_apps",
+            "folder_id = ? AND pkg = ? AND cls = ? AND user_serial = ? AND shortcut_id = ?",
+            arrayOf(
+                folderId.toString(),
+                entry.appKey.packageName,
+                entry.appKey.className,
+                entry.appKey.userSerial.toString(),
+                entry.shortcutId.orEmpty()
+            )
+        )
+        val remaining = db.rawQuery("SELECT COUNT(*) FROM folder_apps WHERE folder_id = ?", arrayOf(folderId.toString())).use {
+            if (it.moveToFirst()) it.getInt(0) else 0
+        }
+        if (remaining == 0) {
+            db.delete("grid_items", "id = ?", arrayOf(folderId.toString()))
+        }
+    }
+
+    fun removeAppFromFolder(folderId: Long, entry: FolderEntry) = scope.launch {
         writeMutex.withLock {
             val db = dbHelper.writableDatabase
             db.beginTransaction()
             try {
-                db.delete(
-                    "folder_apps",
-                    "folder_id = ? AND pkg = ? AND cls = ? AND user_serial = ?",
-                    arrayOf(folderId.toString(), appKey.packageName, appKey.className, appKey.userSerial.toString())
-                )
-                val remaining = db.rawQuery("SELECT COUNT(*) FROM folder_apps WHERE folder_id = ?", arrayOf(folderId.toString())).use {
-                    if (it.moveToFirst()) it.getInt(0) else 0
-                }
-                if (remaining == 0) {
-                    db.delete("grid_items", "id = ?", arrayOf(folderId.toString()))
-                }
+                deleteFolderEntryAndPruneIfEmpty(db, folderId, entry)
+                ensureShelfPagesInternal(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -1103,7 +1668,14 @@ class WorkspaceRepository(
         }
     }
 
-    fun ejectAppFromFolderToHome(folderId: Long, app: AppEntry, pageId: Int, col: Int, row: Int) = scope.launch {
+    fun ejectFolderEntryToHome(
+        folderId: Long,
+        entry: FolderEntry,
+        label: String,
+        pageId: Int,
+        col: Int,
+        row: Int
+    ) = scope.launch {
         writeMutex.withLock {
             val db = dbHelper.writableDatabase
             val curSettings = settingsRepository.settings.value
@@ -1116,20 +1688,257 @@ class WorkspaceRepository(
 
             db.beginTransaction()
             try {
-                db.delete(
-                    "folder_apps",
-                    "folder_id = ? AND pkg = ? AND cls = ? AND user_serial = ?",
-                    arrayOf(folderId.toString(), app.key.packageName, app.key.className, app.key.userSerial.toString())
-                )
+                deleteFolderEntryAndPruneIfEmpty(db, folderId, entry)
                 db.insert("grid_items", null, ContentValues().apply {
                     put("page_id", pageId); put("item_type", "APP"); put("col", safeCol); put("row", safeRow)
-                    put("title", app.label); put("pkg", app.key.packageName); put("cls", app.key.className)
-                    put("user_serial", app.key.userSerial)
+                    put("title", entry.shortcutLabel ?: label)
+                    put("pkg", entry.appKey.packageName); put("cls", entry.appKey.className)
+                    put("user_serial", entry.appKey.userSerial)
+                    if (entry.shortcutId != null) put("shortcut_id", entry.shortcutId)
                 })
-                val remaining = db.rawQuery("SELECT COUNT(*) FROM folder_apps WHERE folder_id = ?", arrayOf(folderId.toString())).use {
-                    if (it.moveToFirst()) it.getInt(0) else 0
+                ensureShelfPagesInternal(db)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            reloadInternal(db)
+        }
+    }
+
+    fun ejectFolderEntryToShelf(
+        folderId: Long,
+        entry: FolderEntry,
+        label: String,
+        targetShelfId: Long,
+        targetIndex: Int
+    ) = scope.launch {
+        writeMutex.withLock {
+            val db = dbHelper.writableDatabase
+            val shelfExists = db.rawQuery(
+                "SELECT 1 FROM shelves WHERE id = ? LIMIT 1",
+                arrayOf(targetShelfId.toString())
+            ).use { it.moveToFirst() }
+            if (!shelfExists) return@withLock
+
+            db.beginTransaction()
+            try {
+                deleteFolderEntryAndPruneIfEmpty(db, folderId, entry)
+                db.insertWithOnConflict(
+                    "pages", null, ContentValues().apply { put("page_id", 1) }, SQLiteDatabase.CONFLICT_IGNORE
+                )
+                val targetList = mutableListOf<Long>()
+                db.rawQuery(
+                    "SELECT grid_item_id FROM shelf_items WHERE shelf_id = ? ORDER BY sort_order ASC, id ASC",
+                    arrayOf(targetShelfId.toString())
+                ).use { c ->
+                    while (c.moveToNext()) targetList.add(c.getLong(0))
                 }
-                if (remaining == 0) db.delete("grid_items", "id = ?", arrayOf(folderId.toString()))
+                val safeIdx = targetIndex.coerceIn(0, targetList.size)
+                val newItemId = db.insert("grid_items", null, ContentValues().apply {
+                    put("page_id", 1); put("item_type", "APP")
+                    put("col", safeIdx % 5); put("row", 99)
+                    put("col_span", 1); put("row_span", 1)
+                    put("title", entry.shortcutLabel ?: label)
+                    put("pkg", entry.appKey.packageName); put("cls", entry.appKey.className)
+                    put("user_serial", entry.appKey.userSerial)
+                    if (entry.shortcutId != null) put("shortcut_id", entry.shortcutId)
+                })
+                if (newItemId > 0L) {
+                    targetList.add(safeIdx, newItemId)
+                    db.delete("shelf_items", "shelf_id = ?", arrayOf(targetShelfId.toString()))
+                    targetList.forEachIndexed { idx, gid ->
+                        db.insert("shelf_items", null, ContentValues().apply {
+                            put("shelf_id", targetShelfId)
+                            put("grid_item_id", gid)
+                            put("sort_order", idx)
+                        })
+                    }
+                }
+                ensureShelfPagesInternal(db)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            reloadInternal(db)
+        }
+    }
+
+    fun ejectFolderEntryToDock(
+        folderId: Long,
+        entry: FolderEntry,
+        label: String,
+        targetSlot: Int,
+        maxDockCount: Int
+    ) = scope.launch {
+        writeMutex.withLock {
+            val db = dbHelper.writableDatabase
+            val cap = maxDockCount.coerceIn(1, 5)
+            db.beginTransaction()
+            try {
+                val list = readDockRows(db).toMutableList()
+                val newRow = DockRow(
+                    key = entry.appKey,
+                    shortcutId = entry.shortcutId,
+                    shortcutLabel = entry.shortcutLabel ?: if (entry.shortcutId != null) label else null
+                )
+                deleteFolderEntryAndPruneIfEmpty(db, folderId, entry)
+                if (list.size >= cap) {
+                    val replaceIdx = targetSlot.coerceIn(0, list.lastIndex)
+                    val displaced = list.set(replaceIdx, newRow)
+                    // Put displaced dock item back into source folder if it still exists
+                    val folderStillExists = db.rawQuery(
+                        "SELECT 1 FROM grid_items WHERE id = ? AND item_type = 'FOLDER'",
+                        arrayOf(folderId.toString())
+                    ).use { it.moveToFirst() }
+                    if (folderStillExists) {
+                        val nextOrder = db.rawQuery(
+                            "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folder_apps WHERE folder_id = ?",
+                            arrayOf(folderId.toString())
+                        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+                        db.insertWithOnConflict("folder_apps", null, ContentValues().apply {
+                            put("folder_id", folderId); put("sort_order", nextOrder)
+                            put("pkg", displaced.key.packageName); put("cls", displaced.key.className)
+                            put("user_serial", displaced.key.userSerial)
+                            put("shortcut_id", displaced.shortcutId.orEmpty())
+                            if (displaced.shortcutLabel != null) put("shortcut_label", displaced.shortcutLabel)
+                        }, SQLiteDatabase.CONFLICT_IGNORE)
+                    } else {
+                        // Folder became empty — recreate single item? Instead place displaced on page 0 first free cell
+                        val curSettings = settingsRepository.settings.value
+                        val free = findFirstFreeCellLocked(db, 0, 1, 1, curSettings.cols.coerceIn(4, 6), curSettings.rows.coerceIn(5, 7))
+                        if (free != null) {
+                            db.insert("grid_items", null, ContentValues().apply {
+                                put("page_id", 0); put("item_type", "APP"); put("col", free.first); put("row", free.second)
+                                put("title", displaced.shortcutLabel ?: displaced.key.className.substringAfterLast('.'))
+                                put("pkg", displaced.key.packageName); put("cls", displaced.key.className)
+                                put("user_serial", displaced.key.userSerial)
+                                if (displaced.shortcutId != null) put("shortcut_id", displaced.shortcutId)
+                            })
+                        }
+                    }
+                } else {
+                    val insertIdx = targetSlot.coerceIn(0, list.size)
+                    list.add(insertIdx, newRow)
+                }
+                writeDockRows(db, list)
+                ensureShelfPagesInternal(db)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            reloadInternal(db)
+        }
+    }
+
+    fun moveFolderEntryToFolder(
+        sourceFolderId: Long,
+        targetFolderId: Long,
+        entry: FolderEntry,
+        label: String
+    ) = scope.launch {
+        if (sourceFolderId == targetFolderId) return@launch
+        writeMutex.withLock {
+            val db = dbHelper.writableDatabase
+            val targetExists = db.rawQuery(
+                "SELECT 1 FROM grid_items WHERE id = ? AND item_type = 'FOLDER'",
+                arrayOf(targetFolderId.toString())
+            ).use { it.moveToFirst() }
+            if (!targetExists) return@withLock
+
+            db.beginTransaction()
+            try {
+                deleteFolderEntryAndPruneIfEmpty(db, sourceFolderId, entry)
+                val nextOrder = db.rawQuery(
+                    "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folder_apps WHERE folder_id = ?",
+                    arrayOf(targetFolderId.toString())
+                ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+                db.insertWithOnConflict("folder_apps", null, ContentValues().apply {
+                    put("folder_id", targetFolderId); put("sort_order", nextOrder)
+                    put("pkg", entry.appKey.packageName); put("cls", entry.appKey.className)
+                    put("user_serial", entry.appKey.userSerial)
+                    put("shortcut_id", entry.shortcutId.orEmpty())
+                    val scLabel = entry.shortcutLabel ?: if (entry.shortcutId != null) label else null
+                    if (scLabel != null) put("shortcut_label", scLabel)
+                }, SQLiteDatabase.CONFLICT_IGNORE)
+                ensureShelfPagesInternal(db)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            reloadInternal(db)
+        }
+    }
+
+    fun createFolderFromEjectedEntryAndHomeItem(
+        sourceFolderId: Long,
+        targetItemId: Long,
+        entry: FolderEntry,
+        label: String,
+        title: String = "Folder"
+    ) = scope.launch {
+        if (sourceFolderId == targetItemId) return@launch
+        writeMutex.withLock {
+            val db = dbHelper.writableDatabase
+            var dstPage = 0
+            var dstCol = 0
+            var dstRow = 0
+            var dstEntry: FolderEntry? = null
+            var targetShelfId: Long? = null
+            var targetSortOrder = 0
+            db.rawQuery(
+                "SELECT page_id, col, row, pkg, cls, user_serial, shortcut_id, title FROM grid_items WHERE id = ? AND item_type = 'APP'",
+                arrayOf(targetItemId.toString())
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    dstPage = c.getInt(0); dstCol = c.getInt(1); dstRow = c.getInt(2)
+                    val scId = c.getString(6)?.takeIf { it.isNotBlank() }
+                    val tLabel = c.getString(7)?.takeIf { it.isNotBlank() }
+                    dstEntry = FolderEntry(
+                        appKey = ComponentKey(c.getString(3), c.getString(4), c.getLong(5)),
+                        shortcutId = scId,
+                        shortcutLabel = if (scId != null) tLabel else null
+                    )
+                }
+            }
+            val dEntry = dstEntry ?: return@withLock
+            db.rawQuery(
+                "SELECT shelf_id, sort_order FROM shelf_items WHERE grid_item_id = ? LIMIT 1",
+                arrayOf(targetItemId.toString())
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    targetShelfId = c.getLong(0)
+                    targetSortOrder = c.getInt(1)
+                }
+            }
+            val sEntry = if (entry.shortcutId != null && entry.shortcutLabel == null) {
+                entry.copy(shortcutLabel = label)
+            } else entry
+
+            db.beginTransaction()
+            try {
+                deleteFolderEntryAndPruneIfEmpty(db, sourceFolderId, entry)
+                val fid = db.insert("grid_items", null, ContentValues().apply {
+                    put("page_id", dstPage); put("item_type", "FOLDER")
+                    put("col", dstCol); put("row", dstRow); put("title", title)
+                })
+                listOf(dEntry, sEntry).distinctBy { it.storageKey() }.forEachIndexed { idx, fe ->
+                    db.insertWithOnConflict("folder_apps", null, ContentValues().apply {
+                        put("folder_id", fid); put("sort_order", idx)
+                        put("pkg", fe.appKey.packageName); put("cls", fe.appKey.className)
+                        put("user_serial", fe.appKey.userSerial)
+                        put("shortcut_id", fe.shortcutId.orEmpty())
+                        if (fe.shortcutLabel != null) put("shortcut_label", fe.shortcutLabel)
+                    }, SQLiteDatabase.CONFLICT_IGNORE)
+                }
+                db.delete("grid_items", "id = ?", arrayOf(targetItemId.toString()))
+                if (targetShelfId != null) {
+                    db.insert("shelf_items", null, ContentValues().apply {
+                        put("shelf_id", targetShelfId)
+                        put("grid_item_id", fid)
+                        put("sort_order", targetSortOrder)
+                    })
+                }
+                ensureShelfPagesInternal(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -1146,17 +1955,23 @@ class WorkspaceRepository(
         }
     }
 
-    fun reorderFolderApps(folderId: Long, orderedKeys: List<ComponentKey>) = scope.launch {
+    fun reorderFolderApps(folderId: Long, orderedEntries: List<FolderEntry>) = scope.launch {
         writeMutex.withLock {
             val db = dbHelper.writableDatabase
             db.beginTransaction()
             try {
-                orderedKeys.forEachIndexed { index, key ->
+                orderedEntries.forEachIndexed { index, entry ->
                     db.update(
                         "folder_apps",
                         ContentValues().apply { put("sort_order", index) },
-                        "folder_id = ? AND pkg = ? AND cls = ? AND user_serial = ?",
-                        arrayOf(folderId.toString(), key.packageName, key.className, key.userSerial.toString())
+                        "folder_id = ? AND pkg = ? AND cls = ? AND user_serial = ? AND shortcut_id = ?",
+                        arrayOf(
+                            folderId.toString(),
+                            entry.appKey.packageName,
+                            entry.appKey.className,
+                            entry.appKey.userSerial.toString(),
+                            entry.shortcutId.orEmpty()
+                        )
                     )
                 }
                 db.setTransactionSuccessful()
@@ -1348,36 +2163,84 @@ class WorkspaceRepository(
                 var srcPageId = 0
                 var srcCol = 0
                 var srcRow = 0
+                var srcTitle = ""
                 var srcKey: ComponentKey? = null
+                var srcShortcutId: String? = null
                 db.rawQuery(
-                    "SELECT page_id, col, row, pkg, cls, user_serial FROM grid_items WHERE id = ? AND item_type = 'APP'",
+                    "SELECT page_id, col, row, title, pkg, cls, user_serial, shortcut_id FROM grid_items WHERE id = ? AND item_type = 'APP'",
                     arrayOf(shortcutId.toString())
                 ).use { c ->
                     if (c.moveToFirst()) {
                         srcPageId = c.getInt(0)
                         srcCol = c.getInt(1)
                         srcRow = c.getInt(2)
-                        srcKey = ComponentKey(c.getString(3), c.getString(4), c.getLong(5))
+                        srcTitle = c.getString(3) ?: ""
+                        srcKey = ComponentKey(c.getString(4), c.getString(5), c.getLong(6))
+                        srcShortcutId = c.getString(7)?.takeIf { it.isNotBlank() }
                     }
                 }
                 val newKey = srcKey ?: return@withLock
+
+                var sourceShelfId: Long? = null
+                var sourceShelfSortOrder = 0
+                db.rawQuery(
+                    "SELECT shelf_id, sort_order FROM shelf_items WHERE grid_item_id = ? LIMIT 1",
+                    arrayOf(shortcutId.toString())
+                ).use { c ->
+                    if (c.moveToFirst()) {
+                        sourceShelfId = c.getLong(0)
+                        sourceShelfSortOrder = c.getInt(1)
+                    }
+                }
+
+                val newRow = DockRow(
+                    key = newKey,
+                    shortcutId = srcShortcutId,
+                    shortcutLabel = if (srcShortcutId != null) srcTitle.ifBlank { null } else null
+                )
+                db.delete("shelf_items", "grid_item_id = ?", arrayOf(shortcutId.toString()))
                 db.delete("grid_items", "id = ?", arrayOf(shortcutId.toString()))
 
-                val list = readDockRows(db).filterNot { it == newKey }.take(maxDockCount).toMutableList()
+                val list = readDockRows(db)
+                    .filterNot { it.key == newRow.key && it.shortcutId == newRow.shortcutId }
+                    .take(maxDockCount)
+                    .toMutableList()
                 if (list.size >= maxDockCount && list.isNotEmpty()) {
                     val replaceIdx = targetSlot.coerceIn(0, list.lastIndex)
-                    val displaced = list.set(replaceIdx, newKey)
-                    val displacedLabel = appsRepository.allAppsByKey.value[displaced]?.label
-                        ?: displaced.className.substringAfterLast('.')
-                    db.insert("grid_items", null, ContentValues().apply {
+                    val displaced = list.set(replaceIdx, newRow)
+                    val displacedLabel = displaced.shortcutLabel
+                        ?: appsRepository.allAppsByKey.value[displaced.key]?.label
+                        ?: displaced.key.className.substringAfterLast('.')
+                    val displacedGridId = db.insert("grid_items", null, ContentValues().apply {
                         put("page_id", srcPageId); put("item_type", "APP")
                         put("col", srcCol); put("row", srcRow); put("title", displacedLabel)
-                        put("pkg", displaced.packageName); put("cls", displaced.className)
-                        put("user_serial", displaced.userSerial)
+                        put("pkg", displaced.key.packageName); put("cls", displaced.key.className)
+                        put("user_serial", displaced.key.userSerial)
+                        if (displaced.shortcutId != null) put("shortcut_id", displaced.shortcutId)
                     })
+                    val sId = sourceShelfId
+                    if (sId != null && displacedGridId > 0L) {
+                        val existingShelfItems = mutableListOf<Long>()
+                        db.rawQuery(
+                            "SELECT grid_item_id FROM shelf_items WHERE shelf_id = ? ORDER BY sort_order ASC, id ASC",
+                            arrayOf(sId.toString())
+                        ).use { c ->
+                            while (c.moveToNext()) existingShelfItems.add(c.getLong(0))
+                        }
+                        val insertPos = sourceShelfSortOrder.coerceIn(0, existingShelfItems.size)
+                        existingShelfItems.add(insertPos, displacedGridId)
+                        db.delete("shelf_items", "shelf_id = ?", arrayOf(sId.toString()))
+                        existingShelfItems.forEachIndexed { idx, gid ->
+                            db.insert("shelf_items", null, ContentValues().apply {
+                                put("shelf_id", sId)
+                                put("grid_item_id", gid)
+                                put("sort_order", idx)
+                            })
+                        }
+                    }
                 } else {
                     val insertIdx = targetSlot.coerceIn(0, list.size)
-                    list.add(insertIdx, newKey)
+                    list.add(insertIdx, newRow)
                 }
                 writeDockRows(db, list)
                 db.setTransactionSuccessful()
@@ -1403,13 +2266,15 @@ class WorkspaceRepository(
             try {
                 val list = readDockRows(db).toMutableList()
                 if (slotIndex !in list.indices) return@withLock
-                val key = list.removeAt(slotIndex)
+                val dockRow = list.removeAt(slotIndex)
                 writeDockRows(db, list)
                 db.insert("grid_items", null, ContentValues().apply {
                     put("page_id", pageId); put("item_type", "APP")
-                    put("col", safeCol); put("row", safeRow); put("title", label)
-                    put("pkg", key.packageName); put("cls", key.className)
-                    put("user_serial", key.userSerial)
+                    put("col", safeCol); put("row", safeRow)
+                    put("title", dockRow.shortcutLabel ?: label)
+                    put("pkg", dockRow.key.packageName); put("cls", dockRow.key.className)
+                    put("user_serial", dockRow.key.userSerial)
+                    if (dockRow.shortcutId != null) put("shortcut_id", dockRow.shortcutId)
                 })
                 db.setTransactionSuccessful()
             } finally {
@@ -1426,33 +2291,62 @@ class WorkspaceRepository(
             try {
                 val list = readDockRows(db).toMutableList()
                 if (slotIndex !in list.indices) return@withLock
-                val dockKey = list.removeAt(slotIndex)
+                val dockRow = list.removeAt(slotIndex)
+                val dockEntry = FolderEntry(dockRow.key, dockRow.shortcutId, dockRow.shortcutLabel)
                 var targetPage = 0
                 var targetCol = 0
                 var targetRow = 0
-                var targetKey: ComponentKey? = null
+                var targetEntry: FolderEntry? = null
+                var targetShelfId: Long? = null
+                var targetSortOrder = 0
                 db.rawQuery(
-                    "SELECT page_id, col, row, pkg, cls, user_serial FROM grid_items WHERE id = ? AND item_type = 'APP'",
+                    "SELECT page_id, col, row, pkg, cls, user_serial, shortcut_id, title FROM grid_items WHERE id = ? AND item_type = 'APP'",
                     arrayOf(targetShortcutId.toString())
                 ).use { c ->
                     if (c.moveToFirst()) {
                         targetPage = c.getInt(0); targetCol = c.getInt(1); targetRow = c.getInt(2)
-                        targetKey = ComponentKey(c.getString(3), c.getString(4), c.getLong(5))
+                        val scId = c.getString(6)?.takeIf { it.isNotBlank() }
+                        val tLabel = c.getString(7)?.takeIf { it.isNotBlank() }
+                        targetEntry = FolderEntry(
+                            appKey = ComponentKey(c.getString(3), c.getString(4), c.getLong(5)),
+                            shortcutId = scId,
+                            shortcutLabel = if (scId != null) tLabel else null
+                        )
                     }
                 }
-                val tKey = targetKey ?: return@withLock
+                val tEntry = targetEntry ?: return@withLock
+                db.rawQuery(
+                    "SELECT shelf_id, sort_order FROM shelf_items WHERE grid_item_id = ? LIMIT 1",
+                    arrayOf(targetShortcutId.toString())
+                ).use { c ->
+                    if (c.moveToFirst()) {
+                        targetShelfId = c.getLong(0)
+                        targetSortOrder = c.getInt(1)
+                    }
+                }
                 writeDockRows(db, list)
                 db.delete("grid_items", "id = ?", arrayOf(targetShortcutId.toString()))
                 val folderId = db.insert("grid_items", null, ContentValues().apply {
                     put("page_id", targetPage); put("item_type", "FOLDER")
                     put("col", targetCol); put("row", targetRow); put("title", title)
                 })
-                listOf(tKey, dockKey).distinct().forEachIndexed { idx, k ->
+                listOf(tEntry, dockEntry).distinctBy { it.storageKey() }.forEachIndexed { idx, fe ->
                     db.insertWithOnConflict("folder_apps", null, ContentValues().apply {
                         put("folder_id", folderId); put("sort_order", idx)
-                        put("pkg", k.packageName); put("cls", k.className); put("user_serial", k.userSerial)
+                        put("pkg", fe.appKey.packageName); put("cls", fe.appKey.className)
+                        put("user_serial", fe.appKey.userSerial)
+                        put("shortcut_id", fe.shortcutId.orEmpty())
+                        if (fe.shortcutLabel != null) put("shortcut_label", fe.shortcutLabel)
                     }, SQLiteDatabase.CONFLICT_IGNORE)
                 }
+                if (targetShelfId != null) {
+                    db.insert("shelf_items", null, ContentValues().apply {
+                        put("shelf_id", targetShelfId)
+                        put("grid_item_id", folderId)
+                        put("sort_order", targetSortOrder)
+                    })
+                }
+                ensureShelfPagesInternal(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -1474,7 +2368,7 @@ class WorkspaceRepository(
             try {
                 val list = readDockRows(db).toMutableList()
                 if (slotIndex !in list.indices) return@withLock
-                val dockKey = list.removeAt(slotIndex)
+                val dockRow = list.removeAt(slotIndex)
                 writeDockRows(db, list)
                 val nextOrder = db.rawQuery(
                     "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folder_apps WHERE folder_id = ?",
@@ -1482,7 +2376,10 @@ class WorkspaceRepository(
                 ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
                 db.insertWithOnConflict("folder_apps", null, ContentValues().apply {
                     put("folder_id", folderId); put("sort_order", nextOrder)
-                    put("pkg", dockKey.packageName); put("cls", dockKey.className); put("user_serial", dockKey.userSerial)
+                    put("pkg", dockRow.key.packageName); put("cls", dockRow.key.className)
+                    put("user_serial", dockRow.key.userSerial)
+                    put("shortcut_id", dockRow.shortcutId.orEmpty())
+                    if (dockRow.shortcutLabel != null) put("shortcut_label", dockRow.shortcutLabel)
                 }, SQLiteDatabase.CONFLICT_IGNORE)
                 db.setTransactionSuccessful()
             } finally {
@@ -1642,6 +2539,63 @@ class WorkspaceRepository(
         return true
     }
 
+    private fun shelfVisualRowsByPageLocked(db: SQLiteDatabase, maxRowsPerPage: Int = 6): Map<Int, Int> {
+        val counts = mutableListOf<Int>()
+        db.rawQuery(
+            """
+            SELECT COUNT(si.grid_item_id)
+            FROM shelves s
+            LEFT JOIN shelf_items si ON si.shelf_id = s.id
+            WHERE s.page_id != 0
+            GROUP BY s.id
+            ORDER BY s.sort_order ASC, s.id ASC
+            """.trimIndent(),
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                val cnt = c.getInt(0)
+                if (cnt > 0) counts.add(cnt)
+            }
+        }
+        val rowHeights = mutableListOf<Int>()
+        var i = 0
+        while (i < counts.size) {
+            val cur = counts[i]
+            val next = counts.getOrNull(i + 1)
+            if (cur in 1..3 && next != null && next in 1..3 && cur + next <= 5) {
+                rowHeights.add(1)
+                i += 2
+            } else {
+                val cols = if (cur <= 5) cur.coerceAtLeast(1) else 5
+                rowHeights.add(((cur + cols - 1) / cols).coerceAtLeast(1))
+                i += 1
+            }
+        }
+        val map = mutableMapOf<Int, Int>()
+        var page = 1
+        var usedRows = 0
+        for (rh in rowHeights) {
+            if (usedRows > 0 && usedRows + rh > maxRowsPerPage) {
+                page++
+                usedRows = rh
+            } else {
+                usedRows += rh
+            }
+            map[page] = usedRows
+        }
+        return map
+    }
+
+    private fun hasPage0ShelvesLocked(db: SQLiteDatabase): Boolean =
+        db.rawQuery(
+            """
+            SELECT 1 FROM shelves s
+            INNER JOIN shelf_items si ON si.shelf_id = s.id
+            WHERE s.page_id = 0 LIMIT 1
+            """.trimIndent(),
+            null
+        ).use { it.moveToFirst() }
+
     private fun findFirstFreeCellLocked(
         db: SQLiteDatabase,
         pageId: Int,
@@ -1651,6 +2605,20 @@ class WorkspaceRepository(
         rows: Int
     ): Pair<Int, Int>? {
         val occupied = buildPageOccupancyLocked(db, pageId, cols, rows)
+        if (pageId == 0 && hasPage0ShelvesLocked(db)) {
+            val reserveStart = (rows - 2).coerceAtLeast(0)
+            for (r in reserveStart until rows) {
+                for (c in 0 until cols) occupied[r][c] = true
+            }
+        } else if (pageId >= 1) {
+            val visualRows = shelfVisualRowsByPageLocked(db)[pageId] ?: 0
+            if (visualRows > 0) {
+                val coveredRows = kotlin.math.ceil(visualRows * 1.15f).toInt().coerceIn(1, rows)
+                for (r in 0 until coveredRows) {
+                    for (c in 0 until cols) occupied[r][c] = true
+                }
+            }
+        }
         for (r in 0..(rows - rowSpan)) {
             for (c in 0..(cols - colSpan)) {
                 var free = true
@@ -1669,24 +2637,119 @@ class WorkspaceRepository(
         return null
     }
 
-    private fun readDockRows(db: SQLiteDatabase): List<ComponentKey> {
-        val list = mutableListOf<ComponentKey>()
-        db.rawQuery("SELECT pkg, cls, user_serial FROM dock_items ORDER BY slot_index ASC", null).use { c ->
+    private suspend fun repairOccludedFreeItemsOnce() = writeMutex.withLock {
+        val db = dbHelper.writableDatabase
+        val curSettings = settingsRepository.settings.value
+        val cols = curSettings.cols.coerceIn(4, 6)
+        val rows = curSettings.rows.coerceIn(5, 7)
+        val hasP0Shelves = hasPage0ShelvesLocked(db)
+        val shelfRowsByPage = shelfVisualRowsByPageLocked(db)
+
+        val occludedIds = mutableListOf<Long>()
+        db.rawQuery(
+            """
+            SELECT id, page_id, row FROM grid_items
+            WHERE item_type IN ('APP', 'FOLDER')
+              AND id NOT IN (SELECT grid_item_id FROM shelf_items)
+            """.trimIndent(),
+            null
+        ).use { c ->
             while (c.moveToNext()) {
-                list.add(ComponentKey(c.getString(0), c.getString(1), c.getLong(2)))
+                val id = c.getLong(0)
+                val pid = c.getInt(1)
+                val row = c.getInt(2)
+                val isOccluded = when {
+                    pid == 0 && hasP0Shelves && row >= rows - 2 -> true
+                    pid >= 1 -> {
+                        val visualRows = shelfRowsByPage[pid] ?: 0
+                        val covered = if (visualRows > 0) kotlin.math.ceil(visualRows * 1.15f).toInt().coerceIn(1, rows) else 0
+                        row < covered
+                    }
+                    else -> false
+                }
+                if (isOccluded) occludedIds.add(id)
+            }
+        }
+        if (occludedIds.isEmpty()) return@withLock
+
+        val knownPages = mutableListOf<Int>()
+        db.rawQuery("SELECT page_id FROM pages ORDER BY page_id ASC", null).use { c ->
+            while (c.moveToNext()) knownPages.add(c.getInt(0))
+        }
+        val pageOrder = buildList {
+            if (0 in knownPages) add(0)
+            addAll(knownPages.filter { it != 0 })
+        }
+
+        db.beginTransaction()
+        try {
+            for (gid in occludedIds) {
+                var placed = false
+                for (pid in pageOrder) {
+                    val free = findFirstFreeCellLocked(db, pid, 1, 1, cols, rows)
+                    if (free != null) {
+                        db.update("grid_items", ContentValues().apply {
+                            put("page_id", pid)
+                            put("col", free.first)
+                            put("row", free.second)
+                        }, "id = ?", arrayOf(gid.toString()))
+                        placed = true
+                        break
+                    }
+                }
+                if (!placed) {
+                    val newPageId = (knownPages.maxOrNull() ?: 0) + 1
+                    db.insertWithOnConflict("pages", null, ContentValues().apply { put("page_id", newPageId) }, SQLiteDatabase.CONFLICT_IGNORE)
+                    knownPages.add(newPageId)
+                    db.update("grid_items", ContentValues().apply {
+                        put("page_id", newPageId)
+                        put("col", 0)
+                        put("row", 0)
+                    }, "id = ?", arrayOf(gid.toString()))
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        reloadInternal(db)
+    }
+
+    private data class DockRow(
+        val key: ComponentKey,
+        val shortcutId: String? = null,
+        val shortcutLabel: String? = null
+    )
+
+    private fun readDockRows(db: SQLiteDatabase): List<DockRow> {
+        val list = mutableListOf<DockRow>()
+        db.rawQuery(
+            "SELECT pkg, cls, user_serial, shortcut_id, shortcut_label FROM dock_items ORDER BY slot_index ASC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    DockRow(
+                        key = ComponentKey(c.getString(0), c.getString(1), c.getLong(2)),
+                        shortcutId = c.getString(3)?.takeIf { it.isNotBlank() },
+                        shortcutLabel = c.getString(4)?.takeIf { it.isNotBlank() }
+                    )
+                )
             }
         }
         return list
     }
 
-    private fun writeDockRows(db: SQLiteDatabase, keys: List<ComponentKey>) {
+    private fun writeDockRows(db: SQLiteDatabase, rows: List<DockRow>) {
         db.delete("dock_items", null, null)
-        keys.forEachIndexed { idx, key ->
+        rows.forEachIndexed { idx, row ->
             db.insert("dock_items", null, ContentValues().apply {
                 put("slot_index", idx)
-                put("pkg", key.packageName)
-                put("cls", key.className)
-                put("user_serial", key.userSerial)
+                put("pkg", row.key.packageName)
+                put("cls", row.key.className)
+                put("user_serial", row.key.userSerial)
+                if (row.shortcutId != null) put("shortcut_id", row.shortcutId)
+                if (row.shortcutLabel != null) put("shortcut_label", row.shortcutLabel)
             })
         }
     }

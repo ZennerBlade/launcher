@@ -53,16 +53,24 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import android.view.HapticFeedbackConstants
 import com.obsidian.launcher.core.icons.IconResolver
+import com.obsidian.launcher.core.model.AppEntry
+import com.obsidian.launcher.core.model.ComponentKey
 import com.obsidian.launcher.core.model.DockEntry
 import com.obsidian.launcher.core.model.LauncherSettings
 import com.obsidian.launcher.core.model.WorkspacePage
+import com.obsidian.launcher.core.shortcuts.AppShortcutRepository
 import com.obsidian.launcher.ui.components.AppIconImage
+import com.obsidian.launcher.ui.components.BadgeStyle
+import com.obsidian.launcher.ui.components.BadgedAppIcon
 import com.obsidian.launcher.ui.components.ObsidianGlassCard
 import com.obsidian.launcher.ui.components.RectHolder
 import com.obsidian.launcher.ui.components.rememberResolvedIcon
+import com.obsidian.launcher.ui.components.rememberResolvedShortcutIcon
 import com.obsidian.launcher.ui.components.toAndroidRect
+import com.obsidian.launcher.ui.components.thickMoldedGlass
 import com.obsidian.launcher.ui.glass.GlassColors
 import com.obsidian.launcher.ui.glass.LauncherIcons
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.sign
@@ -100,6 +108,9 @@ fun PageIndicatorPill(
     )
     val density = LocalDensity.current
     val view = LocalView.current
+    val theme = LocalLauncherTheme.current
+    val surfaces = theme.surfaces
+    val palette = theme.palette
     val pillShape = RoundedCornerShape(999.dp)
 
     val slotPitchPx = with(density) { 18.dp.toPx() }
@@ -112,9 +123,24 @@ fun PageIndicatorPill(
         modifier = modifier
             .graphicsLayer { alpha = pillAlphaState.value }
             .height(28.dp)
-            .clip(pillShape)
-            .background(Color(0x88121216))
-            .border(0.8.dp, Color(0x28FFFFFF), pillShape),
+            .then(
+                if (surfaces.useThickMoldedGlass) {
+                    Modifier
+                        .thickMoldedGlass(
+                            cornerRadius = 14.dp,
+                            isFrosted = surfaces.isFrostedGlass,
+                            isLight = surfaces.isLightGlass,
+                            subtle = true,
+                            useBackdropRefraction = true
+                        )
+                        .clip(pillShape)
+                } else {
+                    Modifier
+                        .clip(pillShape)
+                        .background(surfaces.indicatorBg)
+                        .border(0.8.dp, surfaces.indicatorBorder, pillShape)
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -142,7 +168,7 @@ fun PageIndicatorPill(
                     Icon(
                         imageVector = LauncherIcons.WidgetsGrid,
                         contentDescription = "Open Widget Hub",
-                        tint = Color(0x6EFFFFFF),
+                        tint = surfaces.indicatorSidebarTint,
                         modifier = Modifier.size(12.5.dp)
                     )
                 }
@@ -151,7 +177,7 @@ fun PageIndicatorPill(
                     modifier = Modifier
                         .width(0.75.dp)
                         .height(10.dp)
-                        .background(Color(0x28FFFFFF))
+                        .background(surfaces.indicatorBorder)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
@@ -171,7 +197,7 @@ fun PageIndicatorPill(
                             val w = smallDotPx + (activeDotPx - smallDotPx) * proximity
                             val cx = trackPadPx + (idx + 0.5f) * slotPitchPx
                             drawRoundRect(
-                                color = lerp(Color(0x52FFFFFF), GlassColors.Accent, proximity),
+                                color = lerp(surfaces.indicatorInactiveDot, palette.accent, proximity),
                                 topLeft = Offset(cx - w * 0.5f, centerY - dotHeightPx * 0.5f),
                                 size = Size(w, dotHeightPx),
                                 cornerRadius = corner
@@ -203,7 +229,7 @@ fun PageIndicatorPill(
                                 Icon(
                                     imageVector = LauncherIcons.HomeGlyph,
                                     contentDescription = "Main Home Page",
-                                    tint = GlassColors.TextPrimary,
+                                    tint = if (surfaces.isLightGlass) Color(0xFF18181B) else palette.textPrimary,
                                     modifier = Modifier
                                         .size(13.dp)
                                         .graphicsLayer {
@@ -234,6 +260,9 @@ fun PersistentDock(
     settings: LauncherSettings,
     iconResolver: IconResolver,
     showDrawerButton: Boolean,
+    appShortcutRepository: AppShortcutRepository? = null,
+    allAppsByKey: Map<ComponentKey, AppEntry> = emptyMap(),
+    unreadCounts: Map<String, Int> = emptyMap(),
     draggedSlotIndex: Int? = null,
     draggedVisualIndex: Int = -1,
     hoverDropSlotIndex: Int? = null,
@@ -252,24 +281,19 @@ fun PersistentDock(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val viewConfig = LocalViewConfiguration.current
+    val theme = LocalLauncherTheme.current
+    val surfaces = theme.surfaces
+    val palette = theme.palette
     val iconSize = (50.dp * settings.iconScale).coerceIn(38.dp, 58.dp)
     val dockShiftSpring = remember { spring<Float>(dampingRatio = 0.72f, stiffness = 420f) }
     val slotStepPx = with(density) { 64.dp.toPx() }
 
-    ObsidianGlassCard(
-        shape = RoundedCornerShape(28.dp),
-        topColor = Color(0xA61E1E22),
-        bottomColor = Color(0x8C121215),
-        rimTop = Color(0x4DFFFFFF),
-        rimMid = Color(0x14FFFFFF),
-        rimBottom = Color(0x2BFFFFFF),
-        modifier = modifier
-    ) {
+    val dockContent: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(76.dp)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .height(80.dp)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
@@ -286,6 +310,8 @@ fun PersistentDock(
                         var isPressed by remember { mutableStateOf(false) }
                         val isDragged = draggedSlotIndex == entry.slotIndex
                         val isReorderingDock = draggedVisualIndex >= 0 && hoverDropSlotIndex != null && !isDragged
+                        val isExternalHover = draggedVisualIndex < 0 && hoverDropSlotIndex != null && !isDragged
+                        val dockHasRoom = dockItems.size < settings.dockCount
                         val clampedTarget = if (isReorderingDock && dockItems.isNotEmpty()) {
                             hoverDropSlotIndex.coerceIn(0, dockItems.lastIndex)
                         } else -1
@@ -296,19 +322,38 @@ fun PersistentDock(
                                 else -> visualIdx
                             }
                         } else visualIdx
-                        val targetTx = if (isReorderingDock) (dockNewIdx - visualIdx) * slotStepPx else 0f
+                        val targetTx = when {
+                            isReorderingDock -> (dockNewIdx - visualIdx) * slotStepPx
+                            isExternalHover && dockHasRoom -> {
+                                if (visualIdx >= hoverDropSlotIndex) slotStepPx * 0.34f else -slotStepPx * 0.24f
+                            }
+                            isExternalHover && !dockHasRoom -> {
+                                when {
+                                    visualIdx == hoverDropSlotIndex - 1 -> -slotStepPx * 0.18f
+                                    visualIdx == hoverDropSlotIndex + 1 -> slotStepPx * 0.18f
+                                    else -> 0f
+                                }
+                            }
+                            else -> 0f
+                        }
                         val animTx by animateFloatAsState(targetTx, dockShiftSpring, label = "dockShiftX")
-                        val isDropTarget = hoverDropSlotIndex == visualIdx && !isDragged && draggedVisualIndex < 0
+                        val isDropTarget = isExternalHover && !dockHasRoom && hoverDropSlotIndex == visualIdx
                         val scaleState = animateFloatAsState(
                             targetValue = if (isDropTarget) 0.90f else if (isPressed) 0.90f else 1f,
                             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                             label = "dockPress"
                         )
-                        val bitmap = rememberResolvedIcon(
+                        val bitmap = rememberResolvedShortcutIcon(
                             key = entry.appKey,
+                            shortcutId = entry.shortcutId,
+                            label = entry.label,
                             iconResolver = iconResolver,
+                            appShortcutRepository = appShortcutRepository,
+                            allAppsByKey = allAppsByKey,
                             settings = settings
                         )
+                        val badgeStyle = BadgeStyle.fromId(settings.badgeStyle)
+                        val badgeCount = if (entry.shortcutId == null) (unreadCounts[entry.appKey.packageName] ?: 0) else 0
 
                         Box(
                             modifier = Modifier
@@ -316,7 +361,7 @@ fun PersistentDock(
                                 .onGloballyPositioned { boundsHolder.rect = it.boundsInRoot() }
                                 .graphicsLayer {
                                     val baseScale = scaleState.value
-                                    if (!isReorderingDock) {
+                                    if (!isReorderingDock && !isExternalHover) {
                                         translationX = 0f
                                         scaleX = baseScale
                                         scaleY = baseScale
@@ -334,21 +379,32 @@ fun PersistentDock(
                                     val curCy = restRect.center.y
                                     val range = slotStepPx * 1.25f
                                     if (restRect != Rect.Zero && ptr != Offset.Zero && abs(ptr.y - curCy) <= slotStepPx * 1.15f) {
-                                        if (dockNewIdx < clampedTarget) {
+                                        val effectiveTarget = if (isReorderingDock) clampedTarget else hoverDropSlotIndex
+                                        val effectiveIdx = if (isReorderingDock) dockNewIdx else visualIdx
+                                        if (effectiveIdx < effectiveTarget) {
                                             val dx = ptr.x - curCx
                                             if (dx in 0f..range) {
                                                 val t = (1f - dx / range).coerceIn(0f, 1f)
                                                 val smooth = t * t * (3f - 2f * t)
-                                                val w = if (dockNewIdx == clampedTarget - 1) 1f else 0.28f
+                                                val w = if (effectiveIdx == effectiveTarget - 1) 1f else 0.28f
                                                 approachDir = 1f
                                                 approachVal = smooth * w
                                             }
-                                        } else if (dockNewIdx > clampedTarget) {
+                                        } else if (effectiveIdx >= effectiveTarget && !isReorderingDock && dockHasRoom) {
                                             val dx = curCx - ptr.x
                                             if (dx in 0f..range) {
                                                 val t = (1f - dx / range).coerceIn(0f, 1f)
                                                 val smooth = t * t * (3f - 2f * t)
-                                                val w = if (dockNewIdx == clampedTarget + 1) 1f else 0.28f
+                                                val w = if (effectiveIdx == effectiveTarget) 1f else 0.28f
+                                                approachDir = -1f
+                                                approachVal = smooth * w
+                                            }
+                                        } else if (effectiveIdx > effectiveTarget) {
+                                            val dx = curCx - ptr.x
+                                            if (dx in 0f..range) {
+                                                val t = (1f - dx / range).coerceIn(0f, 1f)
+                                                val smooth = t * t * (3f - 2f * t)
+                                                val w = if (effectiveIdx == effectiveTarget + 1) 1f else 0.28f
                                                 approachDir = -1f
                                                 approachVal = smooth * w
                                             }
@@ -402,10 +458,13 @@ fun PersistentDock(
                             contentAlignment = Alignment.Center
                         ) {
                             if (!isDragged) {
-                                AppIconImage(
+                                BadgedAppIcon(
                                     bitmap = bitmap,
                                     label = entry.label,
-                                    size = iconSize
+                                    packageName = entry.appKey.packageName,
+                                    size = iconSize,
+                                    badgeCount = badgeCount,
+                                    badgeStyle = badgeStyle
                                 )
                             }
                         }
@@ -441,7 +500,7 @@ fun PersistentDock(
                             scaleY = s
                         }
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0x22FFFFFF))
+                        .background(surfaces.dockDrawerBtnBg)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -454,11 +513,39 @@ fun PersistentDock(
                     Icon(
                         imageVector = LauncherIcons.AppsGrid,
                         contentDescription = "Open App Drawer",
-                        tint = GlassColors.TextPrimary,
+                        tint = palette.textPrimary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
             }
         }
+    }
+
+    val dockShape = RoundedCornerShape(surfaces.dockCornerRadius)
+    if (surfaces.useThickMoldedGlass) {
+        Box(
+            modifier = modifier
+                .thickMoldedGlass(
+                    cornerRadius = surfaces.dockCornerRadius,
+                    isFrosted = surfaces.isFrostedGlass,
+                    isLight = surfaces.isLightGlass,
+                    subtle = false,
+                    useBackdropRefraction = true
+                )
+                .clip(dockShape),
+            content = dockContent
+        )
+    } else {
+        ObsidianGlassCard(
+            shape = dockShape,
+            topColor = surfaces.dockTopColor,
+            bottomColor = surfaces.dockBottomColor,
+            rimTop = surfaces.dockRimTop,
+            rimMid = surfaces.dockRimMid,
+            rimBottom = surfaces.dockRimBottom,
+            borderWidth = surfaces.dockBorderWidth,
+            modifier = modifier,
+            content = dockContent
+        )
     }
 }

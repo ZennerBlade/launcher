@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 
 object GlassColors {
     // Pure neutral obsidian & graphite glass tokens
@@ -208,6 +209,7 @@ fun LiquidGlassSurface(
     val surfaceCoordsHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var measuredSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
+    val enableAgslBevel = LocalLauncherTheme.current.optics.enableAgslBevel
 
     val blurPx = with(density) { blurRadius.toPx().coerceAtLeast(0f) }
     val cornerRadiusPx = with(density) { cornerRadius.toPx().coerceAtLeast(0f) }
@@ -215,6 +217,7 @@ fun LiquidGlassSurface(
     val refractionStrengthPx = with(density) { bevelRefractionStrength.toPx().coerceAtLeast(0f) }
 
     val cachedEffect = remember(
+        enableAgslBevel,
         blurPx,
         cornerRadiusPx,
         bevelWidthPx,
@@ -228,7 +231,7 @@ fun LiquidGlassSurface(
         } else {
             null
         }
-        val combined = if (cornerRadiusPx > 0f && measuredSize.width > 0 && measuredSize.height > 0) {
+        val combined = if (enableAgslBevel && cornerRadiusPx > 0f && measuredSize.width > 0 && measuredSize.height > 0) {
             val shader = RuntimeShader(LIQUID_BEVEL_AGSL).apply {
                 setFloatUniform("resolution", measuredSize.width.toFloat(), measuredSize.height.toFloat())
                 setFloatUniform("cornerRadius", cornerRadiusPx)

@@ -32,4 +32,4 @@ plugins {
 
 rootProject.name = "Obsidian Launcher"
 
-include(":app")
+include(":app", ":iconpack-thickglass")

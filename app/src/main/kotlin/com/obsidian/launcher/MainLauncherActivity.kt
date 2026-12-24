@@ -1,11 +1,21 @@
 package com.obsidian.launcher
 
+import android.app.KeyguardManager
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.appwidget.AppWidgetProviderInfo
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -15,6 +25,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -29,6 +40,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -43,16 +56,28 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp as lerpFloat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.obsidian.launcher.core.data.HomePlacementResult
 import com.obsidian.launcher.core.model.AppEntry
 import com.obsidian.launcher.core.model.GridItem
+import com.obsidian.launcher.core.notifications.NotificationBadgeStore
+import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassBackdrop
+import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassMotion
+import com.obsidian.launcher.ui.theme.thickglass.THICK_GLASS_THEME_ID
+import com.obsidian.launcher.ui.theme.thickglass.ThickGlassMotionState
+import com.obsidian.launcher.ui.theme.thickglass.rememberSystemWallpaperBackdropState
 import com.obsidian.launcher.feature.drawer.DrawerSheetHost
 import com.obsidian.launcher.feature.home.HomeWorkspaceScreen
 import com.obsidian.launcher.feature.hub.WidgetSidebarHost
@@ -61,10 +86,14 @@ import com.obsidian.launcher.feature.shelves.PickShelfSheet
 import com.obsidian.launcher.feature.shelves.ShelfEditorMode
 import com.obsidian.launcher.feature.shelves.ShelfEditorSheet
 import com.obsidian.launcher.ui.theme.ObsidianTheme
+import com.obsidian.launcher.ui.theme.ThemeRegistry
+import com.obsidian.launcher.ui.theme.UnlockRevealStyle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.sin
 
 class MainLauncherActivity : ComponentActivity() {
 
@@ -86,6 +115,40 @@ class MainLauncherActivity : ComponentActivity() {
     private var pendingWidget: PendingWidgetPlacement? = null
     private var jumpToHomeTrigger by mutableIntStateOf(0)
     private var externalCollapseRequest by mutableIntStateOf(0)
+    private var unlockRevealTrigger by mutableIntStateOf(0)
+    private var pendingUnlockReveal = false
+
+    private fun markLockedForReveal(source: String) {
+        if (!pendingUnlockReveal) {
+            pendingUnlockReveal = true
+            Log.d("UnlockMotion", "poised from $source")
+        }
+    }
+
+    private fun tryTriggerUnlockReveal(source: String) {
+        val km = getSystemService(KeyguardManager::class.java)
+        val locked = km?.isKeyguardLocked == true
+        if (pendingUnlockReveal && hasWindowFocus() && !locked) {
+            pendingUnlockReveal = false
+            unlockRevealTrigger++
+            Log.d("UnlockMotion", "trigger from $source -> #$unlockRevealTrigger")
+        }
+    }
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> markLockedForReveal("ACTION_SCREEN_OFF")
+                Intent.ACTION_SCREEN_ON -> {
+                    val km = getSystemService(KeyguardManager::class.java)
+                    if (km?.isKeyguardLocked == true) {
+                        markLockedForReveal("ACTION_SCREEN_ON_LOCKED")
+                    }
+                }
+                Intent.ACTION_USER_PRESENT -> tryTriggerUnlockReveal("ACTION_USER_PRESENT")
+            }
+        }
+    }
 
     private val bindWidgetLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -107,10 +170,76 @@ class MainLauncherActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.isFrameRatePowerSavingsBalanced = true
         }
+        registerReceiver(
+            screenStateReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            Context.RECEIVER_NOT_EXPORTED
+        )
         restorePendingWidget(savedInstanceState)
 
         setContent {
-            ObsidianTheme {
+            val rootSettings by container.settingsRepository.settings.collectAsState()
+            val unreadCounts by NotificationBadgeStore.unreadCounts.collectAsState()
+            var systemWallpaperIsLight by remember { mutableStateOf(false) }
+            var systemWallpaperTint by remember { mutableStateOf(Color(0xFF38BDF8)) }
+            var wallpaperRefreshTrigger by remember { mutableIntStateOf(0) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        wallpaperRefreshTrigger++
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+            DisposableEffect(Unit) {
+                val wm = getSystemService(WallpaperManager::class.java)
+                fun applyColors(colors: WallpaperColors?) {
+                    if (colors != null) {
+                        systemWallpaperIsLight =
+                            (colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
+                        systemWallpaperTint = Color(colors.primaryColor.toArgb())
+                    }
+                }
+                applyColors(runCatching { wm?.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull())
+                val listener = WallpaperManager.OnColorsChangedListener { colors, which ->
+                    if ((which and WallpaperManager.FLAG_SYSTEM) != 0) {
+                        applyColors(colors)
+                        wallpaperRefreshTrigger++
+                    }
+                }
+                runCatching {
+                    wm?.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper()))
+                }
+                onDispose {
+                    runCatching { wm?.removeOnColorsChangedListener(listener) }
+                }
+            }
+            val activeTheme = remember(
+                rootSettings.activeThemeId,
+                rootSettings.themeShelfSurface,
+                rootSettings.themeGlassPolarity,
+                systemWallpaperIsLight
+            ) {
+                ThemeRegistry.resolve(
+                    themeId = rootSettings.activeThemeId,
+                    shelfSurface = rootSettings.themeShelfSurface,
+                    glassPolarity = rootSettings.themeGlassPolarity,
+                    systemWallpaperIsLight = systemWallpaperIsLight
+                )
+            }
+            val isLightBackdrop = activeTheme.surfaces.isLightGlass
+            LaunchedEffect(isLightBackdrop) {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = isLightBackdrop
+                controller.isAppearanceLightNavigationBars = isLightBackdrop
+            }
+            ObsidianTheme(theme = activeTheme) {
             val scope = rememberCoroutineScope()
             val density = LocalDensity.current
             val drawerAnim = remember { Animatable(0f) }
@@ -118,7 +247,7 @@ class MainLauncherActivity : ComponentActivity() {
 
             val allApps by container.appsRepository.allApps.collectAsState()
             val placedKeys by container.workspaceRepository.placedKeys.collectAsState()
-            val settings by container.settingsRepository.settings.collectAsState()
+            val settings = rootSettings
             val items by container.workspaceRepository.items.collectAsState()
             val shelves by container.workspaceRepository.shelves.collectAsState()
 
@@ -129,20 +258,89 @@ class MainLauncherActivity : ComponentActivity() {
             var sidebarWidgetPickerTrigger by remember { mutableIntStateOf(0) }
             var isHomeDraggingDrawer by remember { mutableStateOf(false) }
 
-            val openSpringSpec = remember {
-                spring<Float>(dampingRatio = 0.88f, stiffness = 480f)
+            val openSpringSpec = remember(activeTheme.motion) {
+                spring<Float>(
+                    dampingRatio = activeTheme.motion.drawerOpenDamping,
+                    stiffness = activeTheme.motion.drawerOpenStiffness
+                )
             }
-            val sidebarOpenSpringSpec = remember {
-                spring<Float>(dampingRatio = 0.90f, stiffness = 460f)
+            val sidebarOpenSpringSpec = remember(activeTheme.motion) {
+                spring<Float>(
+                    dampingRatio = activeTheme.motion.sidebarOpenDamping,
+                    stiffness = activeTheme.motion.sidebarOpenStiffness
+                )
             }
-            val sidebarCloseSpringSpec = remember {
-                spring<Float>(dampingRatio = 0.92f, stiffness = 520f)
+            val sidebarCloseSpringSpec = remember(activeTheme.motion) {
+                spring<Float>(
+                    dampingRatio = activeTheme.motion.sidebarCloseDamping,
+                    stiffness = activeTheme.motion.sidebarCloseStiffness
+                )
             }
-            val closeSpringSpec = remember {
-                spring<Float>(dampingRatio = 0.94f, stiffness = 620f)
+            val closeSpringSpec = remember(activeTheme.motion) {
+                spring<Float>(
+                    dampingRatio = activeTheme.motion.drawerCloseDamping,
+                    stiffness = activeTheme.motion.drawerCloseStiffness
+                )
             }
 
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val thickGlassBackdrop = if (activeTheme.id == THICK_GLASS_THEME_ID) {
+                    rememberSystemWallpaperBackdropState(
+                        screenWidthPx = constraints.maxWidth.toFloat(),
+                        screenHeightPx = constraints.maxHeight.toFloat(),
+                        isLight = activeTheme.surfaces.isLightGlass,
+                        ambientTint = systemWallpaperTint,
+                        refreshTrigger = wallpaperRefreshTrigger
+                    )
+                } else {
+                    null
+                }
+                val thickGlassMotion = remember { ThickGlassMotionState() }
+                val unlockWaveProgress = remember { Animatable(0f) }
+                LaunchedEffect(unlockRevealTrigger, activeTheme.motion.unlockRevealStyle) {
+                    if (unlockRevealTrigger > 0 &&
+                        activeTheme.motion.unlockRevealStyle == UnlockRevealStyle.CRYSTAL_BLOOM
+                    ) {
+                        unlockWaveProgress.snapTo(0f)
+                        thickGlassMotion.unlockShimmerProgress.floatValue = 0f
+                        unlockWaveProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 840, easing = FastOutSlowInEasing)
+                        ) {
+                            thickGlassMotion.unlockShimmerProgress.floatValue = value
+                        }
+                        unlockWaveProgress.snapTo(0f)
+                        thickGlassMotion.unlockShimmerProgress.floatValue = 0f
+                    } else {
+                        unlockWaveProgress.snapTo(0f)
+                        thickGlassMotion.unlockShimmerProgress.floatValue = 0f
+                    }
+                }
+                CompositionLocalProvider(
+                    LocalThickGlassBackdrop provides thickGlassBackdrop,
+                    LocalThickGlassMotion provides (if (activeTheme.id == THICK_GLASS_THEME_ID) thickGlassMotion else null)
+                ) {
+                if (activeTheme.wallpaper.overlayBackdrop != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val w = unlockWaveProgress.value
+                                val wpScale = if (activeTheme.motion.unlockRevealStyle == UnlockRevealStyle.CRYSTAL_BLOOM &&
+                                    w > 0.001f && w < 0.999f
+                                ) {
+                                    val breath = sin(w * Math.PI.toFloat())
+                                    1f + 0.024f * breath
+                                } else {
+                                    1f
+                                }
+                                scaleX = wpScale
+                                scaleY = wpScale
+                            }
+                    ) {
+                        activeTheme.wallpaper.overlayBackdrop.invoke()
+                    }
+                }
                 val statusTopPx = WindowInsets.statusBars.getTop(density).toFloat()
                 val extraTopPx = with(density) { 8.dp.toPx() }
                 val drawerTravelPx = (constraints.maxHeight.toFloat() - statusTopPx - extraTopPx)
@@ -151,7 +349,7 @@ class MainLauncherActivity : ComponentActivity() {
                 val minOpenPx = with(density) { 48.dp.toPx() }
                 val homeSurfaceLayer = rememberGraphicsLayer()
                 val sidebarClipPath = remember { Path() }
-                val sidebarCornerPx = with(density) { 30.dp.toPx() }
+                val sidebarCornerPx = with(density) { activeTheme.surfaces.sidebarCornerRadius.toPx() }
                 val sidebarTopInsetDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 6.dp
                 val sidebarBottomInsetDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 4.dp
                 val sidebarTopPx = with(density) { sidebarTopInsetDp.toPx() }
@@ -258,6 +456,9 @@ class MainLauncherActivity : ComponentActivity() {
                     settingsRepository = container.settingsRepository,
                     iconResolver = container.iconResolver,
                     widgetHost = container.widgetHost,
+                    appShortcutRepository = container.appShortcutRepository,
+                    unreadCounts = unreadCounts,
+                    unlockRevealProgressProvider = { unlockWaveProgress.value },
                     drawerProgressProvider = { drawerAnim.value },
                     sidebarProgressProvider = { sidebarAnim.value },
                     externalBlurProgressProvider = {
@@ -332,6 +533,7 @@ class MainLauncherActivity : ComponentActivity() {
                         container.widgetHost.deleteId(widgetId)
                     },
                     jumpToHomeTrigger = jumpToHomeTrigger,
+                        unlockRevealTrigger = unlockRevealTrigger,
                         onCurrentPageChanged = { pid -> currentHomePageId = pid },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -414,6 +616,35 @@ class MainLauncherActivity : ComponentActivity() {
                         placedKeys = placedKeys,
                         settings = settings,
                         iconResolver = container.iconResolver,
+                        appShortcutRepository = container.appShortcutRepository,
+                        unreadCounts = unreadCounts,
+                        onLaunchShortcut = { sc ->
+                            val userHandle = allApps.firstOrNull {
+                                it.key.packageName == sc.packageName && it.key.userSerial == sc.userSerial
+                            }?.userHandle ?: android.os.Process.myUserHandle()
+                            container.appShortcutRepository.startShortcut(sc.packageName, sc.id, userHandle, null)
+                            animateDrawerTo(0f)
+                        },
+                        onPinShortcutToHome = { sc ->
+                            scope.launch {
+                                val res = container.workspaceRepository.pinShortcutToHome(
+                                    pageId = currentHomePageId,
+                                    pkg = sc.packageName,
+                                    cls = sc.className,
+                                    shortcutId = sc.id,
+                                    label = sc.label,
+                                    userSerial = sc.userSerial
+                                )
+                                val msg = when (res) {
+                                    HomePlacementResult.PLACED -> "Pinned ${sc.label} to Home"
+                                    HomePlacementResult.ALREADY_PLACED -> "${sc.label} is already on Home"
+                                    HomePlacementResult.PAGE_FULL -> "Current Home page is full"
+                                    HomePlacementResult.PAGE_MISSING -> "Home page not found"
+                                }
+                                Toast.makeText(this@MainLauncherActivity, msg, Toast.LENGTH_SHORT).show()
+                            }
+                            animateDrawerTo(0f)
+                        },
                         isExternalDragActive = isHomeDraggingDrawer,
                         sheetHeightOverridePx = drawerTravelPx,
                         onSheetProgressDrag = { nextProgress ->
@@ -526,6 +757,7 @@ class MainLauncherActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+                }
             }
             }
         }
@@ -536,12 +768,41 @@ class MainLauncherActivity : ComponentActivity() {
         container.widgetHost.startListeningSafe()
     }
 
+    override fun onResume() {
+        super.onResume()
+        NotificationBadgeStore.requestRebindIfEnabled(this)
+        tryTriggerUnlockReveal("onResume")
+    }
+
+    override fun onPause() {
+        val km = getSystemService(KeyguardManager::class.java)
+        val pm = getSystemService(PowerManager::class.java)
+        if (km?.isKeyguardLocked == true || pm?.isInteractive == false) {
+            markLockedForReveal("onPause")
+        }
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            tryTriggerUnlockReveal("onWindowFocusChanged(true)")
+        } else {
+            val km = getSystemService(KeyguardManager::class.java)
+            val pm = getSystemService(PowerManager::class.java)
+            if (km?.isKeyguardLocked == true || pm?.isInteractive == false) {
+                markLockedForReveal("onWindowFocusChanged(false)")
+            }
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         container.widgetHost.stopListeningSafe()
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenStateReceiver) }
         container.widgetHost.clearViewsSafe()
         super.onDestroy()
     }

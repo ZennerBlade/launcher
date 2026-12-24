@@ -3,6 +3,7 @@ package com.obsidian.launcher.core.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.obsidian.launcher.core.model.LauncherSettings
+import com.obsidian.launcher.ui.theme.ThemeRegistry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +29,14 @@ class SettingsRepository(context: Context) {
         applyPackToDrawer = prefs.getBoolean("apply_pack_to_drawer", false),
         materialYouMonochrome = prefs.getBoolean("material_you_mono", false),
         doubleTapLock = prefs.getBoolean("double_tap_lock", true),
-        defaultHomePageId = prefs.getInt("default_home_page_id", 0)
+        defaultHomePageId = prefs.getInt("default_home_page_id", 0),
+        activeThemeId = ThemeRegistry.resolve(prefs.getString("active_theme_id", null)).id,
+        themeShelfSurface = prefs.getString("theme_shelf_surface", null)?.takeIf { it.isNotBlank() }
+            ?: "clear",
+        themeGlassPolarity = prefs.getString("theme_glass_polarity", null)?.takeIf { it.isNotBlank() }
+            ?: "auto",
+        badgeStyle = prefs.getString("badge_style", null)?.takeIf { it.isNotBlank() }
+            ?: "count"
     )
 
     fun update(transform: (LauncherSettings) -> LauncherSettings) {
@@ -38,7 +46,8 @@ class SettingsRepository(context: Context) {
                 cols = raw.cols.coerceIn(4, 6),
                 rows = raw.rows.coerceIn(5, 7),
                 dockCount = raw.dockCount.coerceIn(3, 5),
-                iconScale = raw.iconScale.coerceIn(0.75f, 1.25f)
+                iconScale = raw.iconScale.coerceIn(0.75f, 1.25f),
+                activeThemeId = ThemeRegistry.resolve(raw.activeThemeId).id
             )
             _settings.value = normalized
             normalized
@@ -58,6 +67,10 @@ class SettingsRepository(context: Context) {
             .putBoolean("material_you_mono", clamped.materialYouMonochrome)
             .putBoolean("double_tap_lock", clamped.doubleTapLock)
             .putInt("default_home_page_id", clamped.defaultHomePageId)
+            .putString("active_theme_id", clamped.activeThemeId)
+            .putString("theme_shelf_surface", clamped.themeShelfSurface)
+            .putString("theme_glass_polarity", clamped.themeGlassPolarity)
+            .putString("badge_style", clamped.badgeStyle)
             .apply()
     }
 
@@ -71,6 +84,12 @@ class SettingsRepository(context: Context) {
 
     fun markSpatialHomeV8Migrated() {
         prefs.edit().putBoolean("spatial_home_v8", true).apply()
+    }
+
+    fun isOccludedFreeItemsRepairedV1(): Boolean = prefs.getBoolean("occluded_items_repaired_v1", false)
+
+    fun markOccludedFreeItemsRepairedV1() {
+        prefs.edit().putBoolean("occluded_items_repaired_v1", true).apply()
     }
 
     fun getSidebarModuleOrder(): List<String> =

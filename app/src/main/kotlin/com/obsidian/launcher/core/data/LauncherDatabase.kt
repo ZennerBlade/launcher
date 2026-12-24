@@ -8,7 +8,7 @@ class LauncherDatabase(context: Context) : SQLiteOpenHelper(
     context.applicationContext,
     "obsidian_launcher.db",
     null,
-    4
+    6
 ) {
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
@@ -39,6 +39,7 @@ class LauncherDatabase(context: Context) : SQLiteOpenHelper(
                 cls TEXT,
                 user_serial INTEGER NOT NULL DEFAULT 0,
                 custom_icon_uri TEXT,
+                shortcut_id TEXT,
                 app_widget_id INTEGER NOT NULL DEFAULT -1,
                 FOREIGN KEY(page_id) REFERENCES pages(page_id) ON DELETE CASCADE
             )
@@ -53,7 +54,9 @@ class LauncherDatabase(context: Context) : SQLiteOpenHelper(
                 pkg TEXT NOT NULL,
                 cls TEXT NOT NULL,
                 user_serial INTEGER NOT NULL DEFAULT 0,
-                PRIMARY KEY(folder_id, pkg, cls, user_serial),
+                shortcut_id TEXT NOT NULL DEFAULT '',
+                shortcut_label TEXT,
+                PRIMARY KEY(folder_id, pkg, cls, user_serial, shortcut_id),
                 FOREIGN KEY(folder_id) REFERENCES grid_items(id) ON DELETE CASCADE
             )
             """.trimIndent()
@@ -64,7 +67,9 @@ class LauncherDatabase(context: Context) : SQLiteOpenHelper(
                 slot_index INTEGER PRIMARY KEY,
                 pkg TEXT NOT NULL,
                 cls TEXT NOT NULL,
-                user_serial INTEGER NOT NULL DEFAULT 0
+                user_serial INTEGER NOT NULL DEFAULT 0,
+                shortcut_id TEXT,
+                shortcut_label TEXT
             )
             """.trimIndent()
         )
@@ -136,6 +141,52 @@ class LauncherDatabase(context: Context) : SQLiteOpenHelper(
                         ")"
                 )
             }
+        }
+        if (oldVersion < 5) {
+            ensureColumn(db, "grid_items", "shortcut_id", "TEXT")
+            ensureColumn(db, "dock_items", "shortcut_id", "TEXT")
+            ensureColumn(db, "dock_items", "shortcut_label", "TEXT")
+        }
+        if (oldVersion < 6) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS folder_apps_v6 (
+                    folder_id INTEGER NOT NULL,
+                    sort_order INTEGER NOT NULL,
+                    pkg TEXT NOT NULL,
+                    cls TEXT NOT NULL,
+                    user_serial INTEGER NOT NULL DEFAULT 0,
+                    shortcut_id TEXT NOT NULL DEFAULT '',
+                    shortcut_label TEXT,
+                    PRIMARY KEY(folder_id, pkg, cls, user_serial, shortcut_id),
+                    FOREIGN KEY(folder_id) REFERENCES grid_items(id) ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO folder_apps_v6 (folder_id, sort_order, pkg, cls, user_serial, shortcut_id, shortcut_label)
+                SELECT folder_id, sort_order, pkg, cls, user_serial, '', NULL FROM folder_apps
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE folder_apps")
+            db.execSQL("ALTER TABLE folder_apps_v6 RENAME TO folder_apps")
+        }
+    }
+
+    private fun ensureColumn(db: SQLiteDatabase, table: String, column: String, typeSql: String) {
+        var exists = false
+        db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            val nameIdx = c.getColumnIndex("name")
+            while (c.moveToNext()) {
+                if (nameIdx >= 0 && c.getString(nameIdx) == column) {
+                    exists = true
+                    break
+                }
+            }
+        }
+        if (!exists) {
+            db.execSQL("ALTER TABLE $table ADD COLUMN $column $typeSql")
         }
     }
 }

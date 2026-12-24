@@ -44,12 +44,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -77,36 +83,17 @@ import com.obsidian.launcher.core.smarthome.WizLightController
 import com.obsidian.launcher.core.widgets.LauncherWidgetHost
 import com.obsidian.launcher.feature.home.homeTilePointerGesture
 import com.obsidian.launcher.ui.components.RectHolder
-import com.obsidian.launcher.ui.components.opticalEdgeFade
 import com.obsidian.launcher.ui.components.rememberOverlayProgressDecay
 import com.obsidian.launcher.ui.glass.LauncherIcons
 import com.obsidian.launcher.ui.glass.SpotlightContextMenuOverlay
 import com.obsidian.launcher.ui.glass.SpotlightMenuAction
 import com.obsidian.launcher.ui.glass.homeBackdropBlur
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
-private val SidebarBgBrush = Brush.verticalGradient(
-    0.00f to Color(0x780B0B10),
-    0.50f to Color(0x620E0E14),
-    1.00f to Color(0x8008080C)
-)
-private val SidebarShadowBrush = Brush.horizontalGradient(
-    listOf(Color(0x66000000), Color.Transparent)
-)
-private val SidebarSheenBrush = Brush.linearGradient(
-    0.00f to Color(0x16FFFFFF),
-    0.38f to Color(0x00FFFFFF),
-    1.00f to Color(0x09FFFFFF)
-)
-private val SidebarRimBrush = Brush.linearGradient(
-    0.00f to Color(0x5CFFFFFF),
-    0.42f to Color(0x1EFFFFFF),
-    0.75f to Color(0x16FFFFFF),
-    1.00f to Color(0x3EFFFFFF)
-)
 private val SidebarDateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
 
 private data class SidebarWidgetMenuTarget(
@@ -170,9 +157,23 @@ fun WidgetSidebarHost(
     val density = LocalDensity.current
     val view = LocalView.current
     val viewConfig = LocalViewConfiguration.current
-    val sidebarBlurEffect = remember(density) {
-        val r = with(density) { 24.dp.toPx() }
+    val surfaces = LocalLauncherTheme.current.surfaces
+    val sidebarBlurEffect = remember(density, surfaces.sidebarBlurRadius) {
+        val r = with(density) { surfaces.sidebarBlurRadius.toPx().coerceAtLeast(0.5f) }
         BlurEffect(r, r, TileMode.Clamp)
+    }
+    val sidebarBgBrush = remember(surfaces.sidebarBgTop, surfaces.sidebarBgMid, surfaces.sidebarBgBottom) {
+        Brush.verticalGradient(
+            0.00f to surfaces.sidebarBgTop,
+            0.50f to surfaces.sidebarBgMid,
+            1.00f to surfaces.sidebarBgBottom
+        )
+    }
+    val sidebarSheenBrush = remember(surfaces.sidebarSheenStops) {
+        Brush.linearGradient(*surfaces.sidebarSheenStops.toTypedArray())
+    }
+    val sidebarRimBrush = remember(surfaces.sidebarRimStops) {
+        Brush.linearGradient(*surfaces.sidebarRimStops.toTypedArray())
     }
     val sidebarTopPx = with(density) { sidebarTopInset.toPx() }
     val spacingPx = with(density) { 14.dp.toPx() }
@@ -332,23 +333,59 @@ fun WidgetSidebarHost(
             )
         }
 
-        // Physical elevation drop shadow cast onto the razor-sharp Home screen outside the glass pane
+        // Physical curved drop shadow hugging the exact panelShape (zero rectangular corner ears)
+        val shadowCornerPx = with(density) { surfaces.sidebarCornerRadius.toPx() }
+        val shadowPanelPath = remember { Path() }
+        val shadowSpreadsPx = remember(density) {
+            listOf(
+                with(density) { 4.dp.toPx() } to Color(0x22000000),
+                with(density) { 9.dp.toPx() } to Color(0x16000000),
+                with(density) { 15.dp.toPx() } to Color(0x0C000000),
+                with(density) { 22.dp.toPx() } to Color(0x05000000)
+            )
+        }
+        val sidebarBottomPx = with(density) { sidebarBottomInset.toPx() }
         Box(
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(top = sidebarTopInset, bottom = sidebarBottomInset)
-                .width(20.dp)
-                .fillMaxHeight()
-                .graphicsLayer {
+                .fillMaxSize()
+                .drawBehind {
                     val p = currentProgress().coerceIn(0f, 1f)
-                    translationX = p * panelWidthPx
-                    alpha = p
+                    if (p <= 0.002f) return@drawBehind
+                    val rightEdge = p * panelWidthPx
+                    val topY = sidebarTopPx
+                    val bottomY = (size.height - sidebarBottomPx).coerceAtLeast(topY + 1f)
+                    shadowPanelPath.reset()
+                    shadowPanelPath.addRoundRect(
+                        RoundRect(
+                            left = rightEdge - panelWidthPx,
+                            top = topY,
+                            right = rightEdge,
+                            bottom = bottomY,
+                            topRightCornerRadius = CornerRadius(shadowCornerPx, shadowCornerPx),
+                            bottomRightCornerRadius = CornerRadius(shadowCornerPx, shadowCornerPx)
+                        )
+                    )
+                    clipPath(shadowPanelPath, clipOp = ClipOp.Difference) {
+                        for ((spread, col) in shadowSpreadsPx) {
+                            val r = shadowCornerPx + spread
+                            drawRoundRect(
+                                color = col.copy(alpha = col.alpha * p),
+                                topLeft = Offset(rightEdge - panelWidthPx - spread, topY - spread * 0.45f),
+                                size = androidx.compose.ui.geometry.Size(
+                                    panelWidthPx + spread * 2f,
+                                    (bottomY - topY) + spread * 1.1f
+                                ),
+                                cornerRadius = CornerRadius(r, r)
+                            )
+                        }
+                    }
                 }
-                .background(SidebarShadowBrush)
         )
 
         // Sliding 92%-Width Floating Translucent Smoked-Crystal Panel (strictly below status bar)
-        val panelShape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp)
+        val panelShape = remember(surfaces.sidebarCornerRadius) {
+            RoundedCornerShape(topEnd = surfaces.sidebarCornerRadius, bottomEnd = surfaces.sidebarCornerRadius)
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -408,19 +445,20 @@ fun WidgetSidebarHost(
                     }
                 }
         ) {
-            // 1. Localized blurred Home backdrop strictly locked to screen coordinates inside panelShape
+            // 1. Localized blurred Home backdrop covering 100% of panel height (zero bottom cutoff)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         val p = currentProgress().coerceIn(0f, 1f)
-                        translationX = (1f - p) * size.width
-                        translationY = -sidebarTopPx
                         renderEffect = if (p > 0.002f) sidebarBlurEffect else null
                     }
                     .drawBehind {
-                        if (currentProgress() > 0.002f) {
-                            drawLayer(homeBackdropLayer)
+                        val p = currentProgress().coerceIn(0f, 1f)
+                        if (p > 0.002f) {
+                            translate(left = (1f - p) * size.width, top = -sidebarTopPx) {
+                                drawLayer(homeBackdropLayer)
+                            }
                         }
                     }
             )
@@ -428,8 +466,8 @@ fun WidgetSidebarHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(SidebarBgBrush)
-                    .background(SidebarSheenBrush)
+                    .background(sidebarBgBrush)
+                    .background(sidebarSheenBrush)
             )
             // 3. Hub content
             Column(
@@ -519,24 +557,23 @@ fun WidgetSidebarHost(
                     }
                 }
 
-                // Isolated Vertical Scroll Body (supports hold-and-drag reordering across all modules)
+                // Isolated Vertical Scroll Body (solid inner clip so opaque widgets never fade into background)
+                val scrollClipShape = remember(surfaces.sidebarCornerRadius) {
+                    RoundedCornerShape(bottomEnd = (surfaces.sidebarCornerRadius - 10.dp).coerceAtLeast(16.dp))
+                }
                 LazyColumn(
                     state = listState,
                     userScrollEnabled = draggingKey == null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .opticalEdgeFade(
-                            topZeroDp = 0.dp,
-                            topFullDp = 14.dp,
-                            bottomFullInsetDp = 24.dp,
-                            bottomZeroInsetDp = 2.dp
-                        ),
+                        .padding(top = 6.dp, bottom = 10.dp)
+                        .clip(scrollClipShape),
                     contentPadding = PaddingValues(
                         start = 14.dp,
                         end = 14.dp,
-                        top = 8.dp,
-                        bottom = 20.dp
+                        top = 4.dp,
+                        bottom = 14.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -658,7 +695,7 @@ fun WidgetSidebarHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .border(1.dp, SidebarRimBrush, panelShape)
+                    .border(1.dp, sidebarRimBrush, panelShape)
             )
         }
 

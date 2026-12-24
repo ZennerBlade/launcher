@@ -57,9 +57,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.obsidian.launcher.ui.components.thickMoldedGlass
 import com.obsidian.launcher.ui.glass.GlassColors
 import com.obsidian.launcher.ui.glass.LauncherIcons
 import com.obsidian.launcher.ui.glass.LiquidGlassSurface
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 
 /**
  * Non-snapshot bounds holder updated during positioning without triggering recomposition.
@@ -126,39 +128,39 @@ fun Modifier.opticalEdgeFade(
         }
 }
 
-private val DefaultGlassTopBg = Color(0x9E1E1E22)
-private val DefaultGlassBottomBg = Color(0x8C121215)
-private val DefaultGlassRimTop = Color(0x52FFFFFF)
-private val DefaultGlassRimMid = Color(0x14FFFFFF)
-private val DefaultGlassRimBottom = Color(0x2EFFFFFF)
-
 /**
  * Unified frosted obsidian surface with diagonal Fresnel rim and subtle translucent body.
  */
 @Composable
 fun ObsidianGlassCard(
-    shape: Shape = RoundedCornerShape(22.dp),
+    shape: Shape = RoundedCornerShape(LocalLauncherTheme.current.surfaces.glassCornerRadius),
     modifier: Modifier = Modifier,
-    topColor: Color = DefaultGlassTopBg,
-    bottomColor: Color = DefaultGlassBottomBg,
-    rimTop: Color = DefaultGlassRimTop,
-    rimMid: Color = DefaultGlassRimMid,
-    rimBottom: Color = DefaultGlassRimBottom,
-    borderWidth: Dp = 0.85.dp,
+    topColor: Color = LocalLauncherTheme.current.surfaces.glassTopColor,
+    bottomColor: Color = LocalLauncherTheme.current.surfaces.glassBottomColor,
+    rimTop: Color = LocalLauncherTheme.current.surfaces.glassRimTop,
+    rimMid: Color = LocalLauncherTheme.current.surfaces.glassRimMid,
+    rimBottom: Color = LocalLauncherTheme.current.surfaces.glassRimBottom,
+    borderWidth: Dp = LocalLauncherTheme.current.surfaces.glassBorderWidth,
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val fillBrush = remember(topColor, bottomColor) {
+        Brush.verticalGradient(listOf(topColor, bottomColor))
+    }
+    val rimBrush = remember(rimTop, rimMid, rimBottom) {
+        Brush.linearGradient(
+            0.00f to rimTop,
+            0.45f to rimMid,
+            1.00f to rimBottom
+        )
+    }
     Box(
         modifier = modifier
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
+            .background(fillBrush)
             .border(
                 width = borderWidth,
-                brush = Brush.linearGradient(
-                    0.00f to rimTop,
-                    0.45f to rimMid,
-                    1.00f to rimBottom
-                ),
+                brush = rimBrush,
                 shape = shape
             ),
         contentAlignment = contentAlignment,
@@ -179,10 +181,16 @@ fun ObsidianCircleIconButton(
     visualSize: Dp = 40.dp,
     iconSize: Dp = 18.dp,
     tint: Color = Color(0xE6F4F4F5),
+    topColor: Color = Color(0x28FFFFFF),
+    bottomColor: Color = Color(0x18FFFFFF),
+    rimTop: Color = Color(0x47FFFFFF),
+    rimMid: Color = Color(0x14FFFFFF),
+    rimBottom: Color = Color(0x28FFFFFF),
     backdropLayer: GraphicsLayer? = null,
     backdropCoordsProvider: () -> LayoutCoordinates? = { null },
     backdropTrigger: () -> Int = { 0 }
 ) {
+    val surfaces = LocalLauncherTheme.current.surfaces
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -204,7 +212,32 @@ fun ObsidianCircleIconButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (backdropLayer != null) {
+        if (backdropLayer != null && surfaces.useThickMoldedGlass) {
+            Box(
+                modifier = Modifier
+                    .size(visualSize)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .thickMoldedGlass(
+                        cornerRadius = 999.dp,
+                        isFrosted = true,
+                        isLight = surfaces.isLightGlass,
+                        subtle = true,
+                        useBackdropRefraction = true
+                    )
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
+        } else if (backdropLayer != null) {
             LiquidGlassSurface(
                 backdropLayer = backdropLayer,
                 backdropCoordsProvider = backdropCoordsProvider,
@@ -235,11 +268,11 @@ fun ObsidianCircleIconButton(
         } else {
             ObsidianGlassCard(
                 shape = CircleShape,
-                topColor = Color(0x28FFFFFF),
-                bottomColor = Color(0x18FFFFFF),
-                rimTop = Color(0x47FFFFFF),
-                rimMid = Color(0x14FFFFFF),
-                rimBottom = Color(0x28FFFFFF),
+                topColor = topColor,
+                bottomColor = bottomColor,
+                rimTop = rimTop,
+                rimMid = rimMid,
+                rimBottom = rimBottom,
                 modifier = Modifier
                     .size(visualSize)
                     .graphicsLayer {
@@ -269,23 +302,28 @@ fun ObsidianPillChip(
     enabled: Boolean = true,
     accent: Boolean = false,
     danger: Boolean = false,
+    neutralBg: Color = Color(0x1CFFFFFF),
+    neutralBorder: Color? = null,
+    neutralFg: Color? = null,
     onClick: (() -> Unit)? = null
 ) {
+    val theme = LocalLauncherTheme.current
+    val palette = theme.palette
     val bg = when {
-        danger -> GlassColors.Danger.copy(alpha = 0.22f)
-        accent -> GlassColors.AccentInteractiveSoft
-        else -> Color(0x1CFFFFFF)
+        danger -> palette.danger.copy(alpha = 0.22f)
+        accent -> palette.accentSoft
+        else -> neutralBg
     }
     val border = when {
-        danger -> GlassColors.Danger
-        accent -> GlassColors.AccentInteractiveBorder
-        else -> GlassColors.SpecularSide
+        danger -> palette.danger
+        accent -> palette.accentBorder
+        else -> neutralBorder ?: palette.specularSide
     }
     val fg = when {
-        !enabled -> GlassColors.TextSecondary.copy(alpha = 0.45f)
-        danger -> GlassColors.Danger
-        accent -> GlassColors.AccentInteractiveText
-        else -> GlassColors.TextPrimary
+        !enabled -> (neutralFg ?: palette.textSecondary).copy(alpha = 0.45f)
+        danger -> palette.danger
+        accent -> neutralFg ?: palette.textPrimary
+        else -> neutralFg ?: palette.textPrimary
     }
     val pillShape = RoundedCornerShape(999.dp)
     Box(
@@ -329,8 +367,22 @@ fun ObsidianSearchPill(
     backdropCoordsProvider: () -> LayoutCoordinates? = { null },
     backdropTrigger: () -> Int = { 0 }
 ) {
+    val theme = LocalLauncherTheme.current
+    val surfaces = theme.surfaces
+    val palette = theme.palette
     val pillShape = RoundedCornerShape(999.dp)
     var isFocused by remember { mutableStateOf(false) }
+
+    val useThickGlass = surfaces.useThickMoldedGlass
+    val searchIconTint = when {
+        isFocused -> palette.accent
+        useThickGlass -> surfaces.drawerTextSecondary
+        else -> Color(0x99FFFFFF)
+    }
+    val placeholderTint = if (useThickGlass) surfaces.drawerTextSecondary.copy(alpha = 0.78f) else Color(0x78FFFFFF)
+    val inputTextColor = if (useThickGlass) surfaces.drawerTextPrimary else palette.textPrimary
+    val clearChipBg = if (useThickGlass && surfaces.isLightGlass) Color(0x1E18181B) else Color(0x2EFFFFFF)
+    val clearIconTint = if (useThickGlass) surfaces.drawerTextPrimary else Color(0xE6FFFFFF)
 
     val innerContent: @Composable BoxScope.() -> Unit = {
         Box(
@@ -346,7 +398,7 @@ fun ObsidianSearchPill(
                 Icon(
                     imageVector = LauncherIcons.Search,
                     contentDescription = null,
-                    tint = if (isFocused) Color(0xFFF2F2F5) else Color(0x99FFFFFF),
+                    tint = searchIconTint,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
@@ -354,7 +406,7 @@ fun ObsidianSearchPill(
                     if (query.isEmpty()) {
                         Text(
                             text = placeholder,
-                            color = Color(0x78FFFFFF),
+                            color = placeholderTint,
                             fontSize = 15.sp,
                             maxLines = 1
                         )
@@ -364,11 +416,11 @@ fun ObsidianSearchPill(
                         onValueChange = onQueryChange,
                         singleLine = true,
                         textStyle = TextStyle(
-                            color = GlassColors.TextPrimary,
+                            color = inputTextColor,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Normal
                         ),
-                        cursorBrush = SolidColor(GlassColors.Accent),
+                        cursorBrush = SolidColor(palette.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
                         modifier = Modifier
@@ -390,13 +442,13 @@ fun ObsidianSearchPill(
                             modifier = Modifier
                                 .size(22.dp)
                                 .clip(CircleShape)
-                                .background(Color(0x2EFFFFFF)),
+                                .background(clearChipBg),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = LauncherIcons.Close,
                                 contentDescription = null,
-                                tint = Color(0xE6FFFFFF),
+                                tint = clearIconTint,
                                 modifier = Modifier.size(12.dp)
                             )
                         }
@@ -406,7 +458,24 @@ fun ObsidianSearchPill(
         }
     }
 
-    if (backdropLayer != null) {
+    if (backdropLayer != null && useThickGlass) {
+        Box(
+            modifier = modifier
+                .height(height)
+                .thickMoldedGlass(
+                    cornerRadius = 999.dp,
+                    isFrosted = true,
+                    isLight = surfaces.isLightGlass,
+                    subtle = true,
+                    useBackdropRefraction = true
+                )
+                .then(
+                    if (isFocused) Modifier.border(1.dp, palette.accentBorder, pillShape) else Modifier
+                )
+                .clip(pillShape),
+            content = innerContent
+        )
+    } else if (backdropLayer != null) {
         LiquidGlassSurface(
             backdropLayer = backdropLayer,
             backdropCoordsProvider = backdropCoordsProvider,
@@ -414,7 +483,7 @@ fun ObsidianSearchPill(
             blurRadius = 18.dp,
             refractionScale = 1.04f,
             backdropTrigger = backdropTrigger,
-            tintColor = if (isFocused) Color(0x4616161A) else Color(0x2E121216),
+            tintColor = if (isFocused) surfaces.drawerSearchFocusedTint else surfaces.drawerSearchTint,
             rimTopLeft = if (isFocused) Color(0x8CFFFFFF) else Color(0x64FFFFFF),
             rimMid = if (isFocused) Color(0x2AFFFFFF) else Color(0x18FFFFFF),
             rimBottomRight = if (isFocused) Color(0x52FFFFFF) else Color(0x42FFFFFF),

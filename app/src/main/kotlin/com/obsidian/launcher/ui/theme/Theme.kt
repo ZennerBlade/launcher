@@ -3,24 +3,30 @@ package com.obsidian.launcher.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import com.obsidian.launcher.ui.glass.GlassColors
-
-private val ObsidianColorScheme = darkColorScheme(
-    primary = GlassColors.Accent,
-    onPrimary = Color(0xFF0E0E10),
-    background = Color(0xFF0A0A0D),
-    onBackground = GlassColors.TextPrimary,
-    surface = Color(0xFF141418),
-    onSurface = GlassColors.TextPrimary,
-    onSurfaceVariant = GlassColors.TextSecondary,
-    error = GlassColors.Danger
-)
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 
 @Composable
-fun ObsidianTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = ObsidianColorScheme,
-        content = content
-    )
+fun ObsidianTheme(
+    theme: LauncherThemeSpec = ObsidianDefaultTheme,
+    content: @Composable () -> Unit
+) {
+    val colorScheme = remember(theme.palette) {
+        darkColorScheme(
+            primary = theme.palette.accent,
+            onPrimary = theme.palette.onAccent,
+            background = theme.palette.windowBg,
+            onBackground = theme.palette.textPrimary,
+            surface = theme.palette.surfaceBg,
+            onSurface = theme.palette.textPrimary,
+            onSurfaceVariant = theme.palette.textSecondary,
+            error = theme.palette.danger
+        )
+    }
+    CompositionLocalProvider(LocalLauncherTheme provides theme) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            content = content
+        )
+    }
 }

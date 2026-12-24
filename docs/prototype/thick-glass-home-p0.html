@@ -1,0 +1,2983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obsidian Launcher — Theme #1: Encased Thick Glass (Home Page 0)</title>
+  <style>
+    /* =========================================================================
+       STUDIO DESIGN TOKENS — OPTICAL GLASS INSPECTION BENCH
+       ========================================================================= */
+    :root {
+      /* Studio workbench surfaces */
+      --studio-bg: #EAE7E0;
+      --studio-surface: #F7F5F0;
+      --studio-surface-elevated: #FCFBF8;
+      --studio-ink: #17171A;
+      --studio-ink-secondary: #57544E;
+      --studio-ink-muted: #848078;
+      --studio-border: rgba(23, 23, 26, 0.09);
+      --studio-border-strong: rgba(23, 23, 26, 0.16);
+      --studio-accent: #17171A;
+      --studio-accent-ink: #FAF9F5;
+      --studio-focus: #2563EB;
+
+      /* Typography */
+      --font-ui: 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      --font-text: 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: 'SF Mono', 'Cascadia Code', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+
+      /* Spacing & rhythm */
+      --section-gap: 28px;
+      --radius-card: 16px;
+      --radius-control: 11px;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-fast: 160ms;
+      --dur-med: 260ms;
+      --dur-slow: 420ms;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-text);
+      color: var(--studio-ink);
+      background:
+        radial-gradient(1100px 680px at 14% 8%, rgba(255, 255, 255, 0.72), transparent 62%),
+        radial-gradient(900px 600px at 88% 12%, rgba(218, 226, 236, 0.35), transparent 60%),
+        var(--studio-bg);
+      line-height: 1.45;
+    }
+
+    ::selection {
+      background: rgba(23, 23, 26, 0.14);
+      color: var(--studio-ink);
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid var(--studio-focus);
+      outline-offset: 2px;
+    }
+
+    /* =========================================================================
+       RESPONSIVE TWO-COLUMN STUDIO LAYOUT
+       ========================================================================= */
+    .studio-shell {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 28px 32px 64px;
+      display: grid;
+      grid-template-columns: 422px minmax(0, 1fr);
+      gap: 40px;
+      align-items: start;
+    }
+
+    /* Left sticky phone stage */
+    .phone-stage-col {
+      position: sticky;
+      top: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .device-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 410px;
+      padding: 0 6px;
+      font-size: 12px;
+      color: var(--studio-ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .device-caption strong {
+      font-weight: 600;
+      color: var(--studio-ink);
+    }
+
+    /* =========================================================================
+       OPPO FIND X9 PRO HARDWARE CHASSIS (390 × 844 VIEWPORT)
+       ========================================================================= */
+    .phone-chassis {
+      position: relative;
+      padding: 10px;
+      border-radius: 54px;
+      background: linear-gradient(145deg, #2D2E34 0%, #17181C 45%, #23242A 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.24) inset,
+        0 0 0 2px rgba(0, 0, 0, 0.45),
+        0 34px 72px -18px rgba(18, 17, 15, 0.34),
+        0 14px 28px -10px rgba(18, 17, 15, 0.22);
+      user-select: none;
+    }
+
+    /* Subtle hardware side buttons */
+    .phone-chassis::before {
+      content: "";
+      position: absolute;
+      right: -3px;
+      top: 158px;
+      width: 3px;
+      height: 58px;
+      border-radius: 0 2px 2px 0;
+      background: linear-gradient(180deg, #3A3C44, #1E1F24);
+    }
+    .phone-chassis::after {
+      content: "";
+      position: absolute;
+      right: -3px;
+      top: 234px;
+      width: 3px;
+      height: 36px;
+      border-radius: 0 2px 2px 0;
+      background: linear-gradient(180deg, #3A3C44, #1E1F24);
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 44px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      isolation: isolate;
+      transition: background var(--dur-slow) var(--ease-out), color var(--dur-med) var(--ease-out);
+      --screen-ink: #18181B;
+      --screen-ink-muted: rgba(24, 24, 27, 0.62);
+      --screen-label-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
+    }
+
+    /* Punch-hole front camera */
+    .punch-hole {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 35%, #2B3344 0%, #090A0D 60%, #000 100%);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       CURATED STUDIO WALLPAPERS (4 DARK OLED · 1 WARM IVORY LIGHT)
+       100% of color refracted inside the clear-glass Clock Card, Shelves & Dock
+       comes naturally from these studio light compositions.
+       ========================================================================= */
+    .phone-screen[data-wallpaper="obsidian-caustic-vivid"] {
+      background: #0A0908;
+      --screen-ink: #F6F4EF;
+      --screen-ink-muted: rgba(246, 244, 239, 0.66);
+      --screen-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+    }
+
+    .phone-screen[data-wallpaper="obsidian-caustic"] {
+      background: #0C0B0A;
+      --screen-ink: #F5F3EE;
+      --screen-ink-muted: rgba(245, 243, 238, 0.64);
+      --screen-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.70);
+    }
+
+    .phone-screen[data-wallpaper="mist-obsidian"] {
+      background: #0B0C0D;
+      --screen-ink: #F2F4F6;
+      --screen-ink-muted: rgba(242, 244, 246, 0.64);
+      --screen-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.70);
+    }
+
+    .phone-screen[data-wallpaper="dusk-obsidian"] {
+      background: #0C0B0D;
+      --screen-ink: #F5F2F5;
+      --screen-ink-muted: rgba(245, 242, 245, 0.64);
+      --screen-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.70);
+    }
+
+    .phone-screen[data-wallpaper="ivory-caustic"] {
+      background: #F6F3EB;
+      --screen-ink: #18181B;
+      --screen-ink-muted: rgba(24, 24, 27, 0.60);
+      --screen-label-shadow: 0 1px 1px rgba(255, 255, 255, 0.80);
+    }
+
+    /* Sculptural SVG wallpaper artwork layer behind all glass elements */
+    .wallpaper-art-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .wallpaper-art-layer svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      opacity: 0;
+      transition: opacity var(--dur-slow) var(--ease-out);
+    }
+
+    .phone-screen[data-wallpaper="obsidian-caustic-vivid"] .wp-obsidian-caustic-vivid,
+    .phone-screen[data-wallpaper="obsidian-caustic"] .wp-obsidian-caustic,
+    .phone-screen[data-wallpaper="mist-obsidian"] .wp-mist-obsidian,
+    .phone-screen[data-wallpaper="dusk-obsidian"] .wp-dusk-obsidian,
+    .phone-screen[data-wallpaper="ivory-caustic"] .wp-ivory-caustic {
+      opacity: 1;
+    }
+
+    /* =========================================================================
+       STATUS BAR & AT A GLANCE
+       ========================================================================= */
+    .status-bar {
+      position: relative;
+      z-index: 5;
+      height: 44px;
+      padding: 13px 22px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      color: var(--screen-ink);
+    }
+
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-right svg {
+      display: block;
+      color: var(--screen-ink);
+    }
+
+    .battery-pct {
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-left: 1px;
+    }
+
+    .at-a-glance {
+      position: relative;
+      z-index: 5;
+      padding: 4px 22px 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--screen-ink);
+      text-shadow: var(--screen-label-shadow);
+    }
+
+    .at-a-glance .glance-dot {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--screen-ink-muted);
+    }
+
+    .glance-weather {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sun-orb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, #FFF3B0 0%, #FBBF24 55%, #F59E0B 100%);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================================
+       MIDDLE ZONE — CLEAN OPEN SPACE vs LAYERED GLASS CLOCK CARD
+       ========================================================================= */
+    .middle-zone {
+      position: relative;
+      z-index: 4;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 16px 10px;
+      min-height: 0;
+    }
+
+    .open-space-marker {
+      display: none;
+    }
+
+    /* Layered Glass Clock Card (Inspired directly by Reference Image 1) */
+    .clock-glass-card {
+      position: relative;
+      width: 100%;
+      height: 248px;
+      border-radius: 30px;
+      padding: 13px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      opacity: 0;
+      transform: scale(0.96) translateY(8px);
+      pointer-events: none;
+      transition:
+        opacity var(--dur-med) var(--ease-out),
+        transform var(--dur-med) var(--ease-out),
+        background var(--dur-med) var(--ease-out),
+        box-shadow var(--dur-med) var(--ease-out);
+
+      /* Pure optically clear colorless molded glass casing — zero fake painted tints */
+      background:
+        linear-gradient(165deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(255, 255, 255, 0.16) 100%);
+      box-shadow:
+        0 0 0 1px rgba(40, 44, 54, 0.18),
+        inset 0 2px 1.5px rgba(255, 255, 255, 0.88),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.48),
+        inset 1.5px 0 2.5px rgba(255, 255, 255, 0.38),
+        inset -1.5px 0 2.5px rgba(255, 255, 255, 0.32),
+        0 18px 34px -12px rgba(20, 20, 28, 0.18);
+      backdrop-filter: blur(18px) saturate(185%) brightness(1.04);
+    }
+
+    .phone-screen[data-middle="clock"] .clock-glass-card {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+    }
+
+    .phone-screen[data-middle="open"] .clock-glass-card {
+      display: none;
+    }
+
+    /* Subtle neutral specular edge highlight */
+    .clock-glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      border-radius: 29px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, transparent 28%);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* Removed painted acrylic lobes so glass only refracts the real wallpaper */
+    .clock-cyan-lobe,
+    .clock-graphite-lobe {
+      display: none;
+    }
+
+    /* Upper row: battery pill over cyan lobe + bold clock */
+    .clock-top-row {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 8px 0 6px;
+    }
+
+    .clock-battery-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding-left: 6px;
+    }
+
+    .clock-battery-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: #14171D;
+    }
+
+    .clock-battery-text {
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #14171D;
+      letter-spacing: -0.01em;
+    }
+
+    .clock-time-block {
+      text-align: right;
+      padding-right: 4px;
+    }
+
+    .clock-digits {
+      font-family: var(--font-ui);
+      font-size: 38px;
+      line-height: 1;
+      font-weight: 600;
+      letter-spacing: -0.035em;
+      font-variant-numeric: tabular-nums;
+      color: #121318;
+    }
+
+    .clock-date-sub {
+      margin-top: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      font-variant-numeric: tabular-nums;
+      color: rgba(18, 19, 24, 0.72);
+    }
+
+    /* Overlapping frosted lower acrylic slab (mini calendar + day/year progress) */
+    .clock-inner-slab {
+      position: relative;
+      z-index: 3;
+      height: 152px;
+      border-radius: 22px;
+      padding: 11px 13px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 10px;
+      align-items: center;
+      overflow: hidden;
+      /* Pure colorless frosted acrylic slab — refracts real wallpaper beneath */
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.14));
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.66),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
+        0 6px 16px -6px rgba(20, 20, 28, 0.12);
+      backdrop-filter: blur(22px) saturate(165%);
+    }
+
+    .mini-cal {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      row-gap: 3.5px;
+      column-gap: 1px;
+      text-align: center;
+      font-size: 9px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #18181B;
+    }
+
+    .mini-cal .dow {
+      font-size: 8.5px;
+      font-weight: 700;
+      color: rgba(24, 24, 27, 0.64);
+      margin-bottom: 1px;
+    }
+
+    .mini-cal .dim {
+      color: rgba(24, 24, 27, 0.28);
+    }
+
+    .mini-cal .today {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      margin: -2px auto;
+      border-radius: 50%;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(226, 232, 242, 0.78));
+      box-shadow:
+        0 1.5px 4px rgba(24, 24, 27, 0.24),
+        inset 0 1px 1px #fff;
+      font-weight: 800;
+      color: #111;
+    }
+
+    .clock-metrics {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-left: 4px;
+    }
+
+    .metric-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      color: #17181C;
+    }
+
+    .metric-bar {
+      width: 2.5px;
+      height: 18px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .metric-bar.cyan { background: #4BAAD0; }
+    .metric-bar.mist { background: #85B6CC; }
+    .metric-bar.slate { background: #474B54; }
+
+    .metric-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-label {
+      font-size: 8.5px;
+      font-weight: 600;
+      color: rgba(23, 24, 28, 0.62);
+    }
+
+    .metric-val {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #14151A;
+    }
+
+    .metric-weather-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #17181C;
+    }
+
+    /* Dark Polarity adaptation for Clock Glass Card (pure colorless clear glass) */
+    .phone-screen[data-polarity="dark"] .clock-glass-card {
+      background:
+        linear-gradient(160deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 52%, rgba(255, 255, 255, 0.06) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.22),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.12),
+        inset 1.5px 0 2px rgba(255, 255, 255, 0.12),
+        inset -1.5px 0 2px rgba(255, 255, 255, 0.10),
+        0 20px 38px -12px rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(20px) saturate(190%) brightness(1.12);
+    }
+
+    .phone-screen[data-polarity="dark"] .clock-glass-card::before {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, transparent 28%);
+    }
+
+    .phone-screen[data-polarity="dark"] .clock-battery-pill,
+    .phone-screen[data-polarity="dark"] .clock-battery-text,
+    .phone-screen[data-polarity="dark"] .clock-digits {
+      color: #F4F4F5;
+    }
+
+    .phone-screen[data-polarity="dark"] .clock-date-sub {
+      color: rgba(244, 244, 245, 0.66);
+    }
+
+    .phone-screen[data-polarity="dark"] .clock-inner-slab {
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.14),
+        inset 0 1px 1px rgba(255, 255, 255, 0.20);
+      backdrop-filter: blur(22px) saturate(175%);
+    }
+
+    .phone-screen[data-polarity="dark"] .mini-cal,
+    .phone-screen[data-polarity="dark"] .metric-val,
+    .phone-screen[data-polarity="dark"] .metric-weather-row {
+      color: #F4F4F5;
+    }
+
+    .phone-screen[data-polarity="dark"] .mini-cal .dow,
+    .phone-screen[data-polarity="dark"] .metric-label {
+      color: rgba(244, 244, 245, 0.56);
+    }
+
+    .phone-screen[data-polarity="dark"] .mini-cal .dim {
+      color: rgba(244, 244, 245, 0.22);
+    }
+
+    .phone-screen[data-polarity="dark"] .mini-cal .today {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(226, 228, 236, 0.84));
+      color: #090A0E;
+    }
+
+    /* =========================================================================
+       THICK MOLDED GLASS vs FROSTED ACRYLIC SHELVES
+       ========================================================================= */
+    .shelves-stack {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      padding: 0 14px;
+    }
+
+    .glass-shelf {
+      position: relative;
+      border-radius: 26px;
+      padding: 9px 10px 10px;
+      transition:
+        background var(--dur-med) var(--ease-out),
+        box-shadow var(--dur-med) var(--ease-out),
+        backdrop-filter var(--dur-med) var(--ease-out);
+    }
+
+    /* Variant A: Pure Clear Molded Glass (Light Polarity) */
+    .phone-screen[data-shelf="clear"] .glass-shelf {
+      background:
+        linear-gradient(168deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(255, 255, 255, 0.18) 100%);
+      box-shadow:
+        0 0 0 1px rgba(48, 54, 66, 0.16),
+        inset 0 1.5px 1.2px rgba(255, 255, 255, 0.90),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.54),
+        inset 1.5px 0 2.5px rgba(255, 255, 255, 0.44),
+        inset -1.5px 0 2.5px rgba(255, 255, 255, 0.38),
+        0 12px 24px -10px rgba(40, 38, 34, 0.14);
+      backdrop-filter: blur(14px) saturate(185%) brightness(1.04);
+    }
+
+    .phone-screen[data-shelf="clear"] .glass-shelf::before {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      border-radius: 25px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 28%);
+      pointer-events: none;
+    }
+
+    /* Variant B: Frosted Acrylic (Light Polarity) */
+    .phone-screen[data-shelf="frosted"] .glass-shelf {
+      background:
+        linear-gradient(168deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.42) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.82),
+        0 0 0 1.5px rgba(48, 54, 66, 0.10),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
+        0 10px 22px -8px rgba(40, 38, 34, 0.12);
+      backdrop-filter: blur(26px) saturate(175%);
+    }
+
+    /* Dark Polarity Shelf Overrides (Pure Colorless Optical Glass) */
+    .phone-screen[data-polarity="dark"][data-shelf="clear"] .glass-shelf {
+      background:
+        linear-gradient(168deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.022) 52%, rgba(255, 255, 255, 0.05) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.19),
+        inset 0 1.5px 1.2px rgba(255, 255, 255, 0.34),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.12),
+        inset 1.5px 0 2px rgba(255, 255, 255, 0.12),
+        inset -1.5px 0 2px rgba(255, 255, 255, 0.10),
+        0 14px 28px -10px rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(18px) saturate(195%) brightness(1.12);
+    }
+
+    .phone-screen[data-polarity="dark"][data-shelf="clear"] .glass-shelf::before {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, transparent 28%);
+    }
+
+    .phone-screen[data-polarity="dark"][data-shelf="frosted"] .glass-shelf {
+      background:
+        linear-gradient(168deg, rgba(24, 26, 34, 0.56) 0%, rgba(16, 18, 24, 0.48) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.16),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.18),
+        0 12px 24px -8px rgba(0, 0, 0, 0.64);
+      backdrop-filter: blur(26px) saturate(185%) brightness(1.08);
+    }
+
+    .shelf-title {
+      position: relative;
+      z-index: 2;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+      color: var(--screen-ink-muted);
+      padding: 0 4px 7px;
+      line-height: 1;
+    }
+
+    .shelf-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      gap: 4px;
+    }
+
+    .shelf-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .shelf-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .shelf-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .bento-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .bento-shelf-3 { flex: 3; min-width: 0; }
+    .bento-shelf-2 { flex: 2; min-width: 0; }
+
+    /* =========================================================================
+       PHONE ICON SLOT & FLOOR CAUSTIC SHADOW
+       ========================================================================= */
+    .phone-app-btn {
+      position: relative;
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 2px 1px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      border-radius: 14px;
+      color: var(--screen-ink);
+      transition: transform var(--dur-fast) var(--ease-out);
+      min-width: 0;
+    }
+
+    .phone-app-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .phone-app-btn:active {
+      transform: scale(0.94);
+    }
+
+    .phone-icon-wrap {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: visible;
+    }
+
+    /* =========================================================================
+       APP-TINTED PULLED-GLASS BEAKER NOTIFICATION BADGE (1:1 120×120 OVERLAY)
+       Separate bulb diagonally top-right outside the 104×104 (rx=26) squircle,
+       joined only by a delicate pinched-glass hourglass neck with clear seam.
+       ========================================================================= */
+    .melted-badge-svg {
+      position: absolute !important;
+      inset: 0;
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 6;
+      transform-origin: 87% 13%;
+      animation: meltedBeadBloom 360ms cubic-bezier(0.22, 1.38, 0.36, 1) both;
+      /* No child drop-shadow: parent .phone-icon-svg/.modal-icon-svg casts ONE unified physical shadow for the merged icon+badge */
+    }
+
+    .modal-icon-svg .melted-badge-svg {
+      z-index: 8;
+    }
+
+    @keyframes meltedBeadBloom {
+      0% { transform: scale(0.32); opacity: 0; }
+      68% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .bento-row .phone-icon-wrap {
+      width: 49px;
+      height: 49px;
+    }
+
+    /* Colored floor caustic shadow cast directly under each glass cube */
+    .caustic-floor {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: -5px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--caustic, rgba(120, 120, 130, 0.32));
+      filter: blur(7px);
+      opacity: 0.44;
+      pointer-events: none;
+      z-index: 0;
+      transition: opacity var(--dur-med) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    }
+
+    .phone-screen[data-polarity="dark"] .caustic-floor {
+      opacity: 0.56;
+      filter: blur(9px);
+    }
+
+    .phone-app-btn:hover .caustic-floor {
+      opacity: 0.68;
+      transform: scaleX(1.08);
+    }
+
+    .phone-icon-svg {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      filter: drop-shadow(0 5px 7px rgba(40, 35, 28, 0.13));
+    }
+
+    .phone-screen[data-polarity="dark"] .phone-icon-svg {
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+    }
+
+    .phone-icon-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .phone-app-label {
+      width: 100%;
+      font-size: 10.5px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+      text-align: center;
+      color: var(--screen-ink);
+      text-shadow: var(--screen-label-shadow);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 1px;
+    }
+
+    .bento-row .phone-app-label {
+      font-size: 9.8px;
+      letter-spacing: -0.025em;
+    }
+
+    /* =========================================================================
+       THICK-GLASS PAGE INDICATOR PILL
+       ========================================================================= */
+    .page-pill-wrap {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      justify-content: center;
+      padding: 11px 0 9px;
+    }
+
+    .page-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 26px;
+      padding: 0 12px;
+      border-radius: 999px;
+      color: var(--screen-ink);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.34));
+      box-shadow:
+        0 0 0 1px rgba(48, 54, 66, 0.18),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.64),
+        0 6px 14px -4px rgba(84, 74, 60, 0.14);
+      backdrop-filter: blur(12px);
+      transition: background var(--dur-med) var(--ease-out), box-shadow var(--dur-med) var(--ease-out);
+    }
+
+    .phone-screen[data-polarity="dark"] .page-pill {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.22),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.30),
+        0 8px 16px -4px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(18px) saturate(185%) brightness(1.1);
+    }
+
+    .pill-divider {
+      width: 1px;
+      height: 11px;
+      background: var(--screen-ink-muted);
+      opacity: 0.4;
+    }
+
+    .pill-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pill-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--screen-ink-muted);
+      opacity: 0.42;
+    }
+
+    /* =========================================================================
+       5-SLOT CHROMATIC THICK CLEAR GLASS CAPSULE DOCK (REFERENCE IMAGE 2!)
+       ========================================================================= */
+    .dock-zone {
+      position: relative;
+      z-index: 4;
+      padding: 0 11px 6px;
+    }
+
+    /* Subtle neutral elevation shadow under dock — ZERO painted rainbow streak */
+    .dock-caustic-under {
+      position: absolute;
+      left: 26px;
+      right: 26px;
+      bottom: 2px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(20, 22, 28, 0.16);
+      filter: blur(12px);
+      opacity: 0.72;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .phone-screen[data-polarity="dark"] .dock-caustic-under {
+      background: rgba(0, 0, 0, 0.62);
+      opacity: 0.85;
+      filter: blur(14px);
+    }
+
+    .glass-dock {
+      position: relative;
+      z-index: 1;
+      height: 80px;
+      border-radius: 34px;
+      padding: 0 11px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: center;
+      gap: 4px;
+      overflow: visible;
+
+      /* Pure optically clear colorless molded crystal — refracts ONLY real wallpaper */
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.09) 54%, rgba(255, 255, 255, 0.20) 100%);
+      box-shadow:
+        0 0 0 1.1px rgba(42, 48, 60, 0.22),
+        inset 0 2px 1.5px rgba(255, 255, 255, 0.94),
+        inset 0 -2px 2.5px rgba(255, 255, 255, 0.62),
+        inset 2.5px 0 3px rgba(255, 255, 255, 0.50),
+        inset -2.5px 0 3px rgba(255, 255, 255, 0.44),
+        inset 0 0 0 2px rgba(255, 255, 255, 0.18),
+        0 14px 28px -10px rgba(32, 30, 28, 0.18);
+      backdrop-filter: blur(16px) saturate(190%) brightness(1.06);
+      transition: background var(--dur-med) var(--ease-out), box-shadow var(--dur-med) var(--ease-out);
+    }
+
+    /* Colorless neutral double-bevel refraction rim — zero baked-in color */
+    .glass-dock::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 34px;
+      padding: 2.2px;
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.86) 0%,
+        rgba(255, 255, 255, 0.24) 48%,
+        rgba(255, 255, 255, 0.62) 100%
+      );
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      opacity: 0.72;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    /* Subtle top edge glass bevel highlight */
+    .glass-dock::after {
+      content: "";
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      top: 2px;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0) 100%);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    /* Frosted Acrylic variant for dock (still 100% colorless) */
+    .phone-screen[data-shelf="frosted"] .glass-dock {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.40) 100%);
+      backdrop-filter: blur(26px) saturate(180%) brightness(1.04);
+    }
+
+    /* Dark Polarity variant for dock (pure colorless crystal refracting dark silk) */
+    .phone-screen[data-polarity="dark"] .glass-dock {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.06) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.22),
+        inset 0 1.8px 1.5px rgba(255, 255, 255, 0.36),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.14),
+        inset 2px 0 3px rgba(255, 255, 255, 0.12),
+        inset -2px 0 3px rgba(255, 255, 255, 0.10),
+        0 18px 34px -10px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(18px) saturate(195%) brightness(1.14);
+    }
+
+    .phone-screen[data-polarity="dark"][data-shelf="frosted"] .glass-dock {
+      background:
+        linear-gradient(180deg, rgba(24, 26, 34, 0.56) 0%, rgba(16, 18, 24, 0.46) 100%);
+      backdrop-filter: blur(26px) saturate(185%) brightness(1.10);
+    }
+
+    .phone-screen[data-polarity="dark"] .glass-dock::before {
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.08) 48%,
+        rgba(255, 255, 255, 0.22) 100%
+      );
+      opacity: 0.65;
+    }
+
+    .phone-screen[data-polarity="dark"] .glass-dock::after {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 100%);
+    }
+
+    .glass-dock .phone-app-btn {
+      padding: 0;
+      gap: 0;
+    }
+
+    .glass-dock .phone-icon-wrap {
+      width: 54px;
+      height: 54px;
+    }
+
+    .gesture-bar-wrap {
+      position: relative;
+      z-index: 4;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gesture-bar {
+      width: 124px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--screen-ink);
+      opacity: 0.24;
+    }
+
+    /* =========================================================================
+       RIGHT COLUMN: STUDIO HEADER, SWITCHERS & 14-ICON REVIEW GALLERY
+       ========================================================================= */
+    .studio-main {
+      display: flex;
+      flex-direction: column;
+      gap: var(--section-gap);
+      min-width: 0;
+    }
+
+    .studio-header {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--studio-border);
+    }
+
+    .studio-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Clean Page Switcher Pill: Page 0 (14) | Page 1 (76) */
+    .page-switcher-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(23, 23, 26, 0.065);
+      border: 1px solid var(--studio-border);
+    }
+
+    .page-switcher-pill a,
+    .page-switcher-pill .active {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      font-variant-numeric: tabular-nums;
+      transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    }
+
+    .page-switcher-pill a {
+      color: var(--studio-ink-secondary);
+    }
+
+    .page-switcher-pill a:hover {
+      color: var(--studio-ink);
+      background: rgba(255, 255, 255, 0.52);
+    }
+
+    .page-switcher-pill .active {
+      background: var(--studio-ink);
+      color: var(--studio-accent-ink);
+      box-shadow: 0 2px 6px rgba(23, 23, 26, 0.16);
+    }
+
+    .studio-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .studio-header h1 {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: clamp(24px, 2.3vw, 31px);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      color: var(--studio-ink);
+    }
+
+    .studio-spec-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--studio-surface-elevated);
+      border: 1px solid var(--studio-border);
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--studio-ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .studio-lead {
+      margin: 0;
+      max-width: 68ch;
+      font-size: 14.5px;
+      color: var(--studio-ink-secondary);
+    }
+
+    /* Switcher Control Bar */
+    .controls-panel {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      padding: 16px;
+      border-radius: var(--radius-card);
+      background: var(--studio-surface);
+      border: 1px solid var(--studio-border);
+    }
+
+    .control-group.span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .control-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--studio-ink-secondary);
+      letter-spacing: -0.005em;
+    }
+
+    .segmented {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 4px;
+      border-radius: var(--radius-control);
+      background: rgba(23, 23, 26, 0.055);
+    }
+
+    .seg-btn {
+      flex: 1 1 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      font-weight: 550;
+      color: var(--studio-ink-secondary);
+      background: transparent;
+      white-space: nowrap;
+      transition:
+        background var(--dur-fast) var(--ease-out),
+        color var(--dur-fast) var(--ease-out),
+        box-shadow var(--dur-fast) var(--ease-out);
+    }
+
+    .seg-btn:hover {
+      color: var(--studio-ink);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--studio-surface-elevated);
+      color: var(--studio-ink);
+      box-shadow:
+        0 1px 2px rgba(23, 23, 26, 0.08),
+        0 0 0 1px rgba(23, 23, 26, 0.06);
+    }
+
+    .mode-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.16);
+    }
+
+    /* Missing icons fallback banner */
+    .fallback-banner {
+      display: none;
+      padding: 16px 18px;
+      border-radius: var(--radius-card);
+      background: #FFF9EC;
+      border: 1px solid rgba(180, 126, 24, 0.28);
+      color: #5C410C;
+      font-size: 13.5px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .fallback-banner.is-visible {
+      display: flex;
+    }
+
+    .fallback-banner code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: rgba(180, 126, 24, 0.12);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .retry-btn {
+      border: 1px solid rgba(92, 65, 12, 0.28);
+      background: #FFFDF8;
+      color: #463108;
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .retry-btn:hover {
+      background: #FEF3D6;
+    }
+
+    /* =========================================================================
+       14-ICON REVIEW GALLERY
+       ========================================================================= */
+    .gallery-root {
+      display: flex;
+      flex-direction: column;
+      gap: var(--section-gap);
+    }
+
+    .gallery-group {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .gallery-group-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .gallery-group-header h2 {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: var(--studio-ink);
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .group-count {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--studio-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .group-hint {
+      font-size: 12.5px;
+      color: var(--studio-ink-muted);
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(218px, 1fr));
+      gap: 14px;
+    }
+
+    .icon-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      padding: 12px;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--studio-border);
+      background: var(--studio-surface-elevated);
+      color: var(--studio-ink);
+      transition:
+        border-color var(--dur-fast) var(--ease-out),
+        box-shadow var(--dur-med) var(--ease-out),
+        transform var(--dur-fast) var(--ease-out);
+      scroll-margin-top: 28px;
+    }
+
+    .icon-card:hover {
+      border-color: var(--studio-border-strong);
+      box-shadow: 0 12px 26px -12px rgba(23, 23, 26, 0.14);
+      transform: translateY(-2px);
+    }
+
+    .icon-card:active {
+      transform: translateY(0);
+    }
+
+    /* Cross-linked highlight when clicked from Phone Frame */
+    .icon-card.is-highlighted {
+      border-color: #17171A;
+      box-shadow:
+        0 0 0 3px rgba(23, 23, 26, 0.14),
+        0 16px 32px -12px rgba(23, 23, 26, 0.22);
+    }
+
+    /* Icon preview stage inside each gallery card */
+    .card-stage {
+      position: relative;
+      height: 136px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background:
+        radial-gradient(120px 100px at 50% 44%, rgba(255, 254, 250, 0.94), transparent 72%),
+        linear-gradient(180deg, #F7F5EE 0%, #EFECE1 100%);
+      transition: background var(--dur-med) var(--ease-out);
+    }
+
+    /* Gallery stages subtly mirror active Dark/Light wallpaper polarity */
+    body[data-polarity="dark"] .card-stage {
+      background:
+        radial-gradient(120px 100px at 50% 44%, rgba(38, 46, 66, 0.34), transparent 72%),
+        #0A0B10;
+    }
+
+    .card-icon-box {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-caustic {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      bottom: -8px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--caustic, rgba(120, 120, 130, 0.35));
+      filter: blur(11px);
+      opacity: 0.48;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body[data-polarity="dark"] .card-caustic {
+      opacity: 0.62;
+      filter: blur(13px);
+    }
+
+    .card-icon-svg {
+      position: relative;
+      z-index: 1;
+      width: 96px;
+      height: 96px;
+      display: block;
+      filter: drop-shadow(0 8px 12px rgba(42, 36, 28, 0.14));
+      transition: transform var(--dur-med) var(--ease-out);
+    }
+
+    .icon-card:hover .card-icon-svg {
+      transform: scale(1.035);
+    }
+
+    .card-icon-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .card-zoom-hint {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.78);
+      color: #27272A;
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    body[data-polarity="dark"] .card-zoom-hint {
+      background: rgba(255, 255, 255, 0.14);
+      color: #F4F4F5;
+    }
+
+    .icon-card:hover .card-zoom-hint,
+    .icon-card:focus-visible .card-zoom-hint {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .card-body {
+      padding: 12px 4px 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-name {
+      font-family: var(--font-ui);
+      font-size: 14.5px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--studio-ink);
+    }
+
+    .card-tint-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--studio-ink-secondary);
+    }
+
+    .tint-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+    }
+
+    .tint-hex {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--studio-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shortcut-callout {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      align-self: flex-start;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(29, 134, 240, 0.09);
+      color: #1357A6;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .card-notes {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.44;
+      color: var(--studio-ink-secondary);
+    }
+
+    /* Placeholder glass cube if icons JS not loaded */
+    .placeholder-cube {
+      width: 100%;
+      height: 100%;
+      border-radius: 26%;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.76), rgba(212, 218, 228, 0.42));
+      box-shadow:
+        0 0 0 1px rgba(48, 54, 66, 0.2),
+        inset 0 2px 2px rgba(255, 255, 255, 0.92),
+        inset 0 -2px 3px rgba(72, 82, 98, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: rgba(24, 24, 27, 0.46);
+    }
+
+    /* =========================================================================
+       ZOOM INSPECTOR MODAL (180×180px WARM IVORY vs DARK OLED)
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(16, 16, 20, 0.56);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-med) var(--ease-out);
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 780px;
+      border-radius: 24px;
+      background: var(--studio-surface-elevated);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 36px 80px -16px rgba(10, 10, 14, 0.42);
+      overflow: hidden;
+      transform: translateY(12px) scale(0.98);
+      transition: transform var(--dur-med) var(--ease-out);
+    }
+
+    .modal-backdrop.is-open .modal-dialog {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      padding: 18px 22px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--studio-border);
+    }
+
+    .modal-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      color: var(--studio-ink);
+    }
+
+    .modal-group-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(23, 23, 26, 0.06);
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--studio-ink-secondary);
+    }
+
+    .modal-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .modal-counter {
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--studio-ink-muted);
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+
+    .modal-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--studio-border);
+      background: var(--studio-surface);
+      color: var(--studio-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+    }
+
+    .modal-icon-btn:hover {
+      background: #ECEAE4;
+      border-color: var(--studio-border-strong);
+    }
+
+    /* Side-by-side 180×180px comparison stages */
+    .modal-compare {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      padding: 20px 22px;
+    }
+
+    .compare-stage {
+      position: relative;
+      height: 274px;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .compare-stage.stage-ivory {
+      background:
+        radial-gradient(200px 180px at 50% 46%, rgba(255, 254, 250, 0.96), transparent 74%),
+        linear-gradient(180deg, #F7F5EE 0%, #EFECE1 100%);
+      box-shadow: inset 0 0 0 1px rgba(23, 23, 26, 0.08);
+    }
+
+    .compare-stage.stage-oled {
+      background:
+        radial-gradient(200px 180px at 50% 46%, rgba(42, 52, 74, 0.36), transparent 74%),
+        #090A0E;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+    }
+
+    .stage-label {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+    }
+
+    .stage-ivory .stage-label {
+      color: rgba(24, 24, 27, 0.56);
+    }
+
+    .stage-oled .stage-label {
+      color: rgba(244, 244, 245, 0.62);
+    }
+
+    .modal-icon-box {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-caustic {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: -14px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--caustic, rgba(120, 120, 130, 0.4));
+      filter: blur(18px);
+      opacity: 0.54;
+      pointer-events: none;
+    }
+
+    .stage-oled .modal-caustic {
+      opacity: 0.68;
+      filter: blur(22px);
+    }
+
+    .modal-icon-svg {
+      position: relative;
+      z-index: 1;
+      width: 180px;
+      height: 180px;
+      display: block;
+      overflow: visible;
+      filter: drop-shadow(0 14px 22px rgba(42, 36, 28, 0.16));
+    }
+
+    .stage-oled .modal-icon-svg {
+      filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.72));
+    }
+
+    .modal-icon-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .modal-footer {
+      padding: 0 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--studio-ink-secondary);
+    }
+
+    .meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      background: var(--studio-surface);
+      border: 1px solid var(--studio-border);
+    }
+
+    .meta-chip strong {
+      font-weight: 600;
+      color: var(--studio-ink);
+    }
+
+    .modal-notes {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--studio-ink-secondary);
+      max-width: 68ch;
+    }
+
+    /* =========================================================================
+       RESPONSIVE BREAKPOINTS
+       ========================================================================= */
+    @media (max-width: 1180px) {
+      .controls-panel {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 980px) {
+      .studio-shell {
+        grid-template-columns: 1fr;
+        padding: 20px 18px 52px;
+        gap: 32px;
+      }
+
+      .phone-stage-col {
+        position: static;
+      }
+
+      .device-caption {
+        width: 100%;
+        max-width: 410px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .modal-compare {
+        grid-template-columns: 1fr;
+      }
+
+      .compare-stage {
+        height: 236px;
+      }
+
+      .modal-icon-box,
+      .modal-icon-svg {
+        width: 156px;
+        height: 156px;
+      }
+    }
+
+    @media (max-width: 440px) {
+      .phone-chassis {
+        transform: scale(0.86);
+        transform-origin: top center;
+        margin-bottom: -118px;
+      }
+    }
+
+    /* =========================================================================
+       REDUCED MOTION
+       ========================================================================= */
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body data-wallpaper="obsidian-caustic-vivid" data-polarity="dark">
+  <div class="studio-shell">
+    <!-- =====================================================================
+         LEFT STICKY COLUMN — OPPO FIND X9 PRO (390 × 844) HOME PAGE 0
+         ===================================================================== -->
+    <aside class="phone-stage-col" aria-label="Interactive Phone Preview">
+      <div class="device-caption">
+        <span><strong>Oppo Find X9 Pro</strong> · Home Page 0</span>
+        <span>390 × 844</span>
+      </div>
+
+      <div class="phone-chassis">
+        <div
+          id="phoneScreen"
+          class="phone-screen"
+          data-wallpaper="obsidian-caustic-vivid"
+          data-polarity="dark"
+          data-shelf="clear"
+          data-middle="open"
+        >
+          <div class="punch-hole" aria-hidden="true"></div>
+          <!-- 5 Curated Studio Wallpapers (color refracts naturally through clear glass!) -->
+          <div class="wallpaper-art-layer" aria-hidden="true">
+            <!-- 1. Warm Obsidian Caustic (Original vivid Dark OLED counterpart to Warm Ivory Studio) -->
+            <svg class="wp-obsidian-caustic-vivid" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="wp_ocv_base" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0A0908"/>
+                  <stop offset="56%" stop-color="#0B0A09"/>
+                  <stop offset="100%" stop-color="#0E0C0A"/>
+                </linearGradient>
+                <radialGradient id="wp_ocv_sky" cx="14%" cy="74%" r="54%">
+                  <stop offset="0%" stop-color="#4CB8E8" stop-opacity="0.56"/>
+                  <stop offset="52%" stop-color="#1282B8" stop-opacity="0.24"/>
+                  <stop offset="100%" stop-color="#0A0908" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_ocv_ochre" cx="28%" cy="32%" r="48%">
+                  <stop offset="0%" stop-color="#E69F22" stop-opacity="0.42"/>
+                  <stop offset="54%" stop-color="#CB791B" stop-opacity="0.18"/>
+                  <stop offset="100%" stop-color="#0A0908" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_ocv_coral" cx="88%" cy="80%" r="52%">
+                  <stop offset="0%" stop-color="#E5516B" stop-opacity="0.52"/>
+                  <stop offset="54%" stop-color="#DB6223" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#0A0908" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="wp_ocv_blur" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="24"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="url(#wp_ocv_base)"/>
+              <rect width="390" height="844" fill="url(#wp_ocv_sky)"/>
+              <rect width="390" height="844" fill="url(#wp_ocv_ochre)"/>
+              <rect width="390" height="844" fill="url(#wp_ocv_coral)"/>
+              <g filter="url(#wp_ocv_blur)">
+                <ellipse cx="95" cy="740" rx="145" ry="90" fill="#4CB8E8" opacity="0.24"/>
+                <ellipse cx="320" cy="760" rx="135" ry="86" fill="#E5516B" opacity="0.22"/>
+                <ellipse cx="145" cy="520" rx="120" ry="70" fill="#E69F22" opacity="0.16"/>
+              </g>
+            </svg>
+
+            <!-- 2. Soft Obsidian Caustic (Muted, wide-feathered Dark OLED studio counterpart) -->
+            <svg class="wp-obsidian-caustic" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="wp_oc_base" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0C0B0A"/>
+                  <stop offset="56%" stop-color="#0E0D0B"/>
+                  <stop offset="100%" stop-color="#100F0D"/>
+                </linearGradient>
+                <radialGradient id="wp_oc_sky" cx="14%" cy="74%" r="58%">
+                  <stop offset="0%" stop-color="#6BA3BE" stop-opacity="0.26"/>
+                  <stop offset="52%" stop-color="#6BA3BE" stop-opacity="0.11"/>
+                  <stop offset="100%" stop-color="#0C0B0A" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_oc_ochre" cx="28%" cy="32%" r="52%">
+                  <stop offset="0%" stop-color="#C7A977" stop-opacity="0.21"/>
+                  <stop offset="54%" stop-color="#C7A977" stop-opacity="0.09"/>
+                  <stop offset="100%" stop-color="#0C0B0A" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_oc_coral" cx="88%" cy="80%" r="56%">
+                  <stop offset="0%" stop-color="#B87A72" stop-opacity="0.23"/>
+                  <stop offset="54%" stop-color="#B87A72" stop-opacity="0.09"/>
+                  <stop offset="100%" stop-color="#0C0B0A" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="wp_oc_blur" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="36"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="url(#wp_oc_base)"/>
+              <rect width="390" height="844" fill="url(#wp_oc_sky)"/>
+              <rect width="390" height="844" fill="url(#wp_oc_ochre)"/>
+              <rect width="390" height="844" fill="url(#wp_oc_coral)"/>
+              <g filter="url(#wp_oc_blur)">
+                <ellipse cx="95" cy="740" rx="155" ry="96" fill="#6BA3BE" opacity="0.11"/>
+                <ellipse cx="320" cy="760" rx="145" ry="92" fill="#B87A72" opacity="0.10"/>
+                <ellipse cx="145" cy="520" rx="130" ry="76" fill="#C7A977" opacity="0.08"/>
+              </g>
+            </svg>
+
+            <!-- 2. Mist Obsidian (Soft eucalyptus-sage, glacier mist-blue & warm pearl-sand) -->
+            <svg class="wp-mist-obsidian" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="wp_mo_base" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0B0C0D"/>
+                  <stop offset="56%" stop-color="#0D0F10"/>
+                  <stop offset="100%" stop-color="#0F1112"/>
+                </linearGradient>
+                <radialGradient id="wp_mo_mist" cx="14%" cy="74%" r="58%">
+                  <stop offset="0%" stop-color="#7C9AB8" stop-opacity="0.24"/>
+                  <stop offset="54%" stop-color="#7C9AB8" stop-opacity="0.10"/>
+                  <stop offset="100%" stop-color="#0B0C0D" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_mo_sand" cx="28%" cy="32%" r="52%">
+                  <stop offset="0%" stop-color="#C4B59D" stop-opacity="0.18"/>
+                  <stop offset="54%" stop-color="#C4B59D" stop-opacity="0.07"/>
+                  <stop offset="100%" stop-color="#0B0C0D" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_mo_sage" cx="88%" cy="80%" r="56%">
+                  <stop offset="0%" stop-color="#7CA89C" stop-opacity="0.22"/>
+                  <stop offset="54%" stop-color="#7CA89C" stop-opacity="0.09"/>
+                  <stop offset="100%" stop-color="#0B0C0D" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="wp_mo_blur" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="38"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="url(#wp_mo_base)"/>
+              <rect width="390" height="844" fill="url(#wp_mo_mist)"/>
+              <rect width="390" height="844" fill="url(#wp_mo_sand)"/>
+              <rect width="390" height="844" fill="url(#wp_mo_sage)"/>
+              <g filter="url(#wp_mo_blur)">
+                <ellipse cx="95" cy="740" rx="155" ry="96" fill="#7C9AB8" opacity="0.10"/>
+                <ellipse cx="320" cy="760" rx="145" ry="92" fill="#7CA89C" opacity="0.10"/>
+                <ellipse cx="145" cy="520" rx="130" ry="76" fill="#C4B59D" opacity="0.07"/>
+              </g>
+            </svg>
+
+            <!-- 3. Dusk Obsidian (Soft dusty lavender, champagne-apricot & smoky mauve-rose) -->
+            <svg class="wp-dusk-obsidian" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="wp_do_base" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0C0B0D"/>
+                  <stop offset="56%" stop-color="#0E0C10"/>
+                  <stop offset="100%" stop-color="#100E12"/>
+                </linearGradient>
+                <radialGradient id="wp_do_lav" cx="14%" cy="74%" r="58%">
+                  <stop offset="0%" stop-color="#8E88B8" stop-opacity="0.24"/>
+                  <stop offset="54%" stop-color="#8E88B8" stop-opacity="0.10"/>
+                  <stop offset="100%" stop-color="#0C0B0D" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_do_apr" cx="28%" cy="32%" r="52%">
+                  <stop offset="0%" stop-color="#C8A286" stop-opacity="0.20"/>
+                  <stop offset="54%" stop-color="#C8A286" stop-opacity="0.08"/>
+                  <stop offset="100%" stop-color="#0C0B0D" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_do_mauve" cx="88%" cy="80%" r="56%">
+                  <stop offset="0%" stop-color="#A87C8E" stop-opacity="0.20"/>
+                  <stop offset="54%" stop-color="#A87C8E" stop-opacity="0.08"/>
+                  <stop offset="100%" stop-color="#0C0B0D" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="wp_do_blur" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="38"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="url(#wp_do_base)"/>
+              <rect width="390" height="844" fill="url(#wp_do_lav)"/>
+              <rect width="390" height="844" fill="url(#wp_do_apr)"/>
+              <rect width="390" height="844" fill="url(#wp_do_mauve)"/>
+              <g filter="url(#wp_do_blur)">
+                <ellipse cx="95" cy="740" rx="155" ry="96" fill="#8E88B8" opacity="0.10"/>
+                <ellipse cx="320" cy="760" rx="145" ry="92" fill="#A87C8E" opacity="0.09"/>
+                <ellipse cx="145" cy="520" rx="130" ry="76" fill="#C8A286" opacity="0.07"/>
+              </g>
+            </svg>
+
+            <!-- 4. Warm Ivory Studio (Light Studio) — Diffused sky, ochre & muted coral light pools -->
+            <svg class="wp-ivory-caustic" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="wp_ic_sky" cx="14%" cy="74%" r="54%">
+                  <stop offset="0%" stop-color="#7CC8E8" stop-opacity="0.58"/>
+                  <stop offset="56%" stop-color="#BAE6FD" stop-opacity="0.24"/>
+                  <stop offset="100%" stop-color="#F6F3EB" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_ic_ochre" cx="28%" cy="32%" r="48%">
+                  <stop offset="0%" stop-color="#F8D27C" stop-opacity="0.52"/>
+                  <stop offset="100%" stop-color="#F6F3EB" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="wp_ic_coral" cx="88%" cy="80%" r="52%">
+                  <stop offset="0%" stop-color="#F28E76" stop-opacity="0.56"/>
+                  <stop offset="58%" stop-color="#FECACA" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#F6F3EB" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="wp_ic_blur" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="24"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="#F6F3EB"/>
+              <rect width="390" height="844" fill="url(#wp_ic_sky)"/>
+              <rect width="390" height="844" fill="url(#wp_ic_ochre)"/>
+              <rect width="390" height="844" fill="url(#wp_ic_coral)"/>
+              <g filter="url(#wp_ic_blur)">
+                <ellipse cx="95" cy="740" rx="145" ry="90" fill="#38BDF8" opacity="0.24"/>
+                <ellipse cx="320" cy="760" rx="135" ry="86" fill="#FB7185" opacity="0.24"/>
+                <ellipse cx="145" cy="520" rx="120" ry="70" fill="#FBBF24" opacity="0.18"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Adaptive Status Bar -->
+          <header class="status-bar" aria-label="Phone status bar">
+            <span>4:52</span>
+            <div class="status-right" aria-hidden="true">
+              <!-- Signal bars -->
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="none">
+                <rect x="0.5" y="7.5" width="2.4" height="3.2" rx="0.8" fill="currentColor"/>
+                <rect x="4.3" y="5.3" width="2.4" height="5.4" rx="0.8" fill="currentColor"/>
+                <rect x="8.1" y="3" width="2.4" height="7.7" rx="0.8" fill="currentColor"/>
+                <rect x="11.9" y="0.8" width="2.4" height="9.9" rx="0.8" fill="currentColor"/>
+              </svg>
+              <!-- Wi-Fi -->
+              <svg width="14" height="11" viewBox="0 0 14 11" fill="none">
+                <path d="M1.2 3.7C4.4 0.9 9.6 0.9 12.8 3.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M3.4 6.2C5.4 4.4 8.6 4.4 10.6 6.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="7" cy="9.2" r="1.25" fill="currentColor"/>
+              </svg>
+              <!-- Battery -->
+              <svg width="21" height="11" viewBox="0 0 21 11" fill="none">
+                <rect x="0.75" y="1.25" width="16.5" height="8.5" rx="2.4" stroke="currentColor" stroke-width="1.25" stroke-opacity="0.75"/>
+                <rect x="2.5" y="3" width="11.6" height="5" rx="1.1" fill="currentColor"/>
+                <rect x="18.5" y="3.8" width="1.6" height="3.4" rx="0.7" fill="currentColor" fill-opacity="0.65"/>
+              </svg>
+              <span class="battery-pct">84%</span>
+            </div>
+          </header>
+
+          <!-- Compact At a Glance -->
+          <div class="at-a-glance" aria-label="At a Glance">
+            <span>Tue, 23 Dec</span>
+            <span class="glance-dot" aria-hidden="true"></span>
+            <span class="glance-weather">
+              <span class="sun-orb" aria-hidden="true"></span>
+              <span>24°C</span>
+            </span>
+          </div>
+
+          <!-- Middle Zone (Clean Open Space or Layered Glass Clock Card) -->
+          <section class="middle-zone" aria-label="Home screen middle zone">
+            <div class="clock-glass-card" id="clockGlassCard" aria-label="Layered Glass Clock Card">
+              <div class="clock-cyan-lobe" aria-hidden="true"></div>
+              <div class="clock-graphite-lobe" aria-hidden="true"></div>
+
+              <div class="clock-top-row">
+                <div class="clock-battery-stack">
+                  <div class="clock-battery-pill" aria-hidden="true">
+                    <svg width="24" height="13" viewBox="0 0 24 13" fill="none">
+                      <rect x="1" y="1.2" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.6"/>
+                      <rect x="3.2" y="3.4" width="13.2" height="6.2" rx="1.4" fill="currentColor"/>
+                      <rect x="21.2" y="4.3" width="1.8" height="4.4" rx="0.8" fill="currentColor"/>
+                    </svg>
+                  </div>
+                  <span class="clock-battery-text">84%</span>
+                </div>
+                <div class="clock-time-block">
+                  <div class="clock-digits">04:52</div>
+                  <div class="clock-date-sub">2026-12-23 &nbsp; Tue</div>
+                </div>
+              </div>
+
+              <div class="clock-inner-slab">
+                <!-- December Mini Calendar (Tue, 23 Dec active) -->
+                <div class="mini-cal" aria-label="December calendar">
+                  <span class="dow">S</span><span class="dow">M</span><span class="dow">T</span><span class="dow">W</span><span class="dow">T</span><span class="dow">F</span><span class="dow">S</span>
+                  <span class="dim">29</span><span class="dim">30</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+                  <span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span>
+                  <span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span>
+                  <span>20</span><span>21</span><span>22</span><span class="today">23</span><span>24</span><span>25</span><span>26</span>
+                  <span>27</span><span>28</span><span>29</span><span>30</span><span>31</span><span class="dim">1</span><span class="dim">2</span>
+                </div>
+
+                <!-- Day & Year Progress + Mini Weather -->
+                <div class="clock-metrics">
+                  <div class="metric-row">
+                    <span class="metric-bar cyan" aria-hidden="true"></span>
+                    <div class="metric-text">
+                      <span class="metric-label">Day</span>
+                      <span class="metric-val">16H 52M</span>
+                    </div>
+                  </div>
+                  <div class="metric-row">
+                    <span class="metric-bar mist" aria-hidden="true"></span>
+                    <div class="metric-text">
+                      <span class="metric-label">Year</span>
+                      <span class="metric-val">357 D · 98%</span>
+                    </div>
+                  </div>
+                  <div class="metric-row">
+                    <span class="metric-bar slate" aria-hidden="true"></span>
+                    <div class="metric-weather-row">
+                      <span class="sun-orb" aria-hidden="true"></span>
+                      <span>24°C · Clear</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Page 0 Bottom Shelves -->
+          <div class="shelves-stack">
+            <!-- Social Shelf (4 equal columns) -->
+            <section class="glass-shelf" aria-label="Social shelf">
+              <div class="shelf-title">Social</div>
+              <div class="shelf-grid cols-4" id="phoneSocialGrid"></div>
+            </section>
+
+            <!-- Equal-Height Bento Row: On the Move (flex: 3) + Quick (flex: 2) -->
+            <div class="bento-row">
+              <section class="glass-shelf bento-shelf-3" aria-label="On the Move shelf">
+                <div class="shelf-title">On the Move</div>
+                <div class="shelf-grid cols-3" id="phoneMoveGrid"></div>
+              </section>
+              <section class="glass-shelf bento-shelf-2" aria-label="Quick shelf">
+                <div class="shelf-title">Quick</div>
+                <div class="shelf-grid cols-2" id="phoneQuickGrid"></div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Thick-Glass Page Indicator Pill -->
+          <div class="page-pill-wrap" aria-label="Page indicator">
+            <div class="page-pill">
+              <!-- App Grid Icon -->
+              <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+                <rect x="0.8" y="0.8" width="3.8" height="3.8" rx="1" fill="currentColor" fill-opacity="0.72"/>
+                <rect x="6.4" y="0.8" width="3.8" height="3.8" rx="1" fill="currentColor" fill-opacity="0.72"/>
+                <rect x="0.8" y="6.4" width="3.8" height="3.8" rx="1" fill="currentColor" fill-opacity="0.72"/>
+                <rect x="6.4" y="6.4" width="3.8" height="3.8" rx="1" fill="currentColor" fill-opacity="0.72"/>
+              </svg>
+              <span class="pill-divider" aria-hidden="true"></span>
+              <!-- Active Home Icon -->
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M1.8 5.6L6 2.1L10.2 5.6V9.7C10.2 10.1 9.9 10.4 9.5 10.4H7.4V7.5H4.6V10.4H2.5C2.1 10.4 1.8 10.1 1.8 9.7V5.6Z" fill="currentColor"/>
+              </svg>
+              <span class="pill-dots" aria-hidden="true">
+                <span class="pill-dot"></span>
+                <span class="pill-dot"></span>
+              </span>
+            </div>
+          </div>
+
+          <!-- 5-Slot Chromatic Thick Clear Glass Capsule Dock -->
+          <div class="dock-zone">
+            <div class="dock-caustic-under" aria-hidden="true"></div>
+            <nav class="glass-dock" id="phoneDockGrid" aria-label="Pinned capsule dock"></nav>
+          </div>
+
+          <div class="gesture-bar-wrap" aria-hidden="true">
+            <div class="gesture-bar"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- =====================================================================
+         RIGHT COLUMN — STUDIO HEADER, SWITCHERS & 14-ICON GALLERY
+         ===================================================================== -->
+    <main class="studio-main">
+      <header class="studio-header">
+        <div class="studio-top-bar">
+          <nav class="page-switcher-pill" aria-label="Home screen pages">
+            <span class="active" aria-current="page">Page 0 (14)</span>
+            <a href="./thick-glass-home-p1.html">Page 1 (76)</a>
+            <a href="./thick-glass-home-p2.html">Page 2 (38)</a>
+          </nav>
+          <span class="studio-spec-pill" id="iconCountPill">Theme #1 · 14 Page 0 Icons</span>
+        </div>
+
+        <div class="studio-title-row">
+          <h1>Obsidian Launcher — Encased Thick Glass</h1>
+        </div>
+        <p class="studio-lead">
+          Pure colorless optical glass refracts only the real wallpaper behind it (zero fake painted dock or shelf tints). Each theme supports <strong>multiple wallpapers &amp; multiple icon packs</strong> — switch all 5 curated backdrops below or click any icon to inspect bevels side-by-side at 180px.
+        </p>
+      </header>
+
+      <!-- Real-Time Studio Mode Switchers -->
+      <section class="controls-panel" aria-label="Prototype mode switchers">
+        <div class="control-group span-2">
+          <span class="control-label" id="lbl-wallpaper">Curated Studio Wallpapers (4 Dark OLED · 1 Warm Ivory Light)</span>
+          <div class="segmented" role="group" aria-labelledby="lbl-wallpaper" style="flex-wrap:wrap;">
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="obsidian-caustic-vivid" aria-pressed="true">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#1282B8,#0A0908 48%,#E69F22 72%,#E5516B);"></span>Warm Obsidian Caustic
+            </button>
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="obsidian-caustic" aria-pressed="false">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#6BA3BE,#0C0B0A 48%,#C7A977 72%,#B87A72);"></span>Soft Obsidian Caustic
+            </button>
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="mist-obsidian" aria-pressed="false">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#7C9AB8,#0B0C0D 48%,#C4B59D 72%,#7CA89C);"></span>Mist Obsidian
+            </button>
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="dusk-obsidian" aria-pressed="false">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#8E88B8,#0C0B0D 48%,#C8A286 72%,#A87C8E);"></span>Dusk Obsidian
+            </button>
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="ivory-caustic" aria-pressed="false">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#7CC8E8,#F6F3EB 52%,#F28E76);"></span>Warm Ivory Studio
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label" id="lbl-shelf">Shelf Surface Variant</span>
+          <div class="segmented" role="group" aria-labelledby="lbl-shelf">
+            <button type="button" class="seg-btn" data-control="shelf" data-value="clear" aria-pressed="true">
+              Clear Molded Glass
+            </button>
+            <button type="button" class="seg-btn" data-control="shelf" data-value="frosted" aria-pressed="false">
+              Frosted Acrylic
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label" id="lbl-middle">Middle Zone Mode</span>
+          <div class="segmented" role="group" aria-labelledby="lbl-middle">
+            <button type="button" class="seg-btn" data-control="middle" data-value="open" aria-pressed="true">
+              Clean Open Space
+            </button>
+            <button type="button" class="seg-btn" data-control="middle" data-value="clock" aria-pressed="false">
+              Layered Glass Clock Card
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group span-2">
+          <span class="control-label" id="lbl-badge">Notification Badges (Pulled-Glass Beaker Orb · Pinched Neck · Zero Face Overlap)</span>
+          <div class="segmented" role="group" aria-labelledby="lbl-badge">
+            <button type="button" class="seg-btn" data-control="badge" data-value="count" aria-pressed="true">
+              Melted Count
+            </button>
+            <button type="button" class="seg-btn" data-control="badge" data-value="dot" aria-pressed="false">
+              Melted Dewdrop
+            </button>
+            <button type="button" class="seg-btn" data-control="badge" data-value="off" aria-pressed="false">
+              Off
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Graceful Fallback Notice if ./thick_glass_p0_icons.js hasn't loaded yet -->
+      <div class="fallback-banner" id="fallbackBanner" role="status">
+        <div>
+          <strong>Icon dataset not yet detected.</strong> Place <code>./thick_glass_p0_icons.js</code> beside this HTML file to render the 14 custom encased thick-glass SVGs. Translucent glass placeholders are currently shown.
+        </div>
+        <button type="button" class="retry-btn" id="retryLoadBtn">Check again</button>
+      </div>
+
+      <!-- Individual 14-Icon Review Gallery -->
+      <div class="gallery-root" id="galleryRoot" aria-label="14-Icon Review Gallery"></div>
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       ZOOM INSPECTOR MODAL (180×180px WARM IVORY vs DARK OLED)
+       ======================================================================= -->
+  <div class="modal-backdrop" id="zoomModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modalTitle">Icon Inspector</h2>
+          <span class="modal-group-badge" id="modalGroup">Social</span>
+        </div>
+        <div class="modal-nav">
+          <span class="modal-counter" id="modalCounter">1 / 14</span>
+          <button type="button" class="modal-icon-btn" id="modalPrev" aria-label="Previous icon">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button type="button" class="modal-icon-btn" id="modalNext" aria-label="Next icon">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button type="button" class="modal-icon-btn" id="modalClose" aria-label="Close inspector">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-compare">
+        <div class="compare-stage stage-ivory">
+          <span class="stage-label">Warm Ivory Studio · 180px</span>
+          <div class="modal-icon-box">
+            <span class="modal-caustic" id="modalCausticLight"></span>
+            <span class="modal-icon-svg" id="modalSvgLight"></span>
+          </div>
+        </div>
+        <div class="compare-stage stage-oled">
+          <span class="stage-label">Dark OLED Crystal · 180px</span>
+          <div class="modal-icon-box">
+            <span class="modal-caustic" id="modalCausticDark"></span>
+            <span class="modal-icon-svg" id="modalSvgDark"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="modal-meta-row" id="modalMetaRow"></div>
+        <div id="modalShortcutCallout"></div>
+        <p class="modal-notes" id="modalNotes"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- External 14-icon thick-glass SVG catalog (generated in parallel) -->
+  <script src="./thick_glass_p0_icons.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         SAFE SVG ID NAMESPACING HELPER
+         Prevents gradient, filter, mask, and clipPath ID collisions across
+         Phone Frame (`phone`), Review Gallery (`gallery`), and Zoom Modal
+         (`modal_light` / `modal_dark`).
+         ======================================================================= */
+      function renderIconSvg(svg, suffix) {
+        if (typeof svg !== 'string' || !svg.trim()) return '';
+        const safeSuffix = String(suffix).replace(/[^a-zA-Z0-9_-]/g, '_');
+        return svg
+          .replace(/\bid=(["'])([^"']+)\1/g, (_, q, id) => `id=${q}${id}_${safeSuffix}${q}`)
+          .replace(/\burl\((['"]?)#([^)'"]+)\1\)/g, (_, q, id) => `url(${q}#${id}_${safeSuffix}${q})`)
+          .replace(/\b(xlink:href|href)=(["'])#([^"']+)\2/g, (_, attr, q, id) => `${attr}=${q}#${id}_${safeSuffix}${q}`);
+      }
+
+      /* =======================================================================
+         CANONICAL GROUP METADATA & FALLBACK PLACEHOLDER SCHEMA
+         ======================================================================= */
+      const GROUPS = [
+        { key: 'social', title: 'Social', expected: 4, hint: 'Top 4-column thick-glass shelf' },
+        { key: 'on_the_move', title: 'On the Move', expected: 3, hint: 'Bento left shelf (flex 3)' },
+        { key: 'quick', title: 'Quick', expected: 2, hint: 'Bento right shelf (flex 2)' },
+        { key: 'dock', title: 'Dock', expected: 5, hint: '5-slot chromatic glass capsule' }
+      ];
+
+      const FALLBACK_ICONS = [
+        { id: 'whatsapp', name: 'WhatsApp', group: 'social', tintName: 'Emerald Glass', tintHex: '#25D366', causticHex: '#25D366', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'instagram', name: 'Instagram', group: 'social', tintName: 'Rose Prism', tintHex: '#E1306C', causticHex: '#E1306C', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'youtube', name: 'YouTube', group: 'social', tintName: 'Ruby Crystal', tintHex: '#FF2D2D', causticHex: '#FF2D2D', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'facebook', name: 'Facebook', group: 'social', tintName: 'Cobalt Glass', tintHex: '#1877F2', causticHex: '#1877F2', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'maps', name: 'Maps', group: 'on_the_move', tintName: 'Azure Pin', tintHex: '#34A853', causticHex: '#4285F4', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'apple_music', name: 'Apple Music', group: 'on_the_move', tintName: 'Apple Music Coral-Rose', tintHex: '#FA243C', causticHex: '#FB5C74', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'sound_connect', name: 'Sound Connect', group: 'on_the_move', tintName: 'Sony Sound Prism Glass', tintHex: '#2563FF', causticHex: '#FF6B35', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'solid_explorer', name: 'Solid Explorer', group: 'quick', tintName: 'Cobalt Explorer Blue', tintHex: '#2563EB', causticHex: '#3B82F6', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'play_store', name: 'Play Store', group: 'quick', tintName: 'Transparent Crystal Prism', tintHex: '#E2E8F0', causticHex: '#38BDF8', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'phone', name: 'Phone', group: 'dock', tintName: 'Jade Glass', tintHex: '#2ECC71', causticHex: '#2ECC71', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'truecaller_messages', name: 'Messages', group: 'dock', tintName: 'Sky Sapphire', tintHex: '#0087FF', causticHex: '#0087FF', notes: 'Pinned Truecaller Messages shortcut. Waiting for SVG asset.' },
+        { id: 'chrome', name: 'Chrome', group: 'dock', tintName: 'Full-Bleed Chrome Crystal', tintHex: '#4285F4', causticHex: '#38BDF8', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'camera', name: 'Camera', group: 'dock', tintName: 'Obsidian Optical Lens', tintHex: '#1E293B', causticHex: '#38BDF8', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' },
+        { id: 'settings', name: 'Settings', group: 'dock', tintName: 'Sapphire Control Glass', tintHex: '#3B66B0', causticHex: '#38BDF8', notes: 'Waiting for ./thick_glass_p0_icons.js SVG asset.' }
+      ];
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderPlaceholderCube(name) {
+        const initials = (name || '?')
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((w) => w[0])
+          .join('')
+          .toUpperCase();
+        return `<div class="placeholder-cube" aria-hidden="true">${escapeHtml(initials)}</div>`;
+      }
+
+      function renderIconMarkup(icon, suffix) {
+        if (icon && typeof icon.svg === 'string' && icon.svg.trim()) {
+          return renderIconSvg(icon.svg, `${icon.id}_${suffix}`);
+        }
+        return renderPlaceholderCube(icon ? icon.name : '?');
+      }
+
+      /* =======================================================================
+         DOM REFERENCES & STATE
+         ======================================================================= */
+      const phoneScreen = document.getElementById('phoneScreen');
+      const phoneSocialGrid = document.getElementById('phoneSocialGrid');
+      const phoneMoveGrid = document.getElementById('phoneMoveGrid');
+      const phoneQuickGrid = document.getElementById('phoneQuickGrid');
+      const phoneDockGrid = document.getElementById('phoneDockGrid');
+      const galleryRoot = document.getElementById('galleryRoot');
+      const fallbackBanner = document.getElementById('fallbackBanner');
+      const iconCountPill = document.getElementById('iconCountPill');
+
+      const zoomModal = document.getElementById('zoomModal');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalGroup = document.getElementById('modalGroup');
+      const modalCounter = document.getElementById('modalCounter');
+      const modalSvgLight = document.getElementById('modalSvgLight');
+      const modalSvgDark = document.getElementById('modalSvgDark');
+      const modalCausticLight = document.getElementById('modalCausticLight');
+      const modalCausticDark = document.getElementById('modalCausticDark');
+      const modalMetaRow = document.getElementById('modalMetaRow');
+      const modalShortcutCallout = document.getElementById('modalShortcutCallout');
+      const modalNotes = document.getElementById('modalNotes');
+      const modalPrev = document.getElementById('modalPrev');
+      const modalNext = document.getElementById('modalNext');
+      const modalClose = document.getElementById('modalClose');
+
+      let activeIcons = [];
+      let currentModalIndex = -1;
+      let lastFocusedEl = null;
+      let highlightTimer = null;
+
+      /* =======================================================================
+         MODE SWITCHERS (WALLPAPER, SHELF SURFACE, MIDDLE ZONE)
+         ======================================================================= */
+      const LIGHT_WALLPAPERS = new Set(['ivory-caustic']);
+
+      /* Realistic Sparse Sample Notification Badges (App-Tinted Melted Glass — matched to top-right icon corner) */
+      const SAMPLE_BADGES = {
+        whatsapp:            { count: 3,  tint: '#34D399', light: '#86EFAC', deep: '#10B981' },
+        instagram:           { count: 12, tint: '#EC4899', light: '#F9A8D4', deep: '#DB2777' },
+        truecaller_messages: { count: 2,  tint: '#0EA5E9', light: '#7DD3FC', deep: '#0284C7' },
+        phone:               { count: 1,  tint: '#22C55E', light: '#86EFAC', deep: '#16A34A' }
+      };
+
+      let badgeMode = 'count';
+
+      function getBadgeInkColor(hex) {
+        const h = (hex || '#000000').replace('#', '');
+        const r = parseInt(h.slice(0, 2), 16) || 0;
+        const g = parseInt(h.slice(2, 4), 16) || 0;
+        const b = parseInt(h.slice(4, 6), 16) || 0;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return lum > 0.64 ? '#111318' : '#FFFFFF';
+      }
+
+      window.__DOORWAY_MATCH_STATS = { matched: 0, total: 0, missed: [] };
+
+      const BADGE_GEOM = {
+        single: {
+          body: 'M 96.36 11.25 L 96.78 10.34 A 5.40 5.40 0 0 0 104.35 4.60 A 13.20 13.20 0 1 1 115.40 15.65 A 5.40 5.40 0 0 0 109.66 23.22 L 108.75 23.64 A 25.00 25.00 0 0 0 96.36 11.25 Z',
+          rimOuter: 'M 96.45 11.07 A 6.20 6.20 0 0 0 105.14 4.48 A 12.40 12.40 0 1 1 115.52 14.86 A 6.20 6.20 0 0 0 108.93 23.55',
+          rimBevel: 'M 95.70 12.70 A 8.00 8.00 0 0 0 106.92 4.21 A 10.60 10.60 0 1 1 115.79 13.08 A 8.00 8.00 0 0 0 107.30 24.30',
+          wedge: 'M 86 34 L 103.41 -4.22 L 124.22 16.59 Z',
+          spec: 'M 108.86 -0.17 A 8.98 8.98 0 0 1 116.15 -6.29',
+          bounce: 'M 120.96 11.41 A 9.50 9.50 0 0 0 126.54 5.22',
+          cx: 117.4, cy: 2.6, outerW: 1.65, bevelW: 1.55, specW: 1.7, bounceW: 0.95, fs: 15.8
+        },
+        multi: {
+          body: 'M 96.32 11.23 L 96.73 10.32 A 5.60 5.60 0 0 0 104.52 4.06 A 14.80 14.80 0 1 1 115.94 15.48 A 5.60 5.60 0 0 0 109.68 23.27 L 108.77 23.68 A 25.00 25.00 0 0 0 96.32 11.23 Z',
+          rimOuter: 'M 96.40 11.05 A 6.40 6.40 0 0 0 105.30 3.89 A 14.00 14.00 0 1 1 116.11 14.70 A 6.40 6.40 0 0 0 108.95 23.60',
+          rimBevel: 'M 95.66 12.69 A 8.20 8.20 0 0 0 107.06 3.52 A 12.20 12.20 0 1 1 116.48 12.94 A 8.20 8.20 0 0 0 107.31 24.34',
+          wedge: 'M 86 34 L 103.33 -4.26 L 124.26 16.67 Z',
+          spec: 'M 109.43 -2.11 A 10.06 10.06 0 0 1 117.60 -8.97',
+          bounce: 'M 122.99 10.88 A 10.66 10.66 0 0 0 129.24 3.94',
+          cx: 119.0, cy: 1.0, outerW: 1.65, bevelW: 1.55, specW: 1.75, bounceW: 0.95, fs: 14.8
+        },
+        dot: {
+          body: 'M 97.57 11.84 L 98.04 10.95 A 4.80 4.80 0 0 0 105.04 6.27 A 9.60 9.60 0 1 1 113.73 14.96 A 4.80 4.80 0 0 0 109.05 21.96 L 108.16 22.43 A 25.00 25.00 0 0 0 97.57 11.84 Z',
+          rimOuter: 'M 97.67 11.66 A 5.60 5.60 0 0 0 105.84 6.19 A 8.80 8.80 0 1 1 113.81 14.16 A 5.60 5.60 0 0 0 108.34 22.33',
+          rimBevel: 'M 96.93 13.08 A 7.20 7.20 0 0 0 107.43 6.05 A 7.20 7.20 0 1 1 113.95 12.57 A 7.20 7.20 0 0 0 106.92 23.07',
+          wedge: 'M 86 34 L 105.44 -3.23 L 123.23 14.56 Z',
+          spec: 'M 108.39 3.38 A 6.53 6.53 0 0 1 113.69 -1.06',
+          bounce: 'M 117.19 11.81 A 6.91 6.91 0 0 0 121.24 7.31',
+          cx: 114.6, cy: 5.4, outerW: 1.45, bevelW: 1.35, specW: 1.45, bounceW: 0.85, fs: 0
+        },
+        mini: {
+          body: 'M 95.70 10.96 L 96.09 10.04 A 5.20 5.20 0 0 0 103.21 4.23 A 16.00 16.00 0 1 1 115.77 16.79 A 5.20 5.20 0 0 0 109.96 23.91 L 109.04 24.30 A 25.00 25.00 0 0 0 95.70 10.96 Z',
+          rimOuter: 'M 95.78 10.78 A 6.00 6.00 0 0 0 103.99 4.07 A 15.20 15.20 0 1 1 115.93 16.01 A 6.00 6.00 0 0 0 109.22 24.22',
+          rimBevel: 'M 95.08 12.43 A 7.80 7.80 0 0 0 105.76 3.72 A 13.40 13.40 0 1 1 116.28 14.24 A 7.80 7.80 0 0 0 107.57 24.92',
+          wedge: 'M 86 34 L 102.30 -4.71 L 124.71 17.70 Z',
+          spec: 'M 108.55 -2.26 A 10.88 10.88 0 0 1 117.39 -9.67',
+          bounce: '',
+          cx: 118.9, cy: 1.1, outerW: 1.9, bevelW: 1.9, specW: 2.2, bounceW: 0, fs: 0
+        }
+      };
+
+      function getBadgeVariant(badge, mode, isMini) {
+        const text = badge.count > 99 ? '99+' : String(badge.count);
+        if (isMini) return { key: 'mini', text, g: BADGE_GEOM.mini };
+        if (mode === 'dot') return { key: 'dot', text, g: BADGE_GEOM.dot };
+        if (text.length >= 2) return { key: 'multi', text, g: BADGE_GEOM.multi };
+        return { key: 'single', text, g: BADGE_GEOM.single };
+      }
+
+      /**
+       * Renders an icon SVG with its trailing 3 unclipped rim <rect>s cleanly
+       * opened via a pie-wedge doorway <mask> when an active badge is present,
+       * paired with the broad sweeping liquid-glass circular badge overlay.
+       */
+      function renderIconWithBadge(icon, suffix, badge, mode, badgeUid, isMini) {
+        const rawSvg = renderIconMarkup(icon, suffix);
+        if (!badge || mode === 'off') return rawSvg;
+        const { g } = getBadgeVariant(badge, mode, isMini);
+        window.__DOORWAY_MATCH_STATS.total++;
+
+        const doorMask = `<mask id="${badgeUid}_door" maskUnits="userSpaceOnUse" x="-30" y="-40" width="180" height="190"><rect x="-30" y="-40" width="180" height="190" fill="#FFFFFF"/><path d="${g.wedge}" fill="#000000"/></mask>`;
+        let maskedSvg = rawSvg.replace(/<\/defs>/i, `${doorMask}\n  </defs>`);
+        /* Also open the icon's 5px internal-wall refraction shadow <rect x="10" y="10" ... rx="24" fill="none"/> across the melted throat */
+        maskedSvg = maskedSvg.replace(
+          /(<rect\b[^>]*\bx="10"[^>]*\by="10"[^>]*\brx="24"[^>]*\bfill="none"[^>]*)\/>/i,
+          `$1 mask="url(#${badgeUid}_door)"/>`
+        );
+        const rimRe = /((?:\s*<rect\b[^>]*fill="none"[^>]*stroke="[^"]+"[^>]*\/>){3})\s*<\/svg>\s*$/i;
+        if (rimRe.test(maskedSvg)) {
+          window.__DOORWAY_MATCH_STATS.matched++;
+          maskedSvg = maskedSvg.replace(rimRe, `\n  <g mask="url(#${badgeUid}_door)">$1\n  </g>\n</svg>`);
+        } else {
+          window.__DOORWAY_MATCH_STATS.missed.push(icon.id);
+        }
+        return maskedSvg + renderMeltedBadgeSvg(badge, mode, badgeUid, isMini);
+      }
+
+      /**
+       * Renders a 1:1 viewBox="0 0 120 120" broad sweeping liquid-glass circular
+       * badge matching the icon's own top-right diagonal lighting (0.40–0.68 alpha).
+       */
+      function renderMeltedBadgeSvg(badge, mode, uid, isMini) {
+        if (!badge || mode === 'off') return '';
+        const { key, text, g } = getBadgeVariant(badge, mode, isMini);
+        const ink = getBadgeInkColor(badge.tint);
+        const fs = text.length >= 3 ? 11.6 : g.fs;
+        const textEl = key === 'single' || key === 'multi'
+          ? `<text x="${g.cx}" y="${(g.cy + 0.35).toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-family="SF Pro Display, Segoe UI, -apple-system, sans-serif" font-size="${fs}" font-weight="770" letter-spacing="${key === 'multi' ? '-0.45' : '0'}" style="font-variant-numeric:tabular-nums;" fill="${ink}">${escapeHtml(text)}</text>`
+          : '';
+        const bounceEl = g.bounce
+          ? `<path d="${g.bounce}" stroke="${badge.light}" stroke-opacity="0.34" stroke-width="${g.bounceW}" stroke-linecap="round"/>`
+          : '';
+
+        return `<svg class="melted-badge-svg" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+          <defs>
+            <radialGradient id="${uid}_b" cx="30%" cy="44%" r="86%">
+              <stop offset="0%" stop-color="${badge.light}" stop-opacity="0.86"/>
+              <stop offset="48%" stop-color="${badge.tint}" stop-opacity="0.85"/>
+              <stop offset="100%" stop-color="${badge.deep}" stop-opacity="0.91"/>
+            </radialGradient>
+            <linearGradient id="${uid}_b1" x1="92" y1="28" x2="128" y2="-10" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="${badge.light}" stop-opacity="0.38"/>
+              <stop offset="46%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+              <stop offset="100%" stop-color="${badge.light}" stop-opacity="0.36"/>
+            </linearGradient>
+            <linearGradient id="${uid}_or" x1="92" y1="26" x2="132" y2="-10" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="${badge.tint}" stop-opacity="0.54"/>
+              <stop offset="28%" stop-color="${badge.light}" stop-opacity="0.62"/>
+              <stop offset="56%" stop-color="#FFFFFF" stop-opacity="0.66"/>
+              <stop offset="82%" stop-color="${badge.light}" stop-opacity="0.56"/>
+              <stop offset="100%" stop-color="${badge.tint}" stop-opacity="0.54"/>
+            </linearGradient>
+            <radialGradient id="${uid}_mg" cx="86" cy="34" r="26.2" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#000000"/>
+              <stop offset="97.5%" stop-color="#000000"/>
+              <stop offset="99.5%" stop-color="#FFFFFF"/>
+              <stop offset="100%" stop-color="#FFFFFF"/>
+            </radialGradient>
+            <mask id="${uid}_mk" maskUnits="userSpaceOnUse" x="-30" y="-40" width="210" height="190">
+              <rect x="-30" y="-40" width="210" height="190" fill="url(#${uid}_mg)"/>
+            </mask>
+          </defs>
+          <path d="${g.body}" fill="url(#${uid}_b)" mask="url(#${uid}_mk)"/>
+          <path d="${g.rimBevel}" stroke="url(#${uid}_b1)" stroke-width="${g.bevelW}" stroke-linecap="butt" stroke-linejoin="round" fill="none"/>
+          <path d="${g.rimOuter}" stroke="url(#${uid}_or)" stroke-width="${g.outerW}" stroke-linecap="butt" stroke-linejoin="round" fill="none"/>
+          ${bounceEl}
+          <path d="${g.spec}" stroke="#FFFFFF" stroke-opacity="0.50" stroke-width="${g.specW}" stroke-linecap="round"/>
+          ${textEl}
+        </svg>`;
+      }
+
+      function setControl(control, value) {
+        if (control === 'wallpaper') {
+          const polarity = LIGHT_WALLPAPERS.has(value) ? 'light' : 'dark';
+          phoneScreen.setAttribute('data-wallpaper', value);
+          phoneScreen.setAttribute('data-polarity', polarity);
+          document.body.setAttribute('data-wallpaper', value);
+          document.body.setAttribute('data-polarity', polarity);
+        } else if (control === 'shelf') {
+          phoneScreen.setAttribute('data-shelf', value);
+        } else if (control === 'middle') {
+          phoneScreen.setAttribute('data-middle', value);
+        } else if (control === 'badge') {
+          badgeMode = value;
+          renderAll();
+          if (zoomModal.classList.contains('is-open')) {
+            renderModalIcon(currentModalIndex);
+          }
+        }
+
+        document.querySelectorAll(`.seg-btn[data-control="${control}"]`).forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.value === value));
+        });
+      }
+
+      document.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setControl(btn.dataset.control, btn.dataset.value);
+        });
+      });
+
+      /* =======================================================================
+         RENDER PHONE FRAME & 14-ICON REVIEW GALLERY
+         ======================================================================= */
+      function getGroupTitle(groupKey) {
+        const g = GROUPS.find((item) => item.key === groupKey);
+        return g ? g.title : groupKey;
+      }
+
+      function buildPhoneSlot(icon, showLabel) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'phone-app-btn';
+        btn.dataset.iconId = icon.id;
+
+        const isTruecaller = icon.id === 'truecaller_messages';
+        const tooltip = isTruecaller
+          ? `${icon.name} (Pinned Truecaller Messages shortcut) — Click to locate in gallery`
+          : `${icon.name} — Click to locate in gallery`;
+        btn.title = tooltip;
+        btn.setAttribute('aria-label', tooltip);
+
+        const causticColor = icon.causticHex || icon.tintHex || '#7A8291';
+        const iconWithBadge = renderIconWithBadge(icon, 'phone', SAMPLE_BADGES[icon.id], badgeMode, `mb_p0_${showLabel ? 'slot' : 'dock'}_${icon.id}`, false);
+        btn.innerHTML = `
+          <span class="phone-icon-wrap" style="--caustic:${escapeHtml(causticColor)};">
+            <span class="caustic-floor" aria-hidden="true"></span>
+            <span class="phone-icon-svg">${iconWithBadge}</span>
+          </span>
+          ${showLabel ? `<span class="phone-app-label">${escapeHtml(icon.name)}</span>` : ''}
+        `;
+
+        btn.addEventListener('click', () => focusGalleryCard(icon.id));
+        return btn;
+      }
+
+      function focusGalleryCard(iconId) {
+        const card = document.querySelector(`.icon-card[data-icon-id="${CSS.escape(iconId)}"]`);
+        if (!card) return;
+
+        document.querySelectorAll('.icon-card.is-highlighted').forEach((el) => {
+          el.classList.remove('is-highlighted');
+        });
+
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('is-highlighted');
+        card.focus({ preventScroll: true });
+
+        if (highlightTimer) clearTimeout(highlightTimer);
+        highlightTimer = setTimeout(() => {
+          card.classList.remove('is-highlighted');
+        }, 2400);
+      }
+
+      function buildGalleryCard(icon, globalIndex) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'icon-card';
+        card.dataset.iconId = icon.id;
+        card.setAttribute('aria-label', `Inspect ${icon.name} at 180px on Warm Ivory and Dark OLED`);
+
+        const causticColor = icon.causticHex || icon.tintHex || '#7A8291';
+        const tintHex = icon.tintHex || '#888888';
+        const tintName = icon.tintName || 'Clear Glass';
+        const isTruecaller = icon.id === 'truecaller_messages';
+
+        card.innerHTML = `
+          <div class="card-stage">
+            <span class="card-zoom-hint" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                <circle cx="5.6" cy="5.6" r="3.9" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M8.6 8.6L11.5 11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div class="card-icon-box" style="--caustic:${escapeHtml(causticColor)};">
+              <span class="card-caustic" aria-hidden="true"></span>
+              <span class="card-icon-svg">${renderIconMarkup(icon, 'gallery')}</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-head">
+              <span class="card-name">${escapeHtml(icon.name)}</span>
+            </div>
+            <div class="card-tint-row">
+              <span class="tint-dot" style="background:${escapeHtml(tintHex)};"></span>
+              <span>${escapeHtml(tintName)}</span>
+              <span class="tint-hex">${escapeHtml(tintHex.toUpperCase())}</span>
+            </div>
+            ${isTruecaller ? `<span class="shortcut-callout" title="Pinned dock shortcut launching Truecaller Messages">Pinned Truecaller Messages shortcut</span>` : ''}
+            <p class="card-notes">${escapeHtml(icon.notes || '')}</p>
+          </div>
+        `;
+
+        card.addEventListener('click', () => openZoomModal(globalIndex, card));
+        return card;
+      }
+
+      function renderAll() {
+        const hasLoadedIcons = Array.isArray(window.THICK_GLASS_P0_ICONS) && window.THICK_GLASS_P0_ICONS.length > 0;
+        fallbackBanner.classList.toggle('is-visible', !hasLoadedIcons);
+
+        const rawList = hasLoadedIcons ? window.THICK_GLASS_P0_ICONS : FALLBACK_ICONS;
+
+        // Order icons consistently by group order while preserving group-internal order
+        activeIcons = [];
+        GROUPS.forEach((g) => {
+          rawList
+            .filter((item) => item && item.group === g.key)
+            .forEach((item) => activeIcons.push(item));
+        });
+
+        iconCountPill.textContent = hasLoadedIcons
+          ? `Theme #1 · ${activeIcons.length} Page 0 Icons`
+          : `Theme #1 · Placeholder Preview`;
+
+        // Clear phone containers
+        phoneSocialGrid.innerHTML = '';
+        phoneMoveGrid.innerHTML = '';
+        phoneQuickGrid.innerHTML = '';
+        phoneDockGrid.innerHTML = '';
+
+        // Populate phone containers
+        activeIcons.forEach((icon) => {
+          if (icon.group === 'social') {
+            phoneSocialGrid.appendChild(buildPhoneSlot(icon, true));
+          } else if (icon.group === 'on_the_move') {
+            phoneMoveGrid.appendChild(buildPhoneSlot(icon, true));
+          } else if (icon.group === 'quick') {
+            phoneQuickGrid.appendChild(buildPhoneSlot(icon, true));
+          } else if (icon.group === 'dock') {
+            phoneDockGrid.appendChild(buildPhoneSlot(icon, false));
+          }
+        });
+
+        // Populate Review Gallery grouped under Social (4), On the Move (3), Quick (2), Dock (5)
+        galleryRoot.innerHTML = '';
+        GROUPS.forEach((groupDef) => {
+          const groupIcons = activeIcons.filter((icon) => icon.group === groupDef.key);
+          const section = document.createElement('section');
+          section.className = 'gallery-group';
+          section.setAttribute('aria-label', `${groupDef.title} icons`);
+
+          const header = document.createElement('div');
+          header.className = 'gallery-group-header';
+          header.innerHTML = `
+            <h2>${escapeHtml(groupDef.title)} <span class="group-count">(${groupIcons.length})</span></h2>
+            <span class="group-hint">${escapeHtml(groupDef.hint)}</span>
+          `;
+
+          const grid = document.createElement('div');
+          grid.className = 'gallery-grid';
+
+          groupIcons.forEach((icon) => {
+            const globalIndex = activeIcons.indexOf(icon);
+            grid.appendChild(buildGalleryCard(icon, globalIndex));
+          });
+
+          section.appendChild(header);
+          section.appendChild(grid);
+          galleryRoot.appendChild(section);
+        });
+      }
+
+      /* =======================================================================
+         ZOOM INSPECTOR MODAL (180×180px SIDE-BY-SIDE + PREV/NEXT + ESC)
+         ======================================================================= */
+      function renderModalIcon(index) {
+        if (!activeIcons.length) return;
+        const safeIndex = ((index % activeIcons.length) + activeIcons.length) % activeIcons.length;
+        currentModalIndex = safeIndex;
+        const icon = activeIcons[safeIndex];
+
+        const causticColor = icon.causticHex || icon.tintHex || '#7A8291';
+        const tintHex = icon.tintHex || '#888888';
+
+        modalTitle.textContent = icon.name;
+        modalGroup.textContent = getGroupTitle(icon.group);
+        modalCounter.textContent = `${safeIndex + 1} / ${activeIcons.length}`;
+
+        // Unique suffixes `modal_light` and `modal_dark` prevent any SVG ID collisions between side-by-side views!
+        const badgeData = SAMPLE_BADGES[icon.id];
+        modalSvgLight.innerHTML = renderIconWithBadge(icon, 'modal_light', badgeData, badgeMode, `mb_p0_modl_${icon.id}`, false);
+        modalSvgDark.innerHTML = renderIconWithBadge(icon, 'modal_dark', badgeData, badgeMode, `mb_p0_modd_${icon.id}`, false);
+        modalCausticLight.style.setProperty('--caustic', causticColor);
+        modalCausticDark.style.setProperty('--caustic', causticColor);
+
+        modalMetaRow.innerHTML = `
+          <span class="meta-chip">
+            <span class="tint-dot" style="background:${escapeHtml(tintHex)};"></span>
+            <strong>${escapeHtml(icon.tintName || 'Clear Glass')}</strong>
+            <span class="tint-hex">${escapeHtml(tintHex.toUpperCase())}</span>
+          </span>
+          <span class="meta-chip">
+            <span class="tint-dot" style="background:${escapeHtml(causticColor)};"></span>
+            <span>Floor Caustic</span>
+            <span class="tint-hex">${escapeHtml(causticColor.toUpperCase())}</span>
+          </span>
+        `;
+
+        if (icon.id === 'truecaller_messages') {
+          modalShortcutCallout.innerHTML = `<span class="shortcut-callout">Pinned Truecaller Messages shortcut in the 5-slot Home Dock</span>`;
+        } else {
+          modalShortcutCallout.innerHTML = '';
+        }
+
+        modalNotes.textContent = icon.notes || '';
+      }
+
+      function openZoomModal(index, triggerEl) {
+        lastFocusedEl = triggerEl || document.activeElement;
+        renderModalIcon(index);
+        zoomModal.classList.add('is-open');
+        zoomModal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        modalClose.focus();
+      }
+
+      function closeZoomModal() {
+        if (!zoomModal.classList.contains('is-open')) return;
+        zoomModal.classList.remove('is-open');
+        zoomModal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+          lastFocusedEl.focus();
+        }
+      }
+
+      modalPrev.addEventListener('click', () => renderModalIcon(currentModalIndex - 1));
+      modalNext.addEventListener('click', () => renderModalIcon(currentModalIndex + 1));
+      modalClose.addEventListener('click', closeZoomModal);
+
+      zoomModal.addEventListener('click', (e) => {
+        if (e.target === zoomModal) closeZoomModal();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (!zoomModal.classList.contains('is-open')) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeZoomModal();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          renderModalIcon(currentModalIndex - 1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          renderModalIcon(currentModalIndex + 1);
+        }
+      });
+
+      /* Retry button for dynamically loading ./thick_glass_p0_icons.js without page refresh */
+      const retryLoadBtn = document.getElementById('retryLoadBtn');
+      retryLoadBtn.addEventListener('click', () => {
+        const script = document.createElement('script');
+        script.src = `./thick_glass_p0_icons.js?t=${Date.now()}`;
+        script.onload = () => renderAll();
+        script.onerror = () => renderAll();
+        document.body.appendChild(script);
+      });
+
+      /* Initial render */
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

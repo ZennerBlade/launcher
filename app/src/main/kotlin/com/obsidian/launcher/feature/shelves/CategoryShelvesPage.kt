@@ -60,14 +60,20 @@ import com.obsidian.launcher.core.model.ComponentKey
 import com.obsidian.launcher.core.model.GridItem
 import com.obsidian.launcher.core.model.LauncherSettings
 import com.obsidian.launcher.core.model.ShelfGroup
+import com.obsidian.launcher.core.shortcuts.AppShortcutRepository
+import com.obsidian.launcher.feature.home.PlatinumMergeHalo
 import com.obsidian.launcher.feature.home.StackedFolderIcon
 import com.obsidian.launcher.feature.home.homeTilePointerGesture
 import com.obsidian.launcher.ui.components.AppIconImage
+import com.obsidian.launcher.ui.components.BadgeStyle
+import com.obsidian.launcher.ui.components.BadgedAppIcon
 import com.obsidian.launcher.ui.components.HomeIconLabel
 import com.obsidian.launcher.ui.components.ObsidianSpatialCard
 import com.obsidian.launcher.ui.components.RectHolder
 import com.obsidian.launcher.ui.components.rememberResolvedIcon
+import com.obsidian.launcher.ui.components.rememberResolvedShortcutIcon
 import com.obsidian.launcher.ui.components.toAndroidRect
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 
 private data class ResolvedShelf(
     val id: Long,
@@ -127,6 +133,8 @@ fun StaticShelvesHomePage(
     allAppsByKey: Map<ComponentKey, AppEntry>,
     iconResolver: IconResolver,
     settings: LauncherSettings,
+    appShortcutRepository: AppShortcutRepository? = null,
+    unreadCounts: Map<String, Int> = emptyMap(),
     activeHiddenItemId: Long?,
     columns: Int,
     cardSpacingDp: Dp,
@@ -139,6 +147,7 @@ fun StaticShelvesHomePage(
     activeDragSourceShelfId: Long? = null,
     activeDragTargetShelfId: Long? = null,
     activeDragTargetIndex: Int = -1,
+    activeMergeTargetId: Long? = null,
     dragPointerRootProvider: () -> Offset = { Offset.Zero },
     fillParentHeight: Boolean = true,
     handleEmptyGestures: Boolean = true,
@@ -150,6 +159,7 @@ fun StaticShelvesHomePage(
     onCancelShelfDrag: () -> Unit = {},
     onOpenFolder: (GridItem.FolderItem, Rect) -> Unit,
     onLaunchApp: (ComponentKey, AndroidRect?) -> Unit,
+    onLaunchShortcut: (GridItem.AppShortcut, AndroidRect?) -> Unit = { s, b -> onLaunchApp(s.appKey, b) },
     onLongPressShortcut: (GridItem.AppShortcut, Rect) -> Unit,
     onLongPressFolder: (GridItem.FolderItem, Rect) -> Unit,
     onLongPressShelfHeader: (shelfId: Long, title: String, bounds: Rect) -> Unit = { _, _, _ -> },
@@ -257,10 +267,13 @@ fun StaticShelvesHomePage(
                                 activeDragSourceShelfId = activeDragSourceShelfId,
                                 activeDragTargetShelfId = activeDragTargetShelfId,
                                 activeDragTargetIndex = activeDragTargetIndex,
+                                activeMergeTargetId = activeMergeTargetId,
                                 dragPointerRootProvider = dragPointerRootProvider,
                                 allAppsByKey = allAppsByKey,
                                 iconResolver = iconResolver,
                                 settings = settings,
+                                appShortcutRepository = appShortcutRepository,
+                                unreadCounts = unreadCounts,
                                 activeHiddenItemId = activeHiddenItemId,
                                 onCardBoundsChanged = wrappedCardBoundsChanged,
                                 onItemBoundsChanged = onShelfItemBoundsChanged,
@@ -270,6 +283,7 @@ fun StaticShelvesHomePage(
                                 onCancelDrag = onCancelShelfDrag,
                                 onOpenFolder = onOpenFolder,
                                 onLaunchApp = onLaunchApp,
+                                onLaunchShortcut = onLaunchShortcut,
                                 onLongPressShortcut = onLongPressShortcut,
                                 onLongPressFolder = onLongPressFolder,
                                 onLongPressHeader = onLongPressShelfHeader,
@@ -292,10 +306,13 @@ fun StaticShelvesHomePage(
                                 activeDragSourceShelfId = activeDragSourceShelfId,
                                 activeDragTargetShelfId = activeDragTargetShelfId,
                                 activeDragTargetIndex = activeDragTargetIndex,
+                                activeMergeTargetId = activeMergeTargetId,
                                 dragPointerRootProvider = dragPointerRootProvider,
                                 allAppsByKey = allAppsByKey,
                                 iconResolver = iconResolver,
                                 settings = settings,
+                                appShortcutRepository = appShortcutRepository,
+                                unreadCounts = unreadCounts,
                                 activeHiddenItemId = activeHiddenItemId,
                                 onCardBoundsChanged = wrappedCardBoundsChanged,
                                 onItemBoundsChanged = onShelfItemBoundsChanged,
@@ -305,6 +322,7 @@ fun StaticShelvesHomePage(
                                 onCancelDrag = onCancelShelfDrag,
                                 onOpenFolder = onOpenFolder,
                                 onLaunchApp = onLaunchApp,
+                                onLaunchShortcut = onLaunchShortcut,
                                 onLongPressShortcut = onLongPressShortcut,
                                 onLongPressFolder = onLongPressFolder,
                                 onLongPressHeader = onLongPressShelfHeader,
@@ -337,10 +355,13 @@ fun StaticShelvesHomePage(
                             activeDragSourceShelfId = activeDragSourceShelfId,
                             activeDragTargetShelfId = activeDragTargetShelfId,
                             activeDragTargetIndex = activeDragTargetIndex,
+                            activeMergeTargetId = activeMergeTargetId,
                             dragPointerRootProvider = dragPointerRootProvider,
                             allAppsByKey = allAppsByKey,
                             iconResolver = iconResolver,
                             settings = settings,
+                            appShortcutRepository = appShortcutRepository,
+                            unreadCounts = unreadCounts,
                             activeHiddenItemId = activeHiddenItemId,
                             onCardBoundsChanged = wrappedCardBoundsChanged,
                             onItemBoundsChanged = onShelfItemBoundsChanged,
@@ -350,6 +371,7 @@ fun StaticShelvesHomePage(
                             onCancelDrag = onCancelShelfDrag,
                             onOpenFolder = onOpenFolder,
                             onLaunchApp = onLaunchApp,
+                            onLaunchShortcut = onLaunchShortcut,
                             onLongPressShortcut = onLongPressShortcut,
                             onLongPressFolder = onLongPressFolder,
                             onLongPressHeader = onLongPressShelfHeader,
@@ -379,10 +401,13 @@ private fun StaticShelfCard(
     activeDragSourceShelfId: Long? = null,
     activeDragTargetShelfId: Long? = null,
     activeDragTargetIndex: Int = -1,
+    activeMergeTargetId: Long? = null,
     dragPointerRootProvider: () -> Offset = { Offset.Zero },
     allAppsByKey: Map<ComponentKey, AppEntry>,
     iconResolver: IconResolver,
     settings: LauncherSettings,
+    appShortcutRepository: AppShortcutRepository? = null,
+    unreadCounts: Map<String, Int> = emptyMap(),
     activeHiddenItemId: Long?,
     onCardBoundsChanged: (shelfId: Long, bounds: Rect) -> Unit,
     onItemBoundsChanged: (shelfId: Long, itemId: Long, bounds: Rect) -> Unit,
@@ -392,6 +417,7 @@ private fun StaticShelfCard(
     onCancelDrag: () -> Unit,
     onOpenFolder: (GridItem.FolderItem, Rect) -> Unit,
     onLaunchApp: (ComponentKey, AndroidRect?) -> Unit,
+    onLaunchShortcut: (GridItem.AppShortcut, AndroidRect?) -> Unit = { s, b -> onLaunchApp(s.appKey, b) },
     onLongPressShortcut: (GridItem.AppShortcut, Rect) -> Unit,
     onLongPressFolder: (GridItem.FolderItem, Rect) -> Unit,
     onLongPressHeader: (shelfId: Long, title: String, bounds: Rect) -> Unit = { _, _, _ -> },
@@ -402,25 +428,31 @@ private fun StaticShelfCard(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val viewConfig = LocalViewConfiguration.current
+    val theme = LocalLauncherTheme.current
+    val surfaces = theme.surfaces
+    val motion = theme.motion
     val cellGapH = if (safeCols <= 3) 4.dp else if (safeCols == 4) 6.dp else 4.dp
-    val cardShape = RoundedCornerShape(24.dp)
-    val isDropHovered = activeDragTargetShelfId == shelfId
-    val isTargetShelf = isDropHovered && activeDragTargetIndex >= 0
+    val cardShape = remember(surfaces.shelfCornerRadius) { RoundedCornerShape(surfaces.shelfCornerRadius) }
+    val hasMergeTargetInShelf = activeMergeTargetId != null && items.any { it.id == activeMergeTargetId }
+    val isDropHovered = activeDragTargetShelfId == shelfId || hasMergeTargetInShelf
+    val isTargetShelf = activeDragTargetShelfId == shelfId && activeDragTargetIndex >= 0 && !hasMergeTargetInShelf
     val srcIdx = if (activeDragSourceShelfId == shelfId && activeHiddenItemId != null) {
         items.indexOfFirst { it.id == activeHiddenItemId }
     } else -1
-    val shiftSpring = remember { spring<Float>(dampingRatio = 0.72f, stiffness = 420f) }
+    val shiftSpring = remember(motion.shelfShiftDamping, motion.shelfShiftStiffness) {
+        spring<Float>(dampingRatio = motion.shelfShiftDamping, stiffness = motion.shelfShiftStiffness)
+    }
     val headerBoundsHolder = remember { RectHolder() }
 
     ObsidianSpatialCard(
-        cornerRadius = 24.dp,
+        cornerRadius = surfaces.shelfCornerRadius,
         modifier = modifier
             .onGloballyPositioned { coords ->
                 onCardBoundsChanged(shelfId, coords.boundsInRoot())
             }
             .then(
                 if (isDropHovered) {
-                    Modifier.border(1.25.dp, Color(0x70FFFFFF), cardShape)
+                    Modifier.border(1.25.dp, surfaces.shelfHoverBorder, cardShape)
                 } else {
                     Modifier
                 }
@@ -454,7 +486,7 @@ private fun StaticShelfCard(
             ) {
                 Text(
                     text = title,
-                    color = Color(0x88FFFFFF),
+                    color = surfaces.shelfHeaderText,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.2.sp,
@@ -548,7 +580,7 @@ private fun StaticShelfCard(
                                             }
                                         }
                                         // Cross-shelf drag-out: gently preview closing the gap
-                                        srcIdx >= 0 && !isTargetShelf && oldIdx > srcIdx -> {
+                                        srcIdx >= 0 && !isTargetShelf && !hasMergeTargetInShelf && oldIdx > srcIdx -> {
                                             Triple(-slotStepXPx * 0.34f, 0f, -0.60f)
                                         }
                                         else -> Triple(0f, 0f, 0f)
@@ -625,16 +657,20 @@ private fun StaticShelfCard(
                                                     0.5f
                                                 )
                                             } else {
+                                                // Cross-shelf hover-in / drag-out: elastic stretch only while actively in flight, relaxing to 1.0x once settled
+                                                val stepX = slotStepXPx.coerceAtLeast(1f)
+                                                val flightRaw = (targetTx - animTx) / stepX
+                                                val flightMag = abs(flightRaw).coerceIn(0f, 1f)
+                                                val flightDir = sign(flightRaw)
                                                 translationX = animTx
                                                 translationY = animTy
-                                                val mag = abs(animStretch)
-                                                scaleX = 1f + 0.22f * mag
-                                                scaleY = 1f - 0.10f * mag
-                                                rotationZ = animStretch * 4.5f
+                                                scaleX = 1f + 0.22f * flightMag
+                                                scaleY = 1f - 0.10f * flightMag
+                                                rotationZ = flightDir * 4.5f * flightMag
                                                 transformOrigin = TransformOrigin(
                                                     when {
-                                                        animStretch > 0.05f -> 0.08f
-                                                        animStretch < -0.05f -> 0.92f
+                                                        flightDir > 0.05f -> 0.08f
+                                                        flightDir < -0.05f -> 0.92f
                                                         else -> 0.5f
                                                     },
                                                     0.5f
@@ -649,7 +685,10 @@ private fun StaticShelfCard(
                                                     iconResolver = iconResolver,
                                                     settings = settings,
                                                     allAppsByKey = allAppsByKey,
+                                                    unreadCounts = unreadCounts,
+                                                    appShortcutRepository = appShortcutRepository,
                                                     isBeingDragged = activeHiddenItemId == item.id,
+                                                    isMergeTargetLocked = activeMergeTargetId == item.id,
                                                     baseSlotSize = iconSlotBaseDp,
                                                     labelFontSize = labelFontSize,
                                                     onOpen = { bounds -> onOpenFolder(item, bounds) },
@@ -671,13 +710,25 @@ private fun StaticShelfCard(
 
                                             is GridItem.AppShortcut -> {
                                                 val boundsHolder = remember { RectHolder() }
-                                                val bitmap = rememberResolvedIcon(
+                                                val bitmap = rememberResolvedShortcutIcon(
                                                     key = item.appKey,
+                                                    shortcutId = item.shortcutId,
+                                                    label = item.label,
                                                     iconResolver = iconResolver,
+                                                    appShortcutRepository = appShortcutRepository,
+                                                    allAppsByKey = allAppsByKey,
                                                     settings = settings,
                                                     customIconUri = item.customIconUri
                                                 )
+                                                val badgeCount = if (item.shortcutId == null) (unreadCounts[item.appKey.packageName] ?: 0) else 0
                                                 val isHidden = activeHiddenItemId == item.id
+                                                val isMergeTarget = activeMergeTargetId == item.id
+                                                val mergeScale by animateFloatAsState(
+                                                    targetValue = if (isMergeTarget) 0.88f else 1f,
+                                                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f),
+                                                    label = "shelfAppMergeScale"
+                                                )
+                                                val iconSlotSize = iconSlotBaseDp * settings.iconScale
                                                 Column(
                                                     modifier = Modifier
                                                         .weight(1f)
@@ -689,13 +740,12 @@ private fun StaticShelfCard(
                                                         }
                                                         .then(shiftModifier)
                                                         .graphicsLayer { alpha = if (isHidden) 0f else 1f }
-                                                        .clip(RoundedCornerShape(14.dp))
                                                         .homeTilePointerGesture(
                                                             enabled = !isHidden,
                                                             touchSlop = viewConfig.touchSlop,
                                                             getBounds = { boundsHolder.rect },
                                                             onTap = {
-                                                                onLaunchApp(item.appKey, boundsHolder.rect.toAndroidRect())
+                                                                onLaunchShortcut(item, boundsHolder.rect.toAndroidRect())
                                                             },
                                                             onLongPressHold = {
                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -711,11 +761,26 @@ private fun StaticShelfCard(
                                                         .padding(horizontal = 2.dp, vertical = 2.dp),
                                                     horizontalAlignment = Alignment.CenterHorizontally
                                                 ) {
-                                                    AppIconImage(
-                                                        bitmap = bitmap,
-                                                        label = item.label,
-                                                        size = iconSlotBaseDp * settings.iconScale
-                                                    )
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        if (isMergeTarget) {
+                                                            PlatinumMergeHalo(baseSize = iconSlotSize + 14.dp)
+                                                        }
+                                                        Box(
+                                                            modifier = Modifier.graphicsLayer {
+                                                                scaleX = mergeScale
+                                                                scaleY = mergeScale
+                                                            }
+                                                        ) {
+                                                            BadgedAppIcon(
+                                                                bitmap = bitmap,
+                                                                label = item.label,
+                                                                packageName = item.appKey.packageName,
+                                                                size = iconSlotSize,
+                                                                badgeCount = badgeCount,
+                                                                badgeStyle = BadgeStyle.fromId(settings.badgeStyle)
+                                                            )
+                                                        }
+                                                    }
                                                     Spacer(modifier = Modifier.height(4.dp))
                                                     HomeIconLabel(text = item.label, fontSize = labelFontSize)
                                                 }

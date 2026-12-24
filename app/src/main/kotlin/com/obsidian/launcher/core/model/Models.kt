@@ -3,6 +3,7 @@ package com.obsidian.launcher.core.model
 import android.content.ComponentName
 import android.os.UserHandle
 import androidx.compose.runtime.Immutable
+import com.obsidian.launcher.ui.theme.ThemeRegistry
 
 @Immutable
 data class ComponentKey(
@@ -43,8 +44,18 @@ sealed interface GridItem {
         override val row: Int,
         val appKey: ComponentKey,
         val label: String,
-        val customIconUri: String? = null
+        val customIconUri: String? = null,
+        val shortcutId: String? = null
     ) : GridItem
+
+    @Immutable
+    data class FolderEntry(
+        val appKey: ComponentKey,
+        val shortcutId: String? = null,
+        val shortcutLabel: String? = null
+    ) {
+        fun storageKey(): String = "${appKey.toStorageString()}#${shortcutId.orEmpty()}"
+    }
 
     @Immutable
     data class FolderItem(
@@ -53,8 +64,11 @@ sealed interface GridItem {
         override val col: Int,
         override val row: Int,
         val title: String,
+        val entries: List<FolderEntry>
+    ) : GridItem {
         val appKeys: List<ComponentKey>
-    ) : GridItem
+            get() = entries.map { it.appKey }
+    }
 
     @Immutable
     data class WidgetItem(
@@ -75,7 +89,8 @@ sealed interface GridItem {
 data class DockEntry(
     val slotIndex: Int,
     val appKey: ComponentKey,
-    val label: String
+    val label: String,
+    val shortcutId: String? = null
 )
 
 @Immutable
@@ -93,7 +108,11 @@ data class LauncherSettings(
     val applyPackToDrawer: Boolean = false,
     val materialYouMonochrome: Boolean = false,
     val doubleTapLock: Boolean = true,
-    val defaultHomePageId: Int = 0
+    val defaultHomePageId: Int = 0,
+    val activeThemeId: String = ThemeRegistry.DEFAULT_THEME_ID,
+    val themeShelfSurface: String = "clear",
+    val themeGlassPolarity: String = "auto",
+    val badgeStyle: String = "count"
 )
 
 enum class IconSurface { HOME, DRAWER }

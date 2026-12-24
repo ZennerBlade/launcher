@@ -1,0 +1,3307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obsidian Launcher — Theme #1: Encased Thick Glass (Home Page 2 · 38 Icons)</title>
+  <style>
+    /* =========================================================================
+       STUDIO DESIGN TOKENS — OPTICAL GLASS INSPECTION BENCH
+       ========================================================================= */
+    :root {
+      /* Studio workbench surfaces */
+      --studio-bg: #EAE7E0;
+      --studio-surface: #F7F5F0;
+      --studio-surface-elevated: #FCFBF8;
+      --studio-ink: #17171A;
+      --studio-ink-secondary: #57544E;
+      --studio-ink-muted: #848078;
+      --studio-border: rgba(23, 23, 26, 0.09);
+      --studio-border-strong: rgba(23, 23, 26, 0.16);
+      --studio-accent: #17171A;
+      --studio-accent-ink: #FAF9F5;
+      --studio-focus: #2563EB;
+
+      /* Typography */
+      --font-ui: 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      --font-text: 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: 'SF Mono', 'Cascadia Code', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+
+      /* Spacing & rhythm */
+      --section-gap: 24px;
+      --radius-card: 16px;
+      --radius-control: 11px;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-fast: 160ms;
+      --dur-med: 260ms;
+      --dur-slow: 420ms;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-text);
+      color: var(--studio-ink);
+      background:
+        radial-gradient(1100px 680px at 14% 8%, rgba(255, 255, 255, 0.72), transparent 62%),
+        radial-gradient(900px 600px at 88% 12%, rgba(218, 226, 236, 0.35), transparent 60%),
+        var(--studio-bg);
+      line-height: 1.45;
+    }
+
+    ::selection {
+      background: rgba(23, 23, 26, 0.14);
+      color: var(--studio-ink);
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid var(--studio-focus);
+      outline-offset: 2px;
+    }
+
+    /* =========================================================================
+       RESPONSIVE TWO-COLUMN STUDIO LAYOUT
+       ========================================================================= */
+    .studio-shell {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 26px 32px 68px;
+      display: grid;
+      grid-template-columns: 422px minmax(0, 1fr);
+      gap: 38px;
+      align-items: start;
+    }
+
+    /* Left sticky phone stage */
+    .phone-stage-col {
+      position: sticky;
+      top: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .device-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 410px;
+      padding: 0 6px;
+      font-size: 12px;
+      color: var(--studio-ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .device-caption strong {
+      font-weight: 600;
+      color: var(--studio-ink);
+    }
+
+    .device-hint {
+      width: 410px;
+      padding: 0 6px;
+      font-size: 11.5px;
+      color: var(--studio-ink-muted);
+      text-align: center;
+    }
+
+    /* =========================================================================
+       OPPO FIND X9 PRO HARDWARE CHASSIS (390 × 844 VIEWPORT)
+       ========================================================================= */
+    .phone-chassis {
+      position: relative;
+      padding: 10px;
+      border-radius: 54px;
+      background: linear-gradient(145deg, #2D2E34 0%, #17181C 45%, #23242A 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.24) inset,
+        0 0 0 2px rgba(0, 0, 0, 0.45),
+        0 34px 72px -18px rgba(18, 17, 15, 0.34),
+        0 14px 28px -10px rgba(18, 17, 15, 0.22);
+      user-select: none;
+    }
+
+    .phone-chassis::before {
+      content: "";
+      position: absolute;
+      right: -3px;
+      top: 158px;
+      width: 3px;
+      height: 58px;
+      border-radius: 0 2px 2px 0;
+      background: linear-gradient(180deg, #3A3C44, #1E1F24);
+    }
+
+    .phone-chassis::after {
+      content: "";
+      position: absolute;
+      right: -3px;
+      top: 234px;
+      width: 3px;
+      height: 36px;
+      border-radius: 0 2px 2px 0;
+      background: linear-gradient(180deg, #3A3C44, #1E1F24);
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 44px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      isolation: isolate;
+      transition: background var(--dur-slow) var(--ease-out), color var(--dur-med) var(--ease-out);
+      --screen-ink: #F6F4EF;
+      --screen-ink-muted: rgba(246, 244, 239, 0.66);
+      --screen-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+    }
+
+    /* Punch-hole front camera */
+    .punch-hole {
+      position: absolute;
+      top: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 35%, #2B3344 0%, #090A0D 60%, #000 100%);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       5 LOCKED CURATED STUDIO WALLPAPERS (4 DARK OLED · 1 WARM IVORY LIGHT)
+       ========================================================================= */
+    .phone-screen[data-wallpaper="obsidian-caustic-vivid"] {
+      background: #0A0908;
+      --screen-ink: #F6F4EF;
+      --screen-ink-muted: rgba(246, 244, 239, 0.66);
+      --screen-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+    }
+
+    .phone-screen[data-wallpaper="obsidian-caustic"] {
+      background: #0C0B0A;
+      --screen-ink: #F5F3EE;
+      --screen-ink-muted: rgba(245, 243, 238, 0.64);
+      --screen-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.70);
+    }
+
+    .phone-screen[data-wallpaper="mist-obsidian"] {
+      background: #0B0C0D;
+      --screen-ink: #F2F4F6;
+      --screen-ink-muted: rgba(242, 244, 246, 0.64);
+      --screen-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.70);
+    }
+
+    .phone-screen[data-wallpaper="dusk-obsidian"] {
+      background: #0C0B0D;
+      --screen-ink: #F5F2F5;
+      --screen-ink-muted: rgba(245, 242, 245, 0.64);
+      --screen-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.70);
+    }
+
+    .phone-screen[data-wallpaper="ivory-caustic"] {
+      background: #F6F3EB;
+      --screen-ink: #18181B;
+      --screen-ink-muted: rgba(24, 24, 27, 0.60);
+      --screen-label-shadow: 0 1px 1px rgba(255, 255, 255, 0.80);
+    }
+
+    .wallpaper-art-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .wallpaper-art-layer svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      opacity: 0;
+      transition: opacity var(--dur-slow) var(--ease-out);
+    }
+
+    .phone-screen[data-wallpaper="obsidian-caustic-vivid"] .wp-obsidian-caustic-vivid,
+    .phone-screen[data-wallpaper="obsidian-caustic"] .wp-obsidian-caustic,
+    .phone-screen[data-wallpaper="mist-obsidian"] .wp-mist-obsidian,
+    .phone-screen[data-wallpaper="dusk-obsidian"] .wp-dusk-obsidian,
+    .phone-screen[data-wallpaper="ivory-caustic"] .wp-ivory-caustic {
+      opacity: 1;
+    }
+
+    /* =========================================================================
+       ADAPTIVE STATUS BAR
+       ========================================================================= */
+    .status-bar {
+      position: relative;
+      z-index: 5;
+      height: 38px;
+      padding: 10px 22px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      color: var(--screen-ink);
+      flex-shrink: 0;
+    }
+
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-right svg {
+      display: block;
+      color: var(--screen-ink);
+    }
+
+    .battery-pct {
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-left: 1px;
+    }
+
+    /* =========================================================================
+       CALM 2-ROW BENTO SHELVES STACK (PURE COLORLESS OPTICAL GLASS)
+       Leaves generous open studio wallpaper breathing room below Row 2.
+       ========================================================================= */
+    .p2-shelves-stack {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 10px 12px 0;
+      flex-shrink: 0;
+    }
+
+    .p2-breathing-space {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-height: 0;
+      pointer-events: none;
+    }
+
+    .glass-shelf {
+      position: relative;
+      border-radius: 22px;
+      padding: 8px 9px 9px;
+      transition:
+        background var(--dur-med) var(--ease-out),
+        box-shadow var(--dur-med) var(--ease-out),
+        backdrop-filter var(--dur-med) var(--ease-out);
+    }
+
+    /* Variant A: Pure Clear Molded Glass (Light Polarity) */
+    .phone-screen[data-shelf="clear"] .glass-shelf {
+      background:
+        linear-gradient(168deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(255, 255, 255, 0.18) 100%);
+      box-shadow:
+        0 0 0 1px rgba(48, 54, 66, 0.16),
+        inset 0 1.5px 1.2px rgba(255, 255, 255, 0.90),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.54),
+        inset 1.5px 0 2.5px rgba(255, 255, 255, 0.44),
+        inset -1.5px 0 2.5px rgba(255, 255, 255, 0.38),
+        0 10px 20px -10px rgba(40, 38, 34, 0.14);
+      backdrop-filter: blur(14px) saturate(185%) brightness(1.04);
+    }
+
+    .phone-screen[data-shelf="clear"] .glass-shelf::before {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      border-radius: 21px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 28%);
+      pointer-events: none;
+    }
+
+    /* Variant B: Frosted Acrylic (Light Polarity) */
+    .phone-screen[data-shelf="frosted"] .glass-shelf {
+      background:
+        linear-gradient(168deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.42) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.82),
+        0 0 0 1.5px rgba(48, 54, 66, 0.10),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
+        0 8px 18px -8px rgba(40, 38, 34, 0.12);
+      backdrop-filter: blur(26px) saturate(175%);
+    }
+
+    /* Dark Polarity Shelf Overrides (Pure Colorless Optical Glass) */
+    .phone-screen[data-polarity="dark"][data-shelf="clear"] .glass-shelf {
+      background:
+        linear-gradient(168deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.022) 52%, rgba(255, 255, 255, 0.05) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.19),
+        inset 0 1.5px 1.2px rgba(255, 255, 255, 0.34),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.12),
+        inset 1.5px 0 2px rgba(255, 255, 255, 0.12),
+        inset -1.5px 0 2px rgba(255, 255, 255, 0.10),
+        0 12px 24px -10px rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(18px) saturate(195%) brightness(1.12);
+    }
+
+    .phone-screen[data-polarity="dark"][data-shelf="clear"] .glass-shelf::before {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, transparent 28%);
+    }
+
+    .phone-screen[data-polarity="dark"][data-shelf="frosted"] .glass-shelf {
+      background:
+        linear-gradient(168deg, rgba(24, 26, 34, 0.56) 0%, rgba(16, 18, 24, 0.48) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.16),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.18),
+        0 10px 22px -8px rgba(0, 0, 0, 0.64);
+      backdrop-filter: blur(26px) saturate(185%) brightness(1.08);
+    }
+
+    .shelf-title {
+      position: relative;
+      z-index: 2;
+      font-family: var(--font-ui);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+      color: var(--screen-ink-muted);
+      padding: 0 3px 6px;
+      line-height: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .shelf-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      gap: 4px;
+    }
+
+    .shelf-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .shelf-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .shelf-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .bento-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .bento-shelf-3 { flex: 3; min-width: 0; }
+    .bento-shelf-2 { flex: 2; min-width: 0; }
+
+    /* =========================================================================
+       PHONE ICON SLOT, CLOSED FOLDER TILE & FLOOR CAUSTIC SHADOW
+       ========================================================================= */
+    .phone-app-btn {
+      position: relative;
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 1px 1px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      border-radius: 12px;
+      color: var(--screen-ink);
+      transition: transform var(--dur-fast) var(--ease-out);
+      min-width: 0;
+    }
+
+    .phone-app-btn:hover {
+      transform: translateY(-1.5px);
+    }
+
+    .phone-app-btn:active {
+      transform: scale(0.94);
+    }
+
+    .phone-icon-wrap {
+      position: relative;
+      width: 50px;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .bento-row .phone-icon-wrap {
+      width: 47px;
+      height: 47px;
+    }
+
+    .caustic-floor {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: -4px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--caustic, rgba(120, 120, 130, 0.32));
+      filter: blur(6px);
+      opacity: 0.42;
+      pointer-events: none;
+      z-index: 0;
+      transition: opacity var(--dur-med) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    }
+
+    .phone-screen[data-polarity="dark"] .caustic-floor {
+      opacity: 0.54;
+      filter: blur(8px);
+    }
+
+    .phone-app-btn:hover .caustic-floor {
+      opacity: 0.68;
+      transform: scaleX(1.08);
+    }
+
+    .phone-icon-svg {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 4px 6px rgba(40, 35, 28, 0.13));
+    }
+
+    .phone-screen[data-polarity="dark"] .phone-icon-svg {
+      filter: drop-shadow(0 5px 9px rgba(0, 0, 0, 0.54));
+    }
+
+    .phone-icon-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .phone-app-label {
+      width: 100%;
+      font-size: 9.8px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      text-align: center;
+      color: var(--screen-ink);
+      text-shadow: var(--screen-label-shadow);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 1px;
+    }
+
+    .bento-row .phone-app-label {
+      font-size: 9.2px;
+      letter-spacing: -0.025em;
+    }
+
+    /* Closed Colorless Molded-Glass Folder Tile (2×2 & 3×3) */
+    .folder-tile-box {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      border-radius: 13px;
+      display: grid;
+      overflow: hidden;
+      background:
+        linear-gradient(155deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.14) 55%, rgba(255, 255, 255, 0.24) 100%);
+      box-shadow:
+        0 0 0 1px rgba(48, 54, 66, 0.16),
+        inset 0 1.4px 1px rgba(255, 255, 255, 0.90),
+        inset 0 -1.2px 1.6px rgba(255, 255, 255, 0.50),
+        0 5px 10px -4px rgba(32, 30, 26, 0.16);
+      backdrop-filter: blur(12px) saturate(165%);
+      transition: box-shadow var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+    }
+
+    .phone-screen[data-polarity="dark"] .folder-tile-box {
+      background:
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.09) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.24),
+        inset 0 1.3px 1px rgba(255, 255, 255, 0.36),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.12),
+        0 6px 12px -4px rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(14px) saturate(175%);
+    }
+
+    .phone-app-btn:hover .folder-tile-box {
+      box-shadow:
+        0 0 0 1.2px rgba(48, 54, 66, 0.26),
+        inset 0 1.5px 1.2px rgba(255, 255, 255, 0.96),
+        0 8px 14px -4px rgba(32, 30, 26, 0.22);
+    }
+
+    .phone-screen[data-polarity="dark"] .phone-app-btn:hover .folder-tile-box {
+      box-shadow:
+        0 0 0 1.2px rgba(255, 255, 255, 0.38),
+        inset 0 1.4px 1.2px rgba(255, 255, 255, 0.46),
+        0 8px 16px -4px rgba(0, 0, 0, 0.72);
+    }
+
+    .folder-tile-box.grid-2x2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 2.5px;
+      padding: 4.5px;
+    }
+
+    .folder-tile-box.grid-3x3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 1.8px;
+      padding: 4px;
+    }
+
+    .folder-mini-cell {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .folder-mini-cell svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .folder-mini-cell .placeholder-cube {
+      font-size: 6px;
+      border-radius: 28%;
+    }
+
+    /* =========================================================================
+       THICK-GLASS PAGE INDICATOR PILL
+       ========================================================================= */
+    .page-pill-wrap {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      justify-content: center;
+      padding: 6px 0 6px;
+      flex-shrink: 0;
+    }
+
+    .page-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      padding: 0 12px;
+      border-radius: 999px;
+      color: var(--screen-ink);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.34));
+      box-shadow:
+        0 0 0 1px rgba(48, 54, 66, 0.18),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.64),
+        0 6px 14px -4px rgba(84, 74, 60, 0.14);
+      backdrop-filter: blur(12px);
+      transition: background var(--dur-med) var(--ease-out), box-shadow var(--dur-med) var(--ease-out);
+    }
+
+    .phone-screen[data-polarity="dark"] .page-pill {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.22),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.30),
+        0 8px 16px -4px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(18px) saturate(185%) brightness(1.1);
+    }
+
+    .pill-home-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--screen-ink-muted);
+      opacity: 0.62;
+      text-decoration: none;
+      transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    }
+
+    .pill-home-link:hover {
+      opacity: 1;
+      color: var(--screen-ink);
+    }
+
+    .pill-divider {
+      width: 1px;
+      height: 11px;
+      background: var(--screen-ink-muted);
+      opacity: 0.4;
+    }
+
+    .pill-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pill-dot {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--screen-ink-muted);
+      opacity: 0.42;
+      text-decoration: none;
+      transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+    }
+
+    a.pill-dot:hover {
+      opacity: 0.9;
+      background: var(--screen-ink);
+      transform: scale(1.2);
+    }
+
+    .pill-dot.is-active {
+      width: 6px;
+      height: 6px;
+      background: var(--screen-ink);
+      opacity: 1;
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+    }
+
+    /* =========================================================================
+       PERSISTENT 5-SLOT COLORLESS THICK-GLASS CAPSULE DOCK
+       ========================================================================= */
+    .dock-zone {
+      position: relative;
+      z-index: 4;
+      padding: 0 11px 4px;
+      flex-shrink: 0;
+    }
+
+    .dock-caustic-under {
+      position: absolute;
+      left: 26px;
+      right: 26px;
+      bottom: 2px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(20, 22, 28, 0.16);
+      filter: blur(12px);
+      opacity: 0.72;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .phone-screen[data-polarity="dark"] .dock-caustic-under {
+      background: rgba(0, 0, 0, 0.62);
+      opacity: 0.85;
+      filter: blur(14px);
+    }
+
+    .glass-dock {
+      position: relative;
+      z-index: 1;
+      height: 76px;
+      border-radius: 32px;
+      padding: 0 11px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: center;
+      gap: 4px;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.09) 54%, rgba(255, 255, 255, 0.20) 100%);
+      box-shadow:
+        0 0 0 1.1px rgba(42, 48, 60, 0.22),
+        inset 0 2px 1.5px rgba(255, 255, 255, 0.94),
+        inset 0 -2px 2.5px rgba(255, 255, 255, 0.62),
+        inset 2.5px 0 3px rgba(255, 255, 255, 0.50),
+        inset -2.5px 0 3px rgba(255, 255, 255, 0.44),
+        inset 0 0 0 2px rgba(255, 255, 255, 0.18),
+        0 14px 28px -10px rgba(32, 30, 28, 0.18);
+      backdrop-filter: blur(16px) saturate(190%) brightness(1.06);
+      transition: background var(--dur-med) var(--ease-out), box-shadow var(--dur-med) var(--ease-out);
+    }
+
+    .glass-dock::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 32px;
+      padding: 2.2px;
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.86) 0%,
+        rgba(255, 255, 255, 0.24) 48%,
+        rgba(255, 255, 255, 0.62) 100%
+      );
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      opacity: 0.72;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .glass-dock::after {
+      content: "";
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      top: 2px;
+      height: 11px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0) 100%);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .phone-screen[data-shelf="frosted"] .glass-dock {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.40) 100%);
+      backdrop-filter: blur(26px) saturate(180%) brightness(1.04);
+    }
+
+    .phone-screen[data-polarity="dark"] .glass-dock {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.06) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.22),
+        inset 0 1.8px 1.5px rgba(255, 255, 255, 0.36),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.14),
+        inset 2px 0 3px rgba(255, 255, 255, 0.12),
+        inset -2px 0 3px rgba(255, 255, 255, 0.10),
+        0 18px 34px -10px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(18px) saturate(195%) brightness(1.14);
+    }
+
+    .phone-screen[data-polarity="dark"][data-shelf="frosted"] .glass-dock {
+      background:
+        linear-gradient(180deg, rgba(24, 26, 34, 0.56) 0%, rgba(16, 18, 24, 0.46) 100%);
+      backdrop-filter: blur(26px) saturate(185%) brightness(1.10);
+    }
+
+    .phone-screen[data-polarity="dark"] .glass-dock::before {
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.08) 48%,
+        rgba(255, 255, 255, 0.22) 100%
+      );
+      opacity: 0.65;
+    }
+
+    .phone-screen[data-polarity="dark"] .glass-dock::after {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 100%);
+    }
+
+    .glass-dock .phone-app-btn {
+      padding: 0;
+      gap: 0;
+    }
+
+    .glass-dock .phone-icon-wrap {
+      width: 52px;
+      height: 52px;
+    }
+
+    .gesture-bar-wrap {
+      position: relative;
+      z-index: 4;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .gesture-bar {
+      width: 124px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--screen-ink);
+      opacity: 0.24;
+    }
+
+    /* =========================================================================
+       IN-PHONE INTERACTIVE 3×3 PAGED THICK-GLASS FOLDER OVERLAY
+       ========================================================================= */
+    .folder-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 26px 20px;
+      background: rgba(12, 12, 16, 0.42);
+      backdrop-filter: blur(18px) saturate(145%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-med) var(--ease-out);
+    }
+
+    .phone-screen[data-polarity="light"] .folder-overlay {
+      background: rgba(242, 238, 229, 0.46);
+      backdrop-filter: blur(18px) saturate(140%);
+    }
+
+    .folder-overlay.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .folder-sheet {
+      position: relative;
+      width: 100%;
+      max-width: 332px;
+      border-radius: 32px;
+      padding: 18px 16px 16px;
+      color: var(--screen-ink);
+      transform: scale(0.92) translateY(10px);
+      transition: transform var(--dur-med) var(--ease-out), background var(--dur-med) var(--ease-out);
+
+      /* Pure colorless frosted thick-glass vessel (Light Polarity) */
+      background:
+        linear-gradient(164deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.36) 52%, rgba(255, 255, 255, 0.48) 100%);
+      box-shadow:
+        0 0 0 1px rgba(48, 54, 66, 0.18),
+        inset 0 2px 1.5px rgba(255, 255, 255, 0.94),
+        inset 0 -2px 2.5px rgba(255, 255, 255, 0.56),
+        inset 2px 0 3px rgba(255, 255, 255, 0.44),
+        inset -2px 0 3px rgba(255, 255, 255, 0.40),
+        0 24px 48px -12px rgba(24, 22, 20, 0.28);
+      backdrop-filter: blur(28px) saturate(185%) brightness(1.04);
+    }
+
+    .phone-screen[data-polarity="dark"] .folder-sheet {
+      background:
+        linear-gradient(164deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.045) 54%, rgba(255, 255, 255, 0.085) 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.24),
+        inset 0 2px 1.5px rgba(255, 255, 255, 0.36),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.14),
+        inset 1.5px 0 2.5px rgba(255, 255, 255, 0.12),
+        inset -1.5px 0 2.5px rgba(255, 255, 255, 0.10),
+        0 28px 56px -14px rgba(0, 0, 0, 0.84);
+      backdrop-filter: blur(28px) saturate(195%) brightness(1.12);
+    }
+
+    .phone-screen[data-polarity="dark"][data-shelf="frosted"] .folder-sheet {
+      background:
+        linear-gradient(164deg, rgba(24, 26, 34, 0.72) 0%, rgba(16, 18, 24, 0.62) 100%);
+    }
+
+    .folder-overlay.is-open .folder-sheet {
+      transform: scale(1) translateY(0);
+    }
+
+    .folder-sheet-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 4px 14px;
+    }
+
+    .folder-sheet-title {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: 19px;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--screen-ink);
+    }
+
+    .folder-sheet-sub {
+      margin-top: 3px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--screen-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .folder-close-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(128, 128, 138, 0.28);
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--screen-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    }
+
+    .folder-close-btn:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    .folder-close-btn:active {
+      transform: scale(0.92);
+    }
+
+    .folder-modal-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: 86px;
+      gap: 8px 6px;
+      min-height: 274px;
+      align-content: start;
+    }
+
+    .folder-modal-app {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 4px 2px 2px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: var(--screen-ink);
+      transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+      min-width: 0;
+    }
+
+    .folder-modal-app:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .phone-screen[data-polarity="light"] .folder-modal-app:hover {
+      background: rgba(24, 24, 27, 0.05);
+    }
+
+    .folder-modal-app.is-selected {
+      background: rgba(255, 255, 255, 0.15);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+    }
+
+    .phone-screen[data-polarity="light"] .folder-modal-app.is-selected {
+      background: rgba(24, 24, 27, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.22);
+    }
+
+    .folder-modal-icon-wrap {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .folder-modal-label {
+      width: 100%;
+      font-size: 10.5px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+      text-align: center;
+      color: var(--screen-ink);
+      text-shadow: var(--screen-label-shadow);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 2px;
+    }
+
+    .folder-pager {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding-top: 12px;
+      margin-top: 4px;
+      border-top: 1px solid rgba(148, 148, 160, 0.16);
+    }
+
+    .folder-pager.is-visible {
+      display: flex;
+    }
+
+    .folder-page-nav {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid rgba(148, 148, 160, 0.28);
+      background: rgba(255, 255, 255, 0.10);
+      color: var(--screen-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+    }
+
+    .folder-page-nav:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .folder-page-nav:disabled {
+      opacity: 0.32;
+      cursor: default;
+    }
+
+    .folder-page-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .folder-page-dot {
+      appearance: none;
+      border: 0;
+      padding: 0;
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--screen-ink-muted);
+      opacity: 0.42;
+      transition: width var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+    }
+
+    .folder-page-dot[aria-pressed="true"] {
+      width: 18px;
+      background: var(--screen-ink);
+      opacity: 1;
+    }
+
+    /* =========================================================================
+       RIGHT COLUMN: 3-PAGE SWITCHER, CONTROLS, FILTER TABS & 35-ICON GALLERY
+       ========================================================================= */
+    .studio-main {
+      display: flex;
+      flex-direction: column;
+      gap: var(--section-gap);
+      min-width: 0;
+    }
+
+    .studio-header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--studio-border);
+    }
+
+    .studio-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Clean 3-Page Switcher Pill: Page 0 (14) | Page 1 (76) | Page 2 (35) */
+    .page-switcher-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(23, 23, 26, 0.065);
+      border: 1px solid var(--studio-border);
+    }
+
+    .page-switcher-pill a,
+    .page-switcher-pill .active {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      font-variant-numeric: tabular-nums;
+      transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    }
+
+    .page-switcher-pill a {
+      color: var(--studio-ink-secondary);
+    }
+
+    .page-switcher-pill a:hover {
+      color: var(--studio-ink);
+      background: rgba(255, 255, 255, 0.52);
+    }
+
+    .page-switcher-pill .active {
+      background: var(--studio-ink);
+      color: var(--studio-accent-ink);
+      box-shadow: 0 2px 6px rgba(23, 23, 26, 0.16);
+    }
+
+    .studio-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .studio-header h1 {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: clamp(23px, 2.2vw, 30px);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      color: var(--studio-ink);
+    }
+
+    .studio-spec-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--studio-surface-elevated);
+      border: 1px solid var(--studio-border);
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--studio-ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .studio-lead {
+      margin: 0;
+      max-width: 72ch;
+      font-size: 14px;
+      color: var(--studio-ink-secondary);
+    }
+
+    /* Switcher Control Bar */
+    .controls-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+      gap: 14px;
+      padding: 15px 16px;
+      border-radius: var(--radius-card);
+      background: var(--studio-surface);
+      border: 1px solid var(--studio-border);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .control-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--studio-ink-secondary);
+      letter-spacing: -0.005em;
+    }
+
+    .segmented {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 4px;
+      border-radius: var(--radius-control);
+      background: rgba(23, 23, 26, 0.055);
+    }
+
+    .seg-btn {
+      flex: 1 1 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--studio-ink-secondary);
+      background: transparent;
+      white-space: nowrap;
+      transition:
+        background var(--dur-fast) var(--ease-out),
+        color var(--dur-fast) var(--ease-out),
+        box-shadow var(--dur-fast) var(--ease-out);
+    }
+
+    .seg-btn:hover {
+      color: var(--studio-ink);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--studio-surface-elevated);
+      color: var(--studio-ink);
+      box-shadow:
+        0 1px 2px rgba(23, 23, 26, 0.08),
+        0 0 0 1px rgba(23, 23, 26, 0.06);
+    }
+
+    .mode-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.16);
+    }
+
+    /* Compact Missing Batch Retry Banner */
+    .fallback-banner {
+      display: none;
+      padding: 13px 16px;
+      border-radius: 14px;
+      background: #FFF9EC;
+      border: 1px solid rgba(180, 126, 24, 0.28);
+      color: #5C410C;
+      font-size: 13px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .fallback-banner.is-visible {
+      display: flex;
+    }
+
+    .fallback-banner code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: rgba(180, 126, 24, 0.12);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .retry-btn {
+      border: 1px solid rgba(92, 65, 12, 0.28);
+      background: #FFFDF8;
+      color: #463108;
+      padding: 6px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .retry-btn:hover {
+      background: #FEF3D6;
+    }
+
+    /* Category Filter Tabs */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 4px;
+    }
+
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--studio-border);
+      background: var(--studio-surface);
+      color: var(--studio-ink-secondary);
+      font-size: 12.5px;
+      font-weight: 550;
+      font-variant-numeric: tabular-nums;
+      transition:
+        background var(--dur-fast) var(--ease-out),
+        color var(--dur-fast) var(--ease-out),
+        border-color var(--dur-fast) var(--ease-out);
+    }
+
+    .filter-tab:hover {
+      color: var(--studio-ink);
+      border-color: var(--studio-border-strong);
+      background: var(--studio-surface-elevated);
+    }
+
+    .filter-tab[aria-pressed="true"] {
+      background: var(--studio-ink);
+      color: var(--studio-accent-ink);
+      border-color: var(--studio-ink);
+    }
+
+    .filter-meta {
+      font-size: 12px;
+      color: var(--studio-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================================
+       35-ICON REVIEW GALLERY (90×90px TILES GROUPED BY SHELF & FOLDER)
+       ========================================================================= */
+    .gallery-root {
+      display: flex;
+      flex-direction: column;
+      gap: var(--section-gap);
+    }
+
+    .gallery-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .gallery-group-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(23, 23, 26, 0.06);
+    }
+
+    .gallery-group-header h2 {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: var(--studio-ink);
+      display: inline-flex;
+      align-items: baseline;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .group-shelf-prefix {
+      font-weight: 500;
+      color: var(--studio-ink-secondary);
+    }
+
+    .group-count {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--studio-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .group-hint {
+      font-size: 12px;
+      color: var(--studio-ink-muted);
+      white-space: nowrap;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
+      gap: 12px;
+    }
+
+    .icon-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      padding: 11px;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--studio-border);
+      background: var(--studio-surface-elevated);
+      color: var(--studio-ink);
+      transition:
+        border-color var(--dur-fast) var(--ease-out),
+        box-shadow var(--dur-med) var(--ease-out),
+        transform var(--dur-fast) var(--ease-out);
+      scroll-margin-top: 28px;
+    }
+
+    .icon-card:hover {
+      border-color: var(--studio-border-strong);
+      box-shadow: 0 12px 26px -12px rgba(23, 23, 26, 0.14);
+      transform: translateY(-2px);
+    }
+
+    .icon-card:active {
+      transform: translateY(0);
+    }
+
+    .icon-card.is-highlighted {
+      border-color: #17171A;
+      box-shadow:
+        0 0 0 3px rgba(23, 23, 26, 0.16),
+        0 16px 32px -12px rgba(23, 23, 26, 0.24);
+    }
+
+    .card-stage {
+      position: relative;
+      height: 126px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background:
+        radial-gradient(112px 94px at 50% 44%, rgba(255, 254, 250, 0.94), transparent 72%),
+        linear-gradient(180deg, #F7F5EE 0%, #EFECE1 100%);
+      transition: background var(--dur-med) var(--ease-out);
+    }
+
+    body[data-polarity="dark"] .card-stage {
+      background:
+        radial-gradient(112px 94px at 50% 44%, rgba(38, 46, 66, 0.34), transparent 72%),
+        #0A0B10;
+    }
+
+    .card-icon-box {
+      position: relative;
+      width: 90px;
+      height: 90px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-caustic {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      bottom: -8px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--caustic, rgba(120, 120, 130, 0.35));
+      filter: blur(10px);
+      opacity: 0.48;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body[data-polarity="dark"] .card-caustic {
+      opacity: 0.62;
+      filter: blur(12px);
+    }
+
+    .card-icon-svg {
+      position: relative;
+      z-index: 1;
+      width: 90px;
+      height: 90px;
+      display: block;
+      filter: drop-shadow(0 8px 12px rgba(42, 36, 28, 0.14));
+      transition: transform var(--dur-med) var(--ease-out);
+    }
+
+    .icon-card:hover .card-icon-svg {
+      transform: scale(1.035);
+    }
+
+    .card-icon-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .card-zoom-hint {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.78);
+      color: #27272A;
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    body[data-polarity="dark"] .card-zoom-hint {
+      background: rgba(255, 255, 255, 0.14);
+      color: #F4F4F5;
+    }
+
+    .icon-card:hover .card-zoom-hint,
+    .icon-card:focus-visible .card-zoom-hint {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .card-body {
+      padding: 10px 3px 1px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .card-name {
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--studio-ink);
+    }
+
+    .card-tint-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--studio-ink-secondary);
+      flex-wrap: wrap;
+    }
+
+    .tint-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+    }
+
+    .tint-hex {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--studio-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card-pkg {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--studio-ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.3;
+    }
+
+    .card-notes {
+      margin: 1px 0 0;
+      font-size: 12px;
+      line-height: 1.42;
+      color: var(--studio-ink-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Crisp translucent glass cube placeholder if batch JS not loaded yet */
+    .placeholder-cube {
+      width: 100%;
+      height: 100%;
+      border-radius: 25%;
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.72), color-mix(in srgb, var(--ph-tint, #94A3B8) 28%, rgba(226, 232, 240, 0.42)));
+      box-shadow:
+        0 0 0 1px rgba(48, 54, 66, 0.18),
+        inset 0 2px 2px rgba(255, 255, 255, 0.90),
+        inset 0 -2px 3px rgba(72, 82, 98, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: rgba(24, 24, 27, 0.56);
+    }
+
+    body[data-polarity="dark"] .card-stage .placeholder-cube,
+    .phone-screen[data-polarity="dark"] .placeholder-cube {
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.22), color-mix(in srgb, var(--ph-tint, #94A3B8) 32%, rgba(24, 26, 36, 0.55)));
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.24),
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.42),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+      color: rgba(246, 244, 239, 0.84);
+    }
+
+    .phone-icon-svg .placeholder-cube {
+      font-size: 11px;
+    }
+
+    /* =========================================================================
+       ZOOM INSPECTOR MODAL (180×180px WARM IVORY vs DARK OLED)
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(16, 16, 20, 0.56);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-med) var(--ease-out);
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 790px;
+      border-radius: 24px;
+      background: var(--studio-surface-elevated);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 36px 80px -16px rgba(10, 10, 14, 0.42);
+      overflow: hidden;
+      transform: translateY(12px) scale(0.98);
+      transition: transform var(--dur-med) var(--ease-out);
+    }
+
+    .modal-backdrop.is-open .modal-dialog {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      padding: 18px 22px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--studio-border);
+    }
+
+    .modal-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      color: var(--studio-ink);
+    }
+
+    .modal-group-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(23, 23, 26, 0.06);
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--studio-ink-secondary);
+    }
+
+    .modal-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .modal-counter {
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--studio-ink-muted);
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+
+    .modal-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--studio-border);
+      background: var(--studio-surface);
+      color: var(--studio-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+    }
+
+    .modal-icon-btn:hover {
+      background: #ECEAE4;
+      border-color: var(--studio-border-strong);
+    }
+
+    .modal-compare {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      padding: 20px 22px;
+    }
+
+    .compare-stage {
+      position: relative;
+      height: 274px;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .compare-stage.stage-ivory {
+      background:
+        radial-gradient(200px 180px at 50% 46%, rgba(255, 254, 250, 0.96), transparent 74%),
+        linear-gradient(180deg, #F7F5EE 0%, #EFECE1 100%);
+      box-shadow: inset 0 0 0 1px rgba(23, 23, 26, 0.08);
+    }
+
+    .compare-stage.stage-oled {
+      background:
+        radial-gradient(200px 180px at 50% 46%, rgba(42, 52, 74, 0.36), transparent 74%),
+        #090A0E;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+    }
+
+    .stage-label {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+    }
+
+    .stage-ivory .stage-label {
+      color: rgba(24, 24, 27, 0.56);
+    }
+
+    .stage-oled .stage-label {
+      color: rgba(244, 244, 245, 0.62);
+    }
+
+    .modal-icon-box {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-caustic {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: -14px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--caustic, rgba(120, 120, 130, 0.4));
+      filter: blur(18px);
+      opacity: 0.54;
+      pointer-events: none;
+    }
+
+    .stage-oled .modal-caustic {
+      opacity: 0.68;
+      filter: blur(22px);
+    }
+
+    .modal-icon-svg {
+      position: relative;
+      z-index: 1;
+      width: 180px;
+      height: 180px;
+      display: block;
+      filter: drop-shadow(0 14px 22px rgba(42, 36, 28, 0.16));
+    }
+
+    .stage-oled .modal-icon-svg {
+      filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.72));
+    }
+
+    .modal-icon-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .modal-icon-svg .placeholder-cube {
+      font-size: 32px;
+    }
+
+    .stage-oled .modal-icon-svg .placeholder-cube {
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.22), color-mix(in srgb, var(--ph-tint, #94A3B8) 32%, rgba(24, 26, 36, 0.55)));
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.24),
+        inset 0 2px 2px rgba(255, 255, 255, 0.42);
+      color: rgba(246, 244, 239, 0.84);
+    }
+
+    .modal-footer {
+      padding: 0 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--studio-ink-secondary);
+    }
+
+    .meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      background: var(--studio-surface);
+      border: 1px solid var(--studio-border);
+    }
+
+    .meta-chip strong {
+      font-weight: 600;
+      color: var(--studio-ink);
+    }
+
+    .modal-notes {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--studio-ink-secondary);
+      max-width: 72ch;
+    }
+
+    /* =========================================================================
+       RESPONSIVE BREAKPOINTS
+       ========================================================================= */
+    @media (max-width: 1220px) {
+      .controls-panel {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 980px) {
+      .studio-shell {
+        grid-template-columns: 1fr;
+        padding: 20px 18px 52px;
+        gap: 32px;
+      }
+
+      .phone-stage-col {
+        position: static;
+      }
+
+      .device-caption,
+      .device-hint {
+        width: 100%;
+        max-width: 410px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .modal-compare {
+        grid-template-columns: 1fr;
+      }
+
+      .compare-stage {
+        height: 236px;
+      }
+
+      .modal-icon-box,
+      .modal-icon-svg {
+        width: 156px;
+        height: 156px;
+      }
+    }
+
+    @media (max-width: 440px) {
+      .phone-chassis {
+        transform: scale(0.86);
+        transform-origin: top center;
+        margin-bottom: -118px;
+      }
+    }
+
+    /* =========================================================================
+       REDUCED MOTION
+       ========================================================================= */
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body data-wallpaper="obsidian-caustic-vivid" data-polarity="dark">
+  <div class="studio-shell">
+    <!-- =====================================================================
+         LEFT STICKY COLUMN — OPPO FIND X9 PRO (390 × 844) HOME PAGE 2
+         ===================================================================== -->
+    <aside class="phone-stage-col" aria-label="Interactive Page 2 Phone Preview">
+      <div class="device-caption">
+        <span><strong>Oppo Find X9 Pro</strong> · Home Page 2</span>
+        <span>390 × 844 · Calm 2-Row Bento</span>
+      </div>
+
+      <div class="phone-chassis">
+        <div
+          id="phoneScreen"
+          class="phone-screen"
+          data-wallpaper="obsidian-caustic-vivid"
+          data-polarity="dark"
+          data-shelf="clear"
+        >
+          <div class="punch-hole" aria-hidden="true"></div>
+
+          <!-- 5 Locked Curated Studio Wallpapers (identical optical caustics to P0 & P1) -->
+          <div class="wallpaper-art-layer" aria-hidden="true">
+            <!-- 1. Warm Obsidian Caustic (~13% desaturated Dark OLED default) -->
+            <svg class="wp-obsidian-caustic-vivid" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="p2_wp_ocv_base" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0A0908"/>
+                  <stop offset="56%" stop-color="#0B0A09"/>
+                  <stop offset="100%" stop-color="#0E0C0A"/>
+                </linearGradient>
+                <radialGradient id="p2_wp_ocv_sky" cx="14%" cy="74%" r="54%">
+                  <stop offset="0%" stop-color="#4CB8E8" stop-opacity="0.56"/>
+                  <stop offset="52%" stop-color="#1282B8" stop-opacity="0.24"/>
+                  <stop offset="100%" stop-color="#0A0908" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_ocv_ochre" cx="28%" cy="32%" r="48%">
+                  <stop offset="0%" stop-color="#E69F22" stop-opacity="0.42"/>
+                  <stop offset="54%" stop-color="#CB791B" stop-opacity="0.18"/>
+                  <stop offset="100%" stop-color="#0A0908" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_ocv_coral" cx="88%" cy="80%" r="52%">
+                  <stop offset="0%" stop-color="#E5516B" stop-opacity="0.52"/>
+                  <stop offset="54%" stop-color="#DB6223" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#0A0908" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="p2_wp_ocv_blur" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="24"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="url(#p2_wp_ocv_base)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_ocv_sky)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_ocv_ochre)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_ocv_coral)"/>
+              <g filter="url(#p2_wp_ocv_blur)">
+                <ellipse cx="95" cy="740" rx="145" ry="90" fill="#4CB8E8" opacity="0.24"/>
+                <ellipse cx="320" cy="760" rx="135" ry="86" fill="#E5516B" opacity="0.22"/>
+                <ellipse cx="145" cy="520" rx="120" ry="70" fill="#E69F22" opacity="0.16"/>
+              </g>
+            </svg>
+
+            <!-- 2. Soft Obsidian Caustic -->
+            <svg class="wp-obsidian-caustic" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="p2_wp_oc_base" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0C0B0A"/>
+                  <stop offset="56%" stop-color="#0E0D0B"/>
+                  <stop offset="100%" stop-color="#100F0D"/>
+                </linearGradient>
+                <radialGradient id="p2_wp_oc_sky" cx="14%" cy="74%" r="58%">
+                  <stop offset="0%" stop-color="#6BA3BE" stop-opacity="0.26"/>
+                  <stop offset="52%" stop-color="#6BA3BE" stop-opacity="0.11"/>
+                  <stop offset="100%" stop-color="#0C0B0A" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_oc_ochre" cx="28%" cy="32%" r="52%">
+                  <stop offset="0%" stop-color="#C7A977" stop-opacity="0.21"/>
+                  <stop offset="54%" stop-color="#C7A977" stop-opacity="0.09"/>
+                  <stop offset="100%" stop-color="#0C0B0A" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_oc_coral" cx="88%" cy="80%" r="56%">
+                  <stop offset="0%" stop-color="#B87A72" stop-opacity="0.23"/>
+                  <stop offset="54%" stop-color="#B87A72" stop-opacity="0.09"/>
+                  <stop offset="100%" stop-color="#0C0B0A" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="p2_wp_oc_blur" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="36"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="url(#p2_wp_oc_base)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_oc_sky)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_oc_ochre)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_oc_coral)"/>
+              <g filter="url(#p2_wp_oc_blur)">
+                <ellipse cx="95" cy="740" rx="155" ry="96" fill="#6BA3BE" opacity="0.11"/>
+                <ellipse cx="320" cy="760" rx="145" ry="92" fill="#B87A72" opacity="0.10"/>
+                <ellipse cx="145" cy="520" rx="130" ry="76" fill="#C7A977" opacity="0.08"/>
+              </g>
+            </svg>
+
+            <!-- 3. Mist Obsidian -->
+            <svg class="wp-mist-obsidian" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="p2_wp_mo_base" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0B0C0D"/>
+                  <stop offset="56%" stop-color="#0D0F10"/>
+                  <stop offset="100%" stop-color="#0F1112"/>
+                </linearGradient>
+                <radialGradient id="p2_wp_mo_mist" cx="14%" cy="74%" r="58%">
+                  <stop offset="0%" stop-color="#7C9AB8" stop-opacity="0.24"/>
+                  <stop offset="54%" stop-color="#7C9AB8" stop-opacity="0.10"/>
+                  <stop offset="100%" stop-color="#0B0C0D" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_mo_sand" cx="28%" cy="32%" r="52%">
+                  <stop offset="0%" stop-color="#C4B59D" stop-opacity="0.18"/>
+                  <stop offset="54%" stop-color="#C4B59D" stop-opacity="0.07"/>
+                  <stop offset="100%" stop-color="#0B0C0D" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_mo_sage" cx="88%" cy="80%" r="56%">
+                  <stop offset="0%" stop-color="#7CA89C" stop-opacity="0.22"/>
+                  <stop offset="54%" stop-color="#7CA89C" stop-opacity="0.09"/>
+                  <stop offset="100%" stop-color="#0B0C0D" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="p2_wp_mo_blur" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="38"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="url(#p2_wp_mo_base)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_mo_mist)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_mo_sand)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_mo_sage)"/>
+              <g filter="url(#p2_wp_mo_blur)">
+                <ellipse cx="95" cy="740" rx="155" ry="96" fill="#7C9AB8" opacity="0.10"/>
+                <ellipse cx="320" cy="760" rx="145" ry="92" fill="#7CA89C" opacity="0.10"/>
+                <ellipse cx="145" cy="520" rx="130" ry="76" fill="#C4B59D" opacity="0.07"/>
+              </g>
+            </svg>
+
+            <!-- 4. Dusk Obsidian -->
+            <svg class="wp-dusk-obsidian" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="p2_wp_do_base" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0C0B0D"/>
+                  <stop offset="56%" stop-color="#0E0C10"/>
+                  <stop offset="100%" stop-color="#100E12"/>
+                </linearGradient>
+                <radialGradient id="p2_wp_do_lav" cx="14%" cy="74%" r="58%">
+                  <stop offset="0%" stop-color="#8E88B8" stop-opacity="0.24"/>
+                  <stop offset="54%" stop-color="#8E88B8" stop-opacity="0.10"/>
+                  <stop offset="100%" stop-color="#0C0B0D" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_do_apr" cx="28%" cy="32%" r="52%">
+                  <stop offset="0%" stop-color="#C8A286" stop-opacity="0.20"/>
+                  <stop offset="54%" stop-color="#C8A286" stop-opacity="0.08"/>
+                  <stop offset="100%" stop-color="#0C0B0D" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_do_mauve" cx="88%" cy="80%" r="56%">
+                  <stop offset="0%" stop-color="#A87C8E" stop-opacity="0.20"/>
+                  <stop offset="54%" stop-color="#A87C8E" stop-opacity="0.08"/>
+                  <stop offset="100%" stop-color="#0C0B0D" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="p2_wp_do_blur" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="38"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="url(#p2_wp_do_base)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_do_lav)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_do_apr)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_do_mauve)"/>
+              <g filter="url(#p2_wp_do_blur)">
+                <ellipse cx="95" cy="740" rx="155" ry="96" fill="#8E88B8" opacity="0.10"/>
+                <ellipse cx="320" cy="760" rx="145" ry="92" fill="#A87C8E" opacity="0.09"/>
+                <ellipse cx="145" cy="520" rx="130" ry="76" fill="#C8A286" opacity="0.07"/>
+              </g>
+            </svg>
+
+            <!-- 5. Warm Ivory Studio -->
+            <svg class="wp-ivory-caustic" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="p2_wp_ic_sky" cx="14%" cy="74%" r="54%">
+                  <stop offset="0%" stop-color="#7CC8E8" stop-opacity="0.58"/>
+                  <stop offset="56%" stop-color="#BAE6FD" stop-opacity="0.24"/>
+                  <stop offset="100%" stop-color="#F6F3EB" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_ic_ochre" cx="28%" cy="32%" r="48%">
+                  <stop offset="0%" stop-color="#F8D27C" stop-opacity="0.52"/>
+                  <stop offset="100%" stop-color="#F6F3EB" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="p2_wp_ic_coral" cx="88%" cy="80%" r="52%">
+                  <stop offset="0%" stop-color="#F28E76" stop-opacity="0.56"/>
+                  <stop offset="58%" stop-color="#FECACA" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#F6F3EB" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="p2_wp_ic_blur" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="24"/>
+                </filter>
+              </defs>
+              <rect width="390" height="844" fill="#F6F3EB"/>
+              <rect width="390" height="844" fill="url(#p2_wp_ic_sky)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_ic_ochre)"/>
+              <rect width="390" height="844" fill="url(#p2_wp_ic_coral)"/>
+              <g filter="url(#p2_wp_ic_blur)">
+                <ellipse cx="95" cy="740" rx="145" ry="90" fill="#38BDF8" opacity="0.24"/>
+                <ellipse cx="320" cy="760" rx="135" ry="86" fill="#FB7185" opacity="0.24"/>
+                <ellipse cx="145" cy="520" rx="120" ry="70" fill="#FBBF24" opacity="0.18"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Adaptive Status Bar -->
+          <header class="status-bar" aria-label="Phone status bar">
+            <span>4:52</span>
+            <div class="status-right" aria-hidden="true">
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="none">
+                <rect x="0.5" y="7.5" width="2.4" height="3.2" rx="0.8" fill="currentColor"/>
+                <rect x="4.3" y="5.3" width="2.4" height="5.4" rx="0.8" fill="currentColor"/>
+                <rect x="8.1" y="3" width="2.4" height="7.7" rx="0.8" fill="currentColor"/>
+                <rect x="11.9" y="0.8" width="2.4" height="9.9" rx="0.8" fill="currentColor"/>
+              </svg>
+              <svg width="14" height="11" viewBox="0 0 14 11" fill="none">
+                <path d="M1.2 3.7C4.4 0.9 9.6 0.9 12.8 3.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M3.4 6.2C5.4 4.4 8.6 4.4 10.6 6.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="7" cy="9.2" r="1.25" fill="currentColor"/>
+              </svg>
+              <svg width="21" height="11" viewBox="0 0 21 11" fill="none">
+                <rect x="0.75" y="1.25" width="16.5" height="8.5" rx="2.4" stroke="currentColor" stroke-width="1.25" stroke-opacity="0.75"/>
+                <rect x="2.5" y="3" width="11.6" height="5" rx="1.1" fill="currentColor"/>
+                <rect x="18.5" y="3.8" width="1.6" height="3.4" rx="0.7" fill="currentColor" fill-opacity="0.65"/>
+              </svg>
+              <span class="battery-pct">84%</span>
+            </div>
+          </header>
+
+          <!-- Calm 2-Row Bento Shelves (spatial_home_v8) -->
+          <div class="p2-shelves-stack" id="p2ShelvesStack">
+            <!-- Row 1: Personal Vault (4 cols) -->
+            <section class="glass-shelf" aria-label="Personal Vault shelf">
+              <div class="shelf-title">Personal Vault</div>
+              <div class="shelf-grid cols-4" id="shelfPersonalVault"></div>
+            </section>
+
+            <!-- Row 2: Bento Pair (Photo flex:2 + Extras flex:3) -->
+            <div class="bento-row">
+              <section class="glass-shelf bento-shelf-2" aria-label="Photo shelf">
+                <div class="shelf-title">Photo</div>
+                <div class="shelf-grid cols-2" id="shelfPhoto"></div>
+              </section>
+              <section class="glass-shelf bento-shelf-3" aria-label="Extras shelf">
+                <div class="shelf-title">Extras</div>
+                <div class="shelf-grid cols-3" id="shelfExtras"></div>
+              </section>
+            </div>
+
+            <!-- Row 3: Compact Delivery Shelf (2 slots, aligned beneath Photo) -->
+            <div class="bento-row">
+              <section class="glass-shelf bento-shelf-2" aria-label="Delivery shelf">
+                <div class="shelf-title">Delivery</div>
+                <div class="shelf-grid cols-2" id="shelfDelivery"></div>
+              </section>
+              <div class="bento-shelf-3" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <!-- Calm open studio wallpaper breathing room -->
+          <div class="p2-breathing-space" aria-hidden="true"></div>
+
+          <!-- Thick-Glass Page Indicator Pill ([grid] | [home] • •(active)) -->
+          <div class="page-pill-wrap" aria-label="Page indicator: Page 2 active">
+            <div class="page-pill">
+              <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+                <rect x="0.8" y="0.8" width="3.8" height="3.8" rx="1" fill="currentColor" fill-opacity="0.72"/>
+                <rect x="6.4" y="0.8" width="3.8" height="3.8" rx="1" fill="currentColor" fill-opacity="0.72"/>
+                <rect x="0.8" y="6.4" width="3.8" height="3.8" rx="1" fill="currentColor" fill-opacity="0.72"/>
+                <rect x="6.4" y="6.4" width="3.8" height="3.8" rx="1" fill="currentColor" fill-opacity="0.72"/>
+              </svg>
+              <span class="pill-divider" aria-hidden="true"></span>
+              <a class="pill-home-link" href="./thick-glass-home-p0.html" title="Switch to Home Page 0" aria-label="Switch to Home Page 0">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                  <path d="M1.8 5.6L6 2.1L10.2 5.6V9.7C10.2 10.1 9.9 10.4 9.5 10.4H7.4V7.5H4.6V10.4H2.5C2.1 10.4 1.8 10.1 1.8 9.7V5.6Z" fill="currentColor"/>
+                </svg>
+              </a>
+              <span class="pill-dots">
+                <a class="pill-dot" href="./thick-glass-home-p1.html" title="Switch to Home Page 1" aria-label="Switch to Home Page 1"></a>
+                <span class="pill-dot is-active" aria-current="page" title="Home Page 2 (active)"></span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Persistent 5-Slot Colorless Thick-Glass Capsule Dock -->
+          <div class="dock-zone">
+            <div class="dock-caustic-under" aria-hidden="true"></div>
+            <nav class="glass-dock" id="phoneDockGrid" aria-label="Persistent 5-slot capsule dock"></nav>
+          </div>
+
+          <div class="gesture-bar-wrap" aria-hidden="true">
+            <div class="gesture-bar"></div>
+          </div>
+
+          <!-- In-Phone Interactive Thick-Glass 3×3 Paged Folder Overlay -->
+          <div class="folder-overlay" id="folderOverlay" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle" aria-hidden="true">
+            <div class="folder-sheet" id="folderSheet">
+              <div class="folder-sheet-head">
+                <div>
+                  <h2 class="folder-sheet-title" id="folderModalTitle">Folder</h2>
+                  <div class="folder-sheet-sub" id="folderModalSub">0 apps</div>
+                </div>
+                <button type="button" class="folder-close-btn" id="folderCloseBtn" aria-label="Close folder">
+                  <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                    <path d="M3 3L10 10M10 3L3 10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="folder-modal-grid" id="folderModalGrid"></div>
+              <div class="folder-pager" id="folderPager">
+                <button type="button" class="folder-page-nav" id="folderPagePrev" aria-label="Previous folder page">
+                  <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                    <path d="M8 2.8L4.5 6.5L8 10.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <div class="folder-page-dots" id="folderPageDots"></div>
+                <button type="button" class="folder-page-nav" id="folderPageNext" aria-label="Next folder page">
+                  <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                    <path d="M5 2.8L8.5 6.5L5 10.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="device-hint">Tap any closed folder to open its 3×3 paged overlay · Tap any app to locate it in the gallery</div>
+    </aside>
+
+    <!-- =====================================================================
+         RIGHT COLUMN — 3-PAGE SWITCHER, CONTROLS & FILTERABLE 35-ICON GALLERY
+         ===================================================================== -->
+    <main class="studio-main">
+      <header class="studio-header">
+        <div class="studio-top-bar">
+          <nav class="page-switcher-pill" aria-label="Home screen pages">
+            <a href="./thick-glass-home-p0.html">Page 0 (14)</a>
+            <a href="./thick-glass-home-p1.html">Page 1 (76)</a>
+            <span class="active" aria-current="page">Page 2 (38)</span>
+          </nav>
+          <span class="studio-spec-pill" id="iconCountPill">Theme #1 · 38 Page 2 Icons</span>
+        </div>
+
+        <div class="studio-title-row">
+          <h1>Obsidian Launcher — Encased Thick Glass</h1>
+        </div>
+        <p class="studio-lead">
+          Calm colorless optical-glass Bento layout housing all <strong>38 Page 2 apps across 7 interactive folders</strong> and 4 direct shelf slots (including <strong>Lightroom</strong>, <strong>Porter</strong> &amp; <strong>Delhivery</strong>, plus full-bleed <strong>Wallet</strong>, <strong>Lens</strong> &amp; <strong>Files</strong>), leaving open wallpaper breathing room below Row 3. Tap any folder on the Oppo Find X9 Pro preview to inspect its 3×3 overlay (Google paginates across 2 pages), or click any gallery card for side-by-side 180px Warm Ivory vs Dark OLED inspection.
+        </p>
+      </header>
+
+      <!-- Real-Time Studio Mode Switchers -->
+      <section class="controls-panel" aria-label="Prototype mode switchers">
+        <div class="control-group">
+          <span class="control-label" id="lbl-wallpaper">Curated Studio Wallpapers (4 Dark OLED · 1 Warm Ivory Light)</span>
+          <div class="segmented" role="group" aria-labelledby="lbl-wallpaper">
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="obsidian-caustic-vivid" aria-pressed="true">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#1282B8,#0A0908 48%,#E69F22 72%,#E5516B);"></span>Warm Obsidian Caustic
+            </button>
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="obsidian-caustic" aria-pressed="false">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#6BA3BE,#0C0B0A 48%,#C7A977 72%,#B87A72);"></span>Soft Obsidian Caustic
+            </button>
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="mist-obsidian" aria-pressed="false">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#7C9AB8,#0B0C0D 48%,#C4B59D 72%,#7CA89C);"></span>Mist Obsidian
+            </button>
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="dusk-obsidian" aria-pressed="false">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#8E88B8,#0C0B0D 48%,#C8A286 72%,#A87C8E);"></span>Dusk Obsidian
+            </button>
+            <button type="button" class="seg-btn" data-control="wallpaper" data-value="ivory-caustic" aria-pressed="false">
+              <span class="mode-swatch" style="background:linear-gradient(135deg,#7CC8E8,#F6F3EB 52%,#F28E76);"></span>Warm Ivory Studio
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label" id="lbl-shelf">Shelf Surface Variant</span>
+          <div class="segmented" role="group" aria-labelledby="lbl-shelf">
+            <button type="button" class="seg-btn" data-control="shelf" data-value="clear" aria-pressed="true">
+              Clear Molded Glass
+            </button>
+            <button type="button" class="seg-btn" data-control="shelf" data-value="frosted" aria-pressed="false">
+              Frosted Acrylic
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Compact Graceful Retry Banner for Any Unloaded Batch JS Files -->
+      <div class="fallback-banner" id="fallbackBanner" role="status">
+        <div id="fallbackMessage">
+          <strong>Waiting for Page 2 icon batches.</strong> Translucent glass placeholders are shown for unloaded tiles.
+        </div>
+        <button type="button" class="retry-btn" id="retryLoadBtn">Retry missing batches</button>
+      </div>
+
+      <!-- Category Filter Tabs -->
+      <div class="filter-bar">
+        <div class="filter-tabs" role="group" aria-label="Filter Page 2 gallery by category">
+          <button type="button" class="filter-tab" data-category="all" aria-pressed="true">All (38)</button>
+          <button type="button" class="filter-tab" data-category="vault" aria-pressed="false">Personal Vault (13)</button>
+          <button type="button" class="filter-tab" data-category="photo" aria-pressed="false">Photo (6)</button>
+          <button type="button" class="filter-tab" data-category="dev_games" aria-pressed="false">Dev &amp; Games (6)</button>
+          <button type="button" class="filter-tab" data-category="google" aria-pressed="false">Google (11)</button>
+          <button type="button" class="filter-tab" data-category="delivery" aria-pressed="false">Delivery (2)</button>
+        </div>
+        <span class="filter-meta" id="filterMeta">Showing 38 icons · Click any tile for 180px inspector</span>
+      </div>
+
+      <!-- Individual 38-Icon Review Gallery -->
+      <div class="gallery-root" id="galleryRoot" aria-label="38-Icon Review Gallery"></div>
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       ZOOM INSPECTOR MODAL (180×180px WARM IVORY vs DARK OLED)
+       ======================================================================= -->
+  <div class="modal-backdrop" id="zoomModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modalTitle">Icon Inspector</h2>
+          <span class="modal-group-badge" id="modalGroup">Personal Vault · Medical</span>
+        </div>
+        <div class="modal-nav">
+          <span class="modal-counter" id="modalCounter">1 / 38</span>
+          <button type="button" class="modal-icon-btn" id="modalPrev" aria-label="Previous icon">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button type="button" class="modal-icon-btn" id="modalNext" aria-label="Next icon">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button type="button" class="modal-icon-btn" id="modalClose" aria-label="Close inspector">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-compare">
+        <div class="compare-stage stage-ivory">
+          <span class="stage-label">Warm Ivory Studio · 180px</span>
+          <div class="modal-icon-box">
+            <span class="modal-caustic" id="modalCausticLight"></span>
+            <span class="modal-icon-svg" id="modalSvgLight"></span>
+          </div>
+        </div>
+        <div class="compare-stage stage-oled">
+          <span class="stage-label">Dark OLED Crystal · 180px</span>
+          <div class="modal-icon-box">
+            <span class="modal-caustic" id="modalCausticDark"></span>
+            <span class="modal-icon-svg" id="modalSvgDark"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="modal-meta-row" id="modalMetaRow"></div>
+        <p class="modal-notes" id="modalNotes"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- External Icon Catalog Scripts (Page 0 Dock + 3 Page 2 Category Batches) -->
+  <script src="./thick_glass_p0_icons.js"></script>
+  <script src="./thick_glass_p2_vault.js"></script>
+  <script src="./thick_glass_p2_photo_dev.js"></script>
+  <script src="./thick_glass_p2_google.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         SAFE SVG ID NAMESPACING HELPER
+         Every rendered SVG receives an explicit unique suffix:
+           p2_mini_<folder>_<id>, p2_slot_<id>, p2_dock_<id>,
+           p2_fmodal_<id>, p2_gal_<id>, p2_mod_l_<id>, p2_mod_d_<id>
+         so ZERO gradient, filter, mask, or clipPath IDs ever collide.
+         ======================================================================= */
+      function renderIconSvg(svg, suffix) {
+        if (typeof svg !== 'string' || !svg.trim()) return '';
+        const safeSuffix = String(suffix).replace(/[^a-zA-Z0-9_-]/g, '_');
+        return svg
+          .replace(/\bid=(["'])([^"']+)\1/g, (_, q, id) => `id=${q}${id}_${safeSuffix}${q}`)
+          .replace(/\burl\((['"]?)#([^)'"]+)\1\)/g, (_, q, id) => `url(${q}#${id}_${safeSuffix}${q})`)
+          .replace(/\b(xlink:href|href)=(["'])#([^"']+)\2/g, (_, attr, q, id) => `${attr}=${q}#${id}_${safeSuffix}${q}`);
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /* =======================================================================
+         CANONICAL PAGE 2 MANIFEST — CALM 2-ROW BENTO (spatial_home_v8)
+         7 folders + 2 direct slots = 35 unique icons (+ 5 persistent dock icons)
+         ======================================================================= */
+      const BATCH_FILES = [
+        { batchKey: 'vault', globalName: 'THICK_GLASS_P2_VAULT', file: './thick_glass_p2_vault.js', label: 'Personal Vault (13)' },
+        { batchKey: 'photo_dev', globalName: 'THICK_GLASS_P2_PHOTO_DEV', file: './thick_glass_p2_photo_dev.js', label: 'Photo, Dev & Delivery (14)' },
+        { batchKey: 'google', globalName: 'THICK_GLASS_P2_GOOGLE', file: './thick_glass_p2_google.js', label: 'Google (11)' }
+      ];
+
+      const DOCK_IDS = ['phone', 'truecaller_messages', 'chrome', 'camera', 'settings'];
+
+      const DOCK_FALLBACK = {
+        phone: { id: 'phone', name: 'Phone', group: 'dock', tintName: 'Jade Glass', tintHex: '#2ECC71', causticHex: '#2ECC71', notes: 'Persistent dock icon from Page 0.' },
+        truecaller_messages: { id: 'truecaller_messages', name: 'Messages', group: 'dock', tintName: 'Sky Sapphire', tintHex: '#0087FF', causticHex: '#0087FF', notes: 'Pinned Truecaller Messages dock shortcut.' },
+        chrome: { id: 'chrome', name: 'Chrome', group: 'dock', tintName: 'Chrome Crystal', tintHex: '#4285F4', causticHex: '#38BDF8', notes: 'Persistent dock icon from Page 0.' },
+        camera: { id: 'camera', name: 'Camera', group: 'dock', tintName: 'Obsidian Lens', tintHex: '#1E293B', causticHex: '#38BDF8', notes: 'Persistent dock icon from Page 0.' },
+        settings: { id: 'settings', name: 'Settings', group: 'dock', tintName: 'Sapphire Control', tintHex: '#3B66B0', causticHex: '#38BDF8', notes: 'Persistent dock icon from Page 0.' }
+      };
+
+      const FALLBACK_META = {
+        /* Personal Vault (13) — thick_glass_p2_vault.js */
+        apollo_247:          { name: 'Apollo 247', pkg: 'com.apollo.patientapp', tintHex: '#028482', causticHex: '#14B8A6', batch: 'vault' },
+        practo:              { name: 'Practo', pkg: 'com.practo.fabric', tintHex: '#28328C', causticHex: '#38BDF8', batch: 'vault' },
+        medibuddy:           { name: 'MediBuddy', pkg: 'in.medibuddy', tintHex: '#1D4ED8', causticHex: '#EF4444', batch: 'vault' },
+        here_hdfc_ergo:      { name: 'here', pkg: 'com.hdfcergo.here', tintHex: '#DA251D', causticHex: '#F43F5E', batch: 'vault' },
+        pixel_watch:         { name: 'Watch', pkg: 'com.google.android.apps.wear.companion', tintHex: '#4285F4', causticHex: '#60A5FA', batch: 'vault' },
+        fitbit:              { name: 'Fitbit', pkg: 'com.fitbit.FitbitMobile', tintHex: '#00B0B9', causticHex: '#2DD4BF', batch: 'vault' },
+        fitdays:             { name: 'Fitdays', pkg: 'cn.fitdays.fitdays', tintHex: '#22C55E', causticHex: '#4ADE80', batch: 'vault' },
+        digilocker:          { name: 'DigiLocker', pkg: 'com.digilocker.android', tintHex: '#5B3FE6', causticHex: '#818CF8', batch: 'vault' },
+        digiyatra:           { name: 'Digi Yatra', pkg: 'in.gov.digiyatra', tintHex: '#0EA5E9', causticHex: '#38BDF8', batch: 'vault' },
+        maadhaar:            { name: 'mAadhaar', pkg: 'in.gov.uidai.mAadhaarPlus', tintHex: '#E11D48', causticHex: '#F59E0B', batch: 'vault' },
+        bescom:              { name: 'BESCOM Mithra', pkg: 'com.bescom.mithra', tintHex: '#0284C7', causticHex: '#F59E0B', batch: 'vault' },
+        wateron:             { name: 'WaterOn', pkg: 'com.wateron2.smarterhomes', tintHex: '#06B6D4', causticHex: '#38BDF8', batch: 'vault' },
+        gail_gas:            { name: 'GAIL Gas', pkg: 'com.gailgas.pngcustomer', tintHex: '#EA580C', causticHex: '#FACC15', batch: 'vault' },
+
+        /* Photo (6) — thick_glass_p2_photo_dev.js */
+        google_photos:       { name: 'Photos', pkg: 'com.google.android.apps.photos', tintHex: '#4285F4', causticHex: '#34A853', batch: 'photo_dev' },
+        remini:              { name: 'Remini', pkg: 'com.bigwinepot.nwdn.international', tintHex: '#FF2D55', causticHex: '#FB7185', batch: 'photo_dev' },
+        snapseed:            { name: 'Snapseed', pkg: 'com.niksoftware.snapseed', tintHex: '#10B981', causticHex: '#34D399', batch: 'photo_dev' },
+        picsart:             { name: 'Picsart', pkg: 'com.picsart.studio', tintHex: '#C026D3', causticHex: '#38BDF8', batch: 'photo_dev' },
+        storyart:            { name: 'StoryArt', pkg: 'com.ryzenrise.storyart', tintHex: '#EC4899', causticHex: '#F472B6', batch: 'photo_dev' },
+        lightroom:           { name: 'Lightroom', pkg: 'com.adobe.lrmobile', tintHex: '#001E36', causticHex: '#31A8FF', batch: 'photo_dev' },
+
+        /* Delivery (2) — thick_glass_p2_photo_dev.js */
+        porter:              { name: 'Porter', pkg: 'com.theporter.android.customerapp', tintHex: '#0044F0', causticHex: '#0051FF', batch: 'photo_dev' },
+        delhivery:           { name: 'Delhivery', pkg: 'com.delhiveryConsigneeApp', tintHex: '#15161B', causticHex: '#E11D48', batch: 'photo_dev' },
+
+        /* Dev & Games (6) — thick_glass_p2_photo_dev.js */
+        game_assistant:      { name: 'Game Assistant', pkg: 'com.oplus.games', tintHex: '#4F46E5', causticHex: '#818CF8', batch: 'photo_dev' },
+        peek:                { name: 'Peek', pkg: 'com.peek.app', tintHex: '#0F172A', causticHex: '#38BDF8', batch: 'photo_dev' },
+        coverstory:          { name: 'Cover Story', pkg: 'com.coverstory.app', tintHex: '#9333EA', causticHex: '#C084FC', batch: 'photo_dev' },
+        proactive_assistant: { name: 'Proactive Assistant', pkg: 'com.proactive.assistant', tintHex: '#0D9488', causticHex: '#2DD4BF', batch: 'photo_dev' },
+        play_console:        { name: 'Play Console', pkg: 'com.google.android.apps.playconsole', tintHex: '#0284C7', causticHex: '#34D399', batch: 'photo_dev' },
+        notebooklm:          { name: 'NotebookLM', pkg: 'com.google.android.apps.labs.language.tailwind', tintHex: '#1E293B', causticHex: '#60A5FA', batch: 'photo_dev' },
+
+        /* Google (11) — thick_glass_p2_google.js */
+        google_search:       { name: 'Google', pkg: 'com.google.android.googlequicksearchbox', tintHex: '#4285F4', causticHex: '#EA4335', batch: 'google' },
+        google_drive:        { name: 'Drive', pkg: 'com.google.android.apps.docs', tintHex: '#0F9D58', causticHex: '#4285F4', batch: 'google' },
+        google_one:          { name: 'Google One', pkg: 'com.google.android.apps.subscriptions.red', tintHex: '#4285F4', causticHex: '#FBBC04', batch: 'google' },
+        google_tv:           { name: 'Google TV', pkg: 'com.google.android.videos', tintHex: '#4285F4', causticHex: '#38BDF8', batch: 'google' },
+        google_wallet:       { name: 'Wallet', pkg: 'com.google.android.apps.walletnfcrel', tintHex: '#1A73E8', causticHex: '#34A853', batch: 'google' },
+        google_lens:         { name: 'Lens', pkg: 'com.google.ar.lens', tintHex: '#EA4335', causticHex: '#4285F4', batch: 'google' },
+        google_contacts:     { name: 'Contacts', pkg: 'com.google.android.contacts', tintHex: '#1A73E8', causticHex: '#60A5FA', batch: 'google' },
+        find_hub:            { name: 'Find Hub', pkg: 'com.google.android.apps.adm', tintHex: '#16A34A', causticHex: '#4ADE80', batch: 'google' },
+        personal_safety:     { name: 'Safety', pkg: 'com.google.android.apps.safetyhub', tintHex: '#DC2626', causticHex: '#F87171', batch: 'google' },
+        google_meet:         { name: 'Meet', pkg: 'com.google.android.apps.tachyon', tintHex: '#00897B', causticHex: '#4285F4', batch: 'google' },
+        files_by_google:     { name: 'Files', pkg: 'com.google.android.apps.nbu.files', tintHex: '#4285F4', causticHex: '#FBBC04', batch: 'google' }
+      };
+
+      /* Exact Calm 2-Row Bento Shelf & 7-Folder Blueprint (spatial_home_v8) */
+      const PAGE2_SHELVES = [
+        {
+          id: 'personal_vault',
+          elementId: 'shelfPersonalVault',
+          title: 'Personal Vault',
+          rowHint: 'Row 1 · 4-col shelf',
+          slots: [
+            { type: 'folder', key: 'medical', name: 'Medical', grid: '2x2', category: 'vault', ids: ['apollo_247', 'practo', 'medibuddy', 'here_hdfc_ergo'] },
+            { type: 'folder', key: 'fitness', name: 'Fitness', grid: '2x2', category: 'vault', ids: ['pixel_watch', 'fitbit', 'fitdays'] },
+            { type: 'folder', key: 'gov_id', name: 'Gov & ID', grid: '2x2', category: 'vault', ids: ['digilocker', 'digiyatra', 'maadhaar'] },
+            { type: 'folder', key: 'bills', name: 'Bills', grid: '2x2', category: 'vault', ids: ['bescom', 'wateron', 'gail_gas'] }
+          ]
+        },
+        {
+          id: 'photo',
+          elementId: 'shelfPhoto',
+          title: 'Photo',
+          rowHint: 'Row 2 Left · flex 2',
+          slots: [
+            { type: 'app', id: 'google_photos', labelOverride: 'Photos', category: 'photo' },
+            { type: 'folder', key: 'shoot_beautify', name: 'Shoot & Beautify', grid: '3x3', category: 'photo', ids: ['remini', 'snapseed', 'picsart', 'storyart', 'lightroom'] }
+          ]
+        },
+        {
+          id: 'extras',
+          elementId: 'shelfExtras',
+          title: 'Extras',
+          rowHint: 'Row 2 Right · flex 3',
+          slots: [
+            { type: 'app', id: 'game_assistant', labelOverride: 'Game Assistant', category: 'dev_games' },
+            { type: 'folder', key: 'dev', name: 'Dev', grid: '3x3', category: 'dev_games', ids: ['peek', 'coverstory', 'proactive_assistant', 'play_console', 'notebooklm'] },
+            { type: 'folder', key: 'google', name: 'Google', grid: '3x3', category: 'google', ids: ['google_search', 'google_drive', 'google_one', 'google_tv', 'google_wallet', 'google_lens', 'google_contacts', 'find_hub', 'personal_safety', 'google_meet', 'files_by_google'] }
+          ]
+        },
+        {
+          id: 'delivery',
+          elementId: 'shelfDelivery',
+          title: 'Delivery',
+          rowHint: 'Row 3 Left · flex 2',
+          slots: [
+            { type: 'app', id: 'porter', labelOverride: 'Porter', category: 'delivery' },
+            { type: 'app', id: 'delhivery', labelOverride: 'Delhivery', category: 'delivery' }
+          ]
+        }
+      ];
+
+      /* =======================================================================
+         COLLECT ALL LOADED ICON OBJECTS FROM WINDOW GLOBALS
+         Explicitly ingests THICK_GLASS_P2_VAULT, THICK_GLASS_P2_PHOTO_DEV,
+         THICK_GLASS_P2_GOOGLE (supporting array or object-map shapes).
+         ======================================================================= */
+      function ingestCollection(val, map) {
+        if (Array.isArray(val)) {
+          val.forEach((item) => {
+            if (item && typeof item === 'object' && item.id) {
+              map[item.id] = item;
+            }
+          });
+        } else if (val && typeof val === 'object') {
+          Object.values(val).forEach((item) => {
+            if (item && typeof item === 'object' && item.id) {
+              map[item.id] = item;
+            }
+          });
+        }
+      }
+
+      function collectLoadedPage2Icons() {
+        const map = Object.create(null);
+        ingestCollection(window.THICK_GLASS_P2_VAULT, map);
+        ingestCollection(window.THICK_GLASS_P2_PHOTO_DEV, map);
+        ingestCollection(window.THICK_GLASS_P2_GOOGLE, map);
+        return map;
+      }
+
+      function collectLoadedDockIcons() {
+        const map = Object.create(null);
+        if (Array.isArray(window.THICK_GLASS_P0_ICONS)) {
+          window.THICK_GLASS_P0_ICONS.forEach((item) => {
+            if (item && item.id) map[item.id] = item;
+          });
+        }
+        return DOCK_IDS.map((id) => {
+          const loaded = map[id];
+          const fb = DOCK_FALLBACK[id];
+          return loaded
+            ? Object.assign({}, fb, loaded, { _loaded: Boolean(loaded.svg && loaded.svg.trim()), _locationLabel: 'Persistent Dock · Page 0' })
+            : Object.assign({}, fb, { svg: '', _loaded: false, _locationLabel: 'Persistent Dock · Page 0' });
+        });
+      }
+
+      function resolvePage2Icon(id, shelf, category, folderName, labelOverride, loadedMap) {
+        const fb = FALLBACK_META[id] || { name: id, pkg: '', tintHex: '#94A3B8', causticHex: '#94A3B8', batch: 'vault' };
+        const raw = loadedMap[id];
+        const hasSvg = Boolean(raw && typeof raw.svg === 'string' && raw.svg.trim());
+        const batchInfo = BATCH_FILES.find((b) => b.batchKey === fb.batch) || BATCH_FILES[0];
+        const locationLabel = folderName ? `${shelf.title} · ${folderName}` : `${shelf.title} · Direct`;
+        return {
+          id,
+          pkg: (raw && raw.pkg) || fb.pkg || '',
+          name: (raw && raw.name) || labelOverride || fb.name,
+          slotLabel: labelOverride || (raw && raw.name) || fb.name,
+          group: (raw && raw.group) || shelf.id,
+          folder: (raw && raw.folder) || folderName || '',
+          tintName: (raw && raw.tintName) || (hasSvg ? 'Encased Glass' : 'Pending Batch'),
+          tintHex: (raw && raw.tintHex) || fb.tintHex,
+          causticHex: (raw && (raw.causticHex || raw.floorCaustic)) || fb.causticHex || fb.tintHex,
+          notes: (raw && raw.notes) || `Waiting for ${batchInfo.file} SVG asset.`,
+          svg: hasSvg ? raw.svg : '',
+          _loaded: hasSvg,
+          _batchKey: fb.batch,
+          _category: category,
+          _shelfTitle: shelf.title,
+          _folderName: folderName || '',
+          _locationLabel: locationLabel
+        };
+      }
+
+      function renderPlaceholderCube(icon) {
+        const name = (icon && icon.name) || '?';
+        const words = name.replace(/[^a-zA-Z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+        const initials = words.length >= 2
+          ? (words[0][0] + words[1][0]).toUpperCase()
+          : name.slice(0, 2).toUpperCase();
+        const tint = (icon && icon.tintHex) || '#94A3B8';
+        return `<div class="placeholder-cube" style="--ph-tint:${escapeHtml(tint)};" aria-hidden="true">${escapeHtml(initials)}</div>`;
+      }
+
+      function renderIconMarkup(icon, exactSuffix) {
+        if (icon && typeof icon.svg === 'string' && icon.svg.trim()) {
+          return renderIconSvg(icon.svg, exactSuffix);
+        }
+        return renderPlaceholderCube(icon);
+      }
+
+      /* =======================================================================
+         DOM REFERENCES & STATE
+         ======================================================================= */
+      const phoneScreen = document.getElementById('phoneScreen');
+      const phoneDockGrid = document.getElementById('phoneDockGrid');
+      const galleryRoot = document.getElementById('galleryRoot');
+      const fallbackBanner = document.getElementById('fallbackBanner');
+      const fallbackMessage = document.getElementById('fallbackMessage');
+      const retryLoadBtn = document.getElementById('retryLoadBtn');
+      const iconCountPill = document.getElementById('iconCountPill');
+      const filterMeta = document.getElementById('filterMeta');
+
+      /* In-Phone 3×3 Paged Folder Overlay DOM */
+      const folderOverlay = document.getElementById('folderOverlay');
+      const folderModalTitle = document.getElementById('folderModalTitle');
+      const folderModalSub = document.getElementById('folderModalSub');
+      const folderModalGrid = document.getElementById('folderModalGrid');
+      const folderPager = document.getElementById('folderPager');
+      const folderPagePrev = document.getElementById('folderPagePrev');
+      const folderPageNext = document.getElementById('folderPageNext');
+      const folderPageDots = document.getElementById('folderPageDots');
+      const folderCloseBtn = document.getElementById('folderCloseBtn');
+
+      /* 180px Zoom Inspector Modal DOM */
+      const zoomModal = document.getElementById('zoomModal');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalGroup = document.getElementById('modalGroup');
+      const modalCounter = document.getElementById('modalCounter');
+      const modalSvgLight = document.getElementById('modalSvgLight');
+      const modalSvgDark = document.getElementById('modalSvgDark');
+      const modalCausticLight = document.getElementById('modalCausticLight');
+      const modalCausticDark = document.getElementById('modalCausticDark');
+      const modalMetaRow = document.getElementById('modalMetaRow');
+      const modalNotes = document.getElementById('modalNotes');
+      const modalPrev = document.getElementById('modalPrev');
+      const modalNext = document.getElementById('modalNext');
+      const modalClose = document.getElementById('modalClose');
+
+      let allPage2Icons = [];
+      let page2ById = Object.create(null);
+      let gallerySections = [];
+      let dockIcons = [];
+      let activeCategory = 'all';
+
+      let openFolderState = null; // { folderDef, shelfTitle, pageIndex, selectedId }
+      let modalList = [];
+      let currentModalIndex = -1;
+      let lastFocusedEl = null;
+      let highlightTimer = null;
+
+      /* =======================================================================
+         MODE SWITCHERS (WALLPAPER & SHELF SURFACE VARIANT)
+         ======================================================================= */
+      const LIGHT_WALLPAPERS = new Set(['ivory-caustic']);
+
+      function setControl(control, value) {
+        if (control === 'wallpaper') {
+          const polarity = LIGHT_WALLPAPERS.has(value) ? 'light' : 'dark';
+          phoneScreen.setAttribute('data-wallpaper', value);
+          phoneScreen.setAttribute('data-polarity', polarity);
+          document.body.setAttribute('data-wallpaper', value);
+          document.body.setAttribute('data-polarity', polarity);
+        } else if (control === 'shelf') {
+          phoneScreen.setAttribute('data-shelf', value);
+        }
+
+        document.querySelectorAll(`.seg-btn[data-control="${control}"]`).forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.value === value));
+        });
+      }
+
+      document.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setControl(btn.dataset.control, btn.dataset.value);
+        });
+      });
+
+      /* Category Filter Tabs */
+      function setCategoryFilter(category) {
+        activeCategory = category;
+        document.querySelectorAll('.filter-tab').forEach((tab) => {
+          tab.setAttribute('aria-pressed', String(tab.dataset.category === category));
+        });
+        renderGallery();
+      }
+
+      document.querySelectorAll('.filter-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          setCategoryFilter(tab.dataset.category);
+        });
+      });
+
+      /* =======================================================================
+         BUILD PHONE SLOTS (DIRECT APPS, CLOSED FOLDERS & DOCK)
+         ======================================================================= */
+      function buildDirectPhoneSlot(icon) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'phone-app-btn';
+        btn.dataset.iconId = icon.id;
+        btn.title = `${icon.name} — Click to highlight in gallery`;
+        btn.setAttribute('aria-label', `${icon.name} — Click to highlight in gallery`);
+
+        const causticColor = icon.causticHex || icon.tintHex || '#7A8291';
+        btn.innerHTML = `
+          <span class="phone-icon-wrap" style="--caustic:${escapeHtml(causticColor)};">
+            <span class="caustic-floor" aria-hidden="true"></span>
+            <span class="phone-icon-svg">${renderIconMarkup(icon, `p2_slot_${icon.id}`)}</span>
+          </span>
+          <span class="phone-app-label">${escapeHtml(icon.slotLabel || icon.name)}</span>
+        `;
+        btn.addEventListener('click', () => focusGalleryCard(icon.id));
+        return btn;
+      }
+
+      function buildClosedFolderSlot(folderDef, shelf) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'phone-app-btn';
+        btn.dataset.folderKey = folderDef.key;
+
+        const maxPreview = folderDef.grid === '2x2' ? 4 : 9;
+        const previewIds = folderDef.ids.slice(0, maxPreview);
+        const pageCount = Math.ceil(folderDef.ids.length / 9);
+        const tip = `${folderDef.name} folder (${folderDef.ids.length} apps${pageCount > 1 ? `, ${pageCount} pages` : ''}) — Click to open`;
+        btn.title = tip;
+        btn.setAttribute('aria-label', tip);
+
+        const miniHtml = previewIds.map((id) => {
+          const icon = page2ById[id];
+          return `<span class="folder-mini-cell">${renderIconMarkup(icon, `p2_mini_${folderDef.key}_${id}`)}</span>`;
+        }).join('');
+
+        btn.innerHTML = `
+          <span class="phone-icon-wrap">
+            <span class="folder-tile-box grid-${folderDef.grid}" aria-hidden="true">${miniHtml}</span>
+          </span>
+          <span class="phone-app-label">${escapeHtml(folderDef.name)}</span>
+        `;
+
+        btn.addEventListener('click', () => openFolderOverlay(folderDef, shelf.title));
+        return btn;
+      }
+
+      function buildDockSlot(icon, idx) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'phone-app-btn';
+        btn.title = `${icon.name} (Persistent Dock · Page 0) — Click to inspect at 180px`;
+        btn.setAttribute('aria-label', `${icon.name} (Persistent Dock) — Click to inspect`);
+
+        const causticColor = icon.causticHex || icon.tintHex || '#7A8291';
+        btn.innerHTML = `
+          <span class="phone-icon-wrap" style="--caustic:${escapeHtml(causticColor)};">
+            <span class="caustic-floor" aria-hidden="true"></span>
+            <span class="phone-icon-svg">${renderIconMarkup(icon, `p2_dock_${icon.id}`)}</span>
+          </span>
+        `;
+        btn.addEventListener('click', () => openZoomModal(dockIcons, idx, btn));
+        return btn;
+      }
+
+      /* =======================================================================
+         IN-PHONE 3×3 PAGED THICK-GLASS FOLDER OVERLAY
+         ======================================================================= */
+      function renderFolderOverlayPage() {
+        if (!openFolderState) return;
+        const { folderDef, shelfTitle, pageIndex, selectedId } = openFolderState;
+        const total = folderDef.ids.length;
+        const totalPages = Math.max(1, Math.ceil(total / 9));
+        const safePage = Math.max(0, Math.min(pageIndex, totalPages - 1));
+        openFolderState.pageIndex = safePage;
+
+        folderModalTitle.textContent = folderDef.name;
+        folderModalSub.textContent = totalPages > 1
+          ? `${total} apps · ${shelfTitle} · Page ${safePage + 1} of ${totalPages}`
+          : `${total} apps · ${shelfTitle}`;
+
+        const sliceIds = folderDef.ids.slice(safePage * 9, safePage * 9 + 9);
+        folderModalGrid.innerHTML = '';
+
+        sliceIds.forEach((id) => {
+          const icon = page2ById[id];
+          if (!icon) return;
+          const causticColor = icon.causticHex || icon.tintHex || '#7A8291';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'folder-modal-app' + (selectedId === id ? ' is-selected' : '');
+          btn.title = `${icon.name} — Click to locate in 38-Icon Gallery`;
+          btn.setAttribute('aria-label', `${icon.name} — Locate in review gallery`);
+          btn.innerHTML = `
+            <span class="folder-modal-icon-wrap" style="--caustic:${escapeHtml(causticColor)};">
+              <span class="caustic-floor" aria-hidden="true"></span>
+              <span class="phone-icon-svg">${renderIconMarkup(icon, `p2_fmodal_${icon.id}`)}</span>
+            </span>
+            <span class="folder-modal-label">${escapeHtml(icon.name)}</span>
+          `;
+          btn.addEventListener('click', () => {
+            openFolderState.selectedId = id;
+            folderModalGrid.querySelectorAll('.folder-modal-app').forEach((el) => el.classList.remove('is-selected'));
+            btn.classList.add('is-selected');
+            focusGalleryCard(id);
+          });
+          folderModalGrid.appendChild(btn);
+        });
+
+        /* Smooth page-dot toggle for >9-app folders (Google: 11 apps → 2 pages) */
+        const isPaged = totalPages > 1;
+        folderPager.classList.toggle('is-visible', isPaged);
+        if (isPaged) {
+          folderPagePrev.disabled = safePage === 0;
+          folderPageNext.disabled = safePage === totalPages - 1;
+          folderPageDots.innerHTML = '';
+          for (let p = 0; p < totalPages; p++) {
+            const dot = document.createElement('button');
+            dot.type = 'button';
+            dot.className = 'folder-page-dot';
+            dot.setAttribute('aria-label', `Folder page ${p + 1}`);
+            dot.setAttribute('aria-pressed', String(p === safePage));
+            dot.addEventListener('click', () => {
+              openFolderState.pageIndex = p;
+              renderFolderOverlayPage();
+            });
+            folderPageDots.appendChild(dot);
+          }
+        }
+      }
+
+      function openFolderOverlay(folderDef, shelfTitle) {
+        openFolderState = { folderDef, shelfTitle, pageIndex: 0, selectedId: null };
+        renderFolderOverlayPage();
+        folderOverlay.classList.add('is-open');
+        folderOverlay.setAttribute('aria-hidden', 'false');
+        folderCloseBtn.focus();
+      }
+
+      function closeFolderOverlay() {
+        if (!folderOverlay.classList.contains('is-open')) return;
+        folderOverlay.classList.remove('is-open');
+        folderOverlay.setAttribute('aria-hidden', 'true');
+        openFolderState = null;
+      }
+
+      folderCloseBtn.addEventListener('click', closeFolderOverlay);
+      folderOverlay.addEventListener('click', (e) => {
+        if (e.target === folderOverlay) closeFolderOverlay();
+      });
+      folderPagePrev.addEventListener('click', () => {
+        if (!openFolderState || openFolderState.pageIndex <= 0) return;
+        openFolderState.pageIndex -= 1;
+        renderFolderOverlayPage();
+      });
+      folderPageNext.addEventListener('click', () => {
+        if (!openFolderState) return;
+        const maxPage = Math.ceil(openFolderState.folderDef.ids.length / 9) - 1;
+        if (openFolderState.pageIndex >= maxPage) return;
+        openFolderState.pageIndex += 1;
+        renderFolderOverlayPage();
+      });
+
+      /* =======================================================================
+         CROSS-LINK: FOCUS & SCROLL TO CARD IN 35-ICON REVIEW GALLERY
+         ======================================================================= */
+      function focusGalleryCard(iconId) {
+        const icon = page2ById[iconId];
+        if (!icon) return;
+
+        // If currently filtered to an incompatible category, reset to All so card is visible
+        if (activeCategory !== 'all' && activeCategory !== icon._category) {
+          setCategoryFilter('all');
+        }
+
+        const card = galleryRoot.querySelector(`.icon-card[data-icon-id="${CSS.escape(iconId)}"]`);
+        if (!card) return;
+
+        galleryRoot.querySelectorAll('.icon-card.is-highlighted').forEach((el) => {
+          el.classList.remove('is-highlighted');
+        });
+
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('is-highlighted');
+
+        if (highlightTimer) clearTimeout(highlightTimer);
+        highlightTimer = setTimeout(() => {
+          card.classList.remove('is-highlighted');
+        }, 2500);
+      }
+
+      /* =======================================================================
+         BUILD 35-ICON REVIEW GALLERY (90×90px TILES, GROUPED BY SHELF & FOLDER)
+         ======================================================================= */
+      function buildGalleryCard(icon, globalIndex) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'icon-card';
+        card.dataset.iconId = icon.id;
+        card.setAttribute('aria-label', `Inspect ${icon.name} at 180px on Warm Ivory and Dark OLED`);
+
+        const causticColor = icon.causticHex || icon.tintHex || '#7A8291';
+        const tintHex = icon.tintHex || '#888888';
+        const tintName = icon.tintName || 'Clear Glass';
+        const pkgHtml = icon.pkg
+          ? `<div class="card-pkg" title="${escapeHtml(icon.pkg)}">${escapeHtml(icon.pkg)}</div>`
+          : '';
+
+        card.innerHTML = `
+          <div class="card-stage">
+            <span class="card-zoom-hint" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                <circle cx="5.6" cy="5.6" r="3.9" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M8.6 8.6L11.5 11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div class="card-icon-box" style="--caustic:${escapeHtml(causticColor)};">
+              <span class="card-caustic" aria-hidden="true"></span>
+              <span class="card-icon-svg">${renderIconMarkup(icon, `p2_gal_${icon.id}`)}</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-head">
+              <span class="card-name">${escapeHtml(icon.name)}</span>
+            </div>
+            <div class="card-tint-row">
+              <span class="tint-dot" style="background:${escapeHtml(tintHex)};"></span>
+              <span>${escapeHtml(tintName)}</span>
+              <span class="tint-hex">${escapeHtml(tintHex.toUpperCase())}</span>
+            </div>
+            ${pkgHtml}
+            <p class="card-notes">${escapeHtml(icon.notes || '')}</p>
+          </div>
+        `;
+
+        card.addEventListener('click', () => openZoomModal(allPage2Icons, globalIndex, card));
+        return card;
+      }
+
+      function renderGallery() {
+        galleryRoot.innerHTML = '';
+        let visibleCount = 0;
+
+        gallerySections.forEach((sec) => {
+          if (activeCategory !== 'all' && sec.category !== activeCategory) return;
+
+          const sectionEl = document.createElement('section');
+          sectionEl.className = 'gallery-group';
+          sectionEl.setAttribute('aria-label', `${sec.shelfTitle} ${sec.subTitle}`);
+
+          const header = document.createElement('div');
+          header.className = 'gallery-group-header';
+          const headingHtml = sec.subTitle
+            ? `<span class="group-shelf-prefix">${escapeHtml(sec.shelfTitle)} ·</span> ${escapeHtml(sec.subTitle)} <span class="group-count">(${sec.icons.length})</span>`
+            : `${escapeHtml(sec.shelfTitle)} <span class="group-count">(${sec.icons.length})</span>`;
+
+          header.innerHTML = `
+            <h2>${headingHtml}</h2>
+            <span class="group-hint">${escapeHtml(sec.hint)}</span>
+          `;
+
+          const grid = document.createElement('div');
+          grid.className = 'gallery-grid';
+
+          sec.icons.forEach((icon) => {
+            const globalIndex = allPage2Icons.indexOf(icon);
+            grid.appendChild(buildGalleryCard(icon, globalIndex));
+            visibleCount += 1;
+          });
+
+          sectionEl.appendChild(header);
+          sectionEl.appendChild(grid);
+          galleryRoot.appendChild(sectionEl);
+        });
+
+        filterMeta.textContent = `Showing ${visibleCount} of ${allPage2Icons.length} icons · Click any tile for 180px inspector`;
+      }
+
+      /* =======================================================================
+         MASTER DATA BUILD & FULL RENDER
+         ======================================================================= */
+      function renderAll() {
+        const loadedMap = collectLoadedPage2Icons();
+        dockIcons = collectLoadedDockIcons();
+
+        allPage2Icons = [];
+        page2ById = Object.create(null);
+        gallerySections = [];
+
+        /* Resolve all 38 Page 2 icons in exact shelf & folder order */
+        PAGE2_SHELVES.forEach((shelf) => {
+          shelf.slots.forEach((slot) => {
+            if (slot.type === 'folder') {
+              const folderIcons = slot.ids.map((id) => {
+                const icon = resolvePage2Icon(id, shelf, slot.category, slot.name, null, loadedMap);
+                allPage2Icons.push(icon);
+                page2ById[id] = icon;
+                return icon;
+              });
+              const pageNote = folderIcons.length > 9 ? ` · ${Math.ceil(folderIcons.length / 9)} pages` : '';
+              gallerySections.push({
+                category: slot.category,
+                shelfTitle: shelf.title,
+                subTitle: `${slot.name} Folder`,
+                hint: `${slot.grid} folder${pageNote} · ${shelf.rowHint}`,
+                icons: folderIcons
+              });
+            } else {
+              const icon = resolvePage2Icon(slot.id, shelf, slot.category, '', slot.labelOverride, loadedMap);
+              allPage2Icons.push(icon);
+              page2ById[slot.id] = icon;
+              gallerySections.push({
+                category: slot.category,
+                shelfTitle: shelf.title,
+                subTitle: `Direct · ${slot.labelOverride || icon.name}`,
+                hint: `Direct shelf slot · ${shelf.rowHint}`,
+                icons: [icon]
+              });
+            }
+          });
+        });
+
+        /* Populate Calm 2-Row Bento Shelves inside Phone Screen */
+        PAGE2_SHELVES.forEach((shelf) => {
+          const container = document.getElementById(shelf.elementId);
+          if (!container) return;
+          container.innerHTML = '';
+
+          shelf.slots.forEach((slot) => {
+            if (slot.type === 'folder') {
+              container.appendChild(buildClosedFolderSlot(slot, shelf));
+            } else {
+              const icon = page2ById[slot.id];
+              if (icon) container.appendChild(buildDirectPhoneSlot(icon));
+            }
+          });
+        });
+
+        /* Populate Persistent 5-Slot Dock */
+        phoneDockGrid.innerHTML = '';
+        dockIcons.forEach((icon, idx) => {
+          phoneDockGrid.appendChild(buildDockSlot(icon, idx));
+        });
+
+        /* Update loaded status & compact retry banner */
+        const loadedCount = allPage2Icons.filter((i) => i._loaded).length;
+        const missingBatches = BATCH_FILES.filter((batch) => {
+          const batchIcons = allPage2Icons.filter((i) => i._batchKey === batch.batchKey);
+          return batchIcons.some((i) => !i._loaded);
+        });
+
+        iconCountPill.textContent = loadedCount === allPage2Icons.length
+          ? `Theme #1 · ${allPage2Icons.length} Page 2 Icons`
+          : `Theme #1 · ${loadedCount} / ${allPage2Icons.length} Loaded`;
+
+        if (missingBatches.length > 0) {
+          const filesHtml = missingBatches.map((b) => `<code>${escapeHtml(b.file)}</code>`).join(' ');
+          fallbackMessage.innerHTML = `<strong>${loadedCount} / ${allPage2Icons.length} Page 2 icons loaded.</strong> Pending batch files: ${filesHtml}. Brand-tinted glass placeholders are rendered in the meantime.`;
+          fallbackBanner.classList.add('is-visible');
+        } else {
+          fallbackBanner.classList.remove('is-visible');
+        }
+
+        /* Re-render Gallery & refresh open folder modal if active */
+        renderGallery();
+        if (openFolderState) {
+          renderFolderOverlayPage();
+        }
+      }
+
+      /* =======================================================================
+         ZOOM INSPECTOR MODAL (180×180px SIDE-BY-SIDE + PREV/NEXT + ESC)
+         ======================================================================= */
+      function renderModalIcon(index) {
+        if (!modalList.length) return;
+        const safeIndex = ((index % modalList.length) + modalList.length) % modalList.length;
+        currentModalIndex = safeIndex;
+        const icon = modalList[safeIndex];
+
+        const causticColor = icon.causticHex || icon.tintHex || '#7A8291';
+        const tintHex = icon.tintHex || '#888888';
+
+        modalTitle.textContent = icon.name;
+        modalGroup.textContent = icon._locationLabel || icon.group || 'Page 2';
+        modalCounter.textContent = `${safeIndex + 1} / ${modalList.length}`;
+
+        /* Strict unique suffixes `p2_mod_l_<id>` and `p2_mod_d_<id>` prevent any SVG ID collisions */
+        modalSvgLight.innerHTML = renderIconMarkup(icon, `p2_mod_l_${icon.id}`);
+        modalSvgDark.innerHTML = renderIconMarkup(icon, `p2_mod_d_${icon.id}`);
+        modalCausticLight.style.setProperty('--caustic', causticColor);
+        modalCausticDark.style.setProperty('--caustic', causticColor);
+
+        const pkgChip = icon.pkg
+          ? `<span class="meta-chip"><span class="tint-hex">${escapeHtml(icon.pkg)}</span></span>`
+          : '';
+
+        modalMetaRow.innerHTML = `
+          <span class="meta-chip">
+            <span class="tint-dot" style="background:${escapeHtml(tintHex)};"></span>
+            <strong>${escapeHtml(icon.tintName || 'Clear Glass')}</strong>
+            <span class="tint-hex">${escapeHtml(tintHex.toUpperCase())}</span>
+          </span>
+          <span class="meta-chip">
+            <span class="tint-dot" style="background:${escapeHtml(causticColor)};"></span>
+            <span>Floor Caustic</span>
+            <span class="tint-hex">${escapeHtml(causticColor.toUpperCase())}</span>
+          </span>
+          ${pkgChip}
+        `;
+
+        modalNotes.textContent = icon.notes || '';
+      }
+
+      function openZoomModal(list, index, triggerEl) {
+        modalList = list;
+        lastFocusedEl = triggerEl || document.activeElement;
+        renderModalIcon(index);
+        zoomModal.classList.add('is-open');
+        zoomModal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        modalClose.focus();
+      }
+
+      function closeZoomModal() {
+        if (!zoomModal.classList.contains('is-open')) return;
+        zoomModal.classList.remove('is-open');
+        zoomModal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+          lastFocusedEl.focus();
+        }
+      }
+
+      modalPrev.addEventListener('click', () => renderModalIcon(currentModalIndex - 1));
+      modalNext.addEventListener('click', () => renderModalIcon(currentModalIndex + 1));
+      modalClose.addEventListener('click', closeZoomModal);
+
+      zoomModal.addEventListener('click', (e) => {
+        if (e.target === zoomModal) closeZoomModal();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (zoomModal.classList.contains('is-open')) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeZoomModal();
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            renderModalIcon(currentModalIndex - 1);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            renderModalIcon(currentModalIndex + 1);
+          }
+          return;
+        }
+
+        if (folderOverlay.classList.contains('is-open') && openFolderState) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeFolderOverlay();
+          } else if (e.key === 'ArrowLeft' && openFolderState.pageIndex > 0) {
+            e.preventDefault();
+            openFolderState.pageIndex -= 1;
+            renderFolderOverlayPage();
+          } else if (e.key === 'ArrowRight') {
+            const maxPage = Math.ceil(openFolderState.folderDef.ids.length / 9) - 1;
+            if (openFolderState.pageIndex < maxPage) {
+              e.preventDefault();
+              openFolderState.pageIndex += 1;
+              renderFolderOverlayPage();
+            }
+          }
+        }
+      });
+
+      /* Dynamic Retry Loader for Missing Batch JS Files (Zero Page Reload Needed) */
+      retryLoadBtn.addEventListener('click', () => {
+        const filesToTry = ['./thick_glass_p0_icons.js'].concat(BATCH_FILES.map((b) => b.file));
+        let remaining = filesToTry.length;
+        const done = () => {
+          remaining -= 1;
+          if (remaining <= 0) renderAll();
+        };
+        filesToTry.forEach((src) => {
+          const script = document.createElement('script');
+          script.src = `${src}?t=${Date.now()}`;
+          script.onload = done;
+          script.onerror = done;
+          document.body.appendChild(script);
+        });
+      });
+
+      /* Initial Render */
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

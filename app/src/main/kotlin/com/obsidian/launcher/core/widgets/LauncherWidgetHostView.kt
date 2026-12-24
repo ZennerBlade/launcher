@@ -10,6 +10,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.AbsListView
 import android.widget.FrameLayout
+import android.widget.RemoteViews
 import android.widget.ScrollView
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -26,6 +27,53 @@ class LauncherWidgetHostView(context: Context) : AppWidgetHostView(context) {
     var onWidgetDragMove: ((winX: Float, winY: Float) -> Unit)? = null
     var onWidgetDragEnd: ((cancelled: Boolean) -> Unit)? = null
     var isPagerScrollingProvider: (() -> Boolean)? = null
+    var thickGlassAtAGlanceEnabled: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                post { applyAtAGlanceGlassStyle() }
+            }
+        }
+    var thickGlassIsLight: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                if (thickGlassAtAGlanceEnabled) {
+                    post { applyAtAGlanceGlassStyle() }
+                }
+            }
+        }
+
+    private var lastStyledWidth = 0
+    private var lastStyledHeight = 0
+
+    override fun updateAppWidget(remoteViews: RemoteViews?) {
+        super.updateAppWidget(remoteViews)
+        lastStyledWidth = 0
+        lastStyledHeight = 0
+        post { applyAtAGlanceGlassStyle() }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val w = right - left
+        val h = bottom - top
+        if (thickGlassAtAGlanceEnabled && (changed || w != lastStyledWidth || h != lastStyledHeight)) {
+            post { applyAtAGlanceGlassStyle() }
+        }
+    }
+
+    private fun applyAtAGlanceGlassStyle() {
+        if (!isAttachedToWindow && !thickGlassAtAGlanceEnabled) return
+        if (thickGlassAtAGlanceEnabled && (width <= 0 || height <= 0)) return
+        lastStyledWidth = width
+        lastStyledHeight = height
+        ThickGlassWidgetStyler.styleAtAGlanceViews(
+            hostView = this,
+            enabled = thickGlassAtAGlanceEnabled,
+            isLight = thickGlassIsLight
+        )
+    }
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val cancelSlop = touchSlop * 0.60f

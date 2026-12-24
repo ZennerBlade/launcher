@@ -33,9 +33,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+
+private class LayoutCoordsHolder {
+    var coords: LayoutCoordinates? = null
+}
 
 /**
  * Shared tile gesture recognizer supporting tap, 320ms long-press context menu, and
@@ -64,13 +70,24 @@ internal fun Modifier.homeTilePointerGesture(
     val currentOnDragMove by rememberUpdatedState(onDragMove)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+    val coordsHolder = remember { LayoutCoordsHolder() }
 
-    return this.pointerInput(Unit) {
+    return this
+        .onPlaced { coordsHolder.coords = it }
+        .pointerInput(Unit) {
+        fun toRoot(local: Offset): Offset {
+            val c = coordsHolder.coords
+            return if (c != null && c.isAttached) {
+                c.localToRoot(local)
+            } else {
+                currentGetBounds().topLeft + local
+            }
+        }
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (!currentEnabled) return@awaitEachGesture
             val startPos = down.position
-            val startRootPos = currentGetBounds().topLeft + startPos
+            val startRootPos = toRoot(startPos)
             var longPressed = false
             var dragging = false
             val tracker = VelocityTracker()
@@ -122,16 +139,15 @@ internal fun Modifier.homeTilePointerGesture(
                         }
                         return@awaitEachGesture
                     }
-                    val rootPos = currentGetBounds().topLeft + ch.position
+                    val rootPos = toRoot(ch.position)
                     tracker.addPosition(ch.uptimeMillis, rootPos)
+                    ch.consume()
                     if (!dragging) {
                         if ((ch.position - startPos).getDistance() > currentTouchSlop) {
                             dragging = true
-                            ch.consume()
                             currentOnStartDrag(rootPos)
                         }
                     } else {
-                        ch.consume()
                         val vx = tracker.calculateVelocity().x
                         currentOnDragMove(rootPos, vx)
                     }

@@ -45,6 +45,7 @@ import com.obsidian.launcher.core.model.LauncherSettings
 import com.obsidian.launcher.ui.components.AppIconImage
 import com.obsidian.launcher.ui.components.rememberResolvedIcon
 import com.obsidian.launcher.ui.glass.GlassColors
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 import kotlin.math.roundToInt
 
 /**
@@ -138,6 +139,8 @@ internal fun DrawerAppCell(
     showPlaceholder: Boolean = true
 ) {
     val view = LocalView.current
+    val theme = LocalLauncherTheme.current
+    val surfaces = theme.surfaces
     val coordsHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     val iconBitmap = rememberResolvedIcon(
@@ -147,6 +150,41 @@ internal fun DrawerAppCell(
         surface = IconSurface.DRAWER
     )
     val iconSizeDp = (52f * settings.iconScale.coerceIn(0.75f, 1.25f)).dp
+    val iconCornerRadius = if (surfaces.useThickMoldedGlass) theme.icons.defaultCornerRadius else 16.dp
+    val labelStyle = when {
+        surfaces.useThickMoldedGlass && surfaces.isLightGlass -> {
+            if (elevatedLabelShadow) {
+                TextStyle(
+                    shadow = Shadow(
+                        color = Color(0xB8FFFFFF),
+                        offset = Offset(0f, 1.5f),
+                        blurRadius = 6f
+                    )
+                )
+            } else {
+                TextStyle.Default
+            }
+        }
+        surfaces.useThickMoldedGlass -> {
+            TextStyle(
+                shadow = Shadow(
+                    color = if (elevatedLabelShadow) Color(0xD9050505) else Color(0xB8000000),
+                    offset = if (elevatedLabelShadow) Offset(0f, 3f) else Offset(0f, 1.5f),
+                    blurRadius = if (elevatedLabelShadow) 10f else 4f
+                )
+            )
+        }
+        elevatedLabelShadow -> {
+            TextStyle(
+                shadow = Shadow(
+                    color = Color(0xD9050505),
+                    offset = Offset(0f, 3f),
+                    blurRadius = 10f
+                )
+            )
+        }
+        else -> TextStyle.Default
+    }
 
     val cellInteraction = remember { MutableInteractionSource() }
     Column(
@@ -174,7 +212,7 @@ internal fun DrawerAppCell(
             bitmap = iconBitmap,
             label = app.label,
             size = iconSizeDp,
-            cornerRadius = 16.dp,
+            cornerRadius = iconCornerRadius,
             showPlaceholder = showPlaceholder
         )
 
@@ -182,23 +220,13 @@ internal fun DrawerAppCell(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = app.label,
-                color = GlassColors.TextPrimary,
+                color = surfaces.drawerTextPrimary,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                style = if (elevatedLabelShadow) {
-                    TextStyle(
-                        shadow = Shadow(
-                            color = Color(0xD9050505),
-                            offset = Offset(0f, 3f),
-                            blurRadius = 10f
-                        )
-                    )
-                } else {
-                    TextStyle.Default
-                },
+                style = labelStyle,
                 modifier = Modifier.fillMaxWidth()
             )
         }

@@ -13,6 +13,8 @@ import com.obsidian.launcher.core.data.InstalledAppsRepository
 import com.obsidian.launcher.core.model.ComponentKey
 import com.obsidian.launcher.core.model.IconPackInfo
 import com.obsidian.launcher.core.model.IconSurface
+import com.obsidian.launcher.ui.theme.ThemeIconProvider
+import com.obsidian.launcher.ui.theme.ThemeRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +113,8 @@ class IconResolver(
         applyPackToDrawer: Boolean,
         materialYouMonochrome: Boolean,
         customIconUri: String? = null,
-        sizePx: Int = 192
+        sizePx: Int = 192,
+        activeThemeId: String = ThemeRegistry.DEFAULT_THEME_ID
     ): ImageBitmap? {
         val targetSize = sizePx.coerceAtLeast(16)
         val allowTheme = surface == IconSurface.HOME || applyPackToDrawer
@@ -122,8 +125,18 @@ class IconResolver(
         } else {
             null
         }
+        val themeSpec = if (allowTheme) ThemeRegistry.resolve(activeThemeId) else null
+        val builtInProvider = if (allowTheme && themeSpec != null) {
+            ThemeRegistry.iconProviderFor(themeSpec.id)
+        } else {
+            null
+        }
+        val useBuiltIn = builtInProvider != null &&
+            themeSpec != null &&
+            (themeSpec.icons.overridesUserIconPack || effectivePack == null)
         val themeId = when {
             effectiveCustomUri != null -> "custom_${effectiveCustomUri.hashCode()}"
+            useBuiltIn -> "btheme_${builtInProvider.providerId}"
             effectivePack != null -> "pack_$effectivePack"
             effectiveMono -> monochromeSource.themeId
             else -> defaultSource.themeId
@@ -131,7 +144,7 @@ class IconResolver(
         val versionCode = versionCodes[key]
             ?: appsRepository.allAppsByKey.value[key]?.versionCode?.also { versionCodes[key] = it }
             ?: return null
-        val calDay = if (effectiveCustomUri == null && effectivePack != null && packSources[effectivePack]?.isCalendarComponent(key) == true) {
+        val calDay = if (effectiveCustomUri == null && !useBuiltIn && effectivePack != null && packSources[effectivePack]?.isCalendarComponent(key) == true) {
             Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
         } else {
             null
@@ -147,7 +160,8 @@ class IconResolver(
         applyPackToDrawer: Boolean,
         materialYouMonochrome: Boolean,
         customIconUri: String? = null,
-        sizePx: Int = 192
+        sizePx: Int = 192,
+        activeThemeId: String = ThemeRegistry.DEFAULT_THEME_ID
     ): ImageBitmap? {
         val targetSize = sizePx.coerceAtLeast(16)
         val allowTheme = surface == IconSurface.HOME || applyPackToDrawer
@@ -159,14 +173,25 @@ class IconResolver(
             null
         }
 
+        val themeSpec = if (allowTheme) ThemeRegistry.resolve(activeThemeId) else null
+        val builtInProvider = if (allowTheme && themeSpec != null) {
+            ThemeRegistry.iconProviderFor(themeSpec.id)
+        } else {
+            null
+        }
+        val useBuiltIn = builtInProvider != null &&
+            themeSpec != null &&
+            (themeSpec.icons.overridesUserIconPack || effectivePack == null)
+
         val themeId = when {
             effectiveCustomUri != null -> "custom_${effectiveCustomUri.hashCode()}"
+            useBuiltIn -> "btheme_${builtInProvider.providerId}"
             effectivePack != null -> "pack_$effectivePack"
             effectiveMono -> monochromeSource.themeId
             else -> defaultSource.themeId
         }
 
-        val packSource = if (effectiveCustomUri == null && effectivePack != null) {
+        val packSource = if (effectiveCustomUri == null && !useBuiltIn && effectivePack != null) {
             val ps = packSources.getOrPut(effectivePack) {
                 IconPackThemeSource(appContext, effectivePack, appsRepository, defaultSource)
             }
@@ -202,6 +227,7 @@ class IconResolver(
                     val bitmap = resolveBitmap(
                         key = key,
                         customUri = effectiveCustomUri,
+                        builtInProvider = if (useBuiltIn) builtInProvider else null,
                         packSource = packSource,
                         monochrome = effectiveMono,
                         sizePx = targetSize
@@ -245,12 +271,23 @@ class IconResolver(
     private suspend fun resolveBitmap(
         key: ComponentKey,
         customUri: String?,
+        builtInProvider: ThemeIconProvider?,
         packSource: IconPackThemeSource?,
         monochrome: Boolean,
         sizePx: Int
     ): Bitmap? {
         if (customUri != null) {
             decodeCustomUri(customUri, sizePx)?.let { return IconNormalizer.normalize(it, sizePx) }
+        }
+
+        if (builtInProvider != null) {
+            val fallbackSource = if (monochrome) monochromeSource else defaultSource
+            builtInProvider.resolveIcon(
+                context = appContext,
+                key = key,
+                fallbackBitmap = { fallbackSource.resolveIcon(key, sizePx) },
+                sizePx = sizePx
+            )?.let { return it }
         }
 
         if (packSource != null) {

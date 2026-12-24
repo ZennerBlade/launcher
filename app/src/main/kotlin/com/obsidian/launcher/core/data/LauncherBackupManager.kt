@@ -35,7 +35,8 @@ data class GridItemSnapshot(
     val pkg: String?,
     val cls: String?,
     val userSerial: Long,
-    val customIconUri: String?
+    val customIconUri: String?,
+    val shortcutId: String? = null
 )
 
 data class FolderAppSnapshot(
@@ -43,14 +44,18 @@ data class FolderAppSnapshot(
     val sortOrder: Int,
     val pkg: String,
     val cls: String,
-    val userSerial: Long
+    val userSerial: Long,
+    val shortcutId: String? = null,
+    val shortcutLabel: String? = null
 )
 
 data class DockItemSnapshot(
     val slotIndex: Int,
     val pkg: String,
     val cls: String,
-    val userSerial: Long
+    val userSerial: Long,
+    val shortcutId: String? = null,
+    val shortcutLabel: String? = null
 )
 
 data class ShelfSnapshot(
@@ -107,6 +112,7 @@ object LauncherBackupManager {
                     if (g.cls != null) put("cls", g.cls)
                     put("user_serial", g.userSerial)
                     if (g.customIconUri != null) put("custom_icon_uri", g.customIconUri)
+                    if (g.shortcutId != null) put("shortcut_id", g.shortcutId)
                 }
             )
         }
@@ -121,6 +127,8 @@ object LauncherBackupManager {
                     put("pkg", fa.pkg)
                     put("cls", fa.cls)
                     put("user_serial", fa.userSerial)
+                    if (!fa.shortcutId.isNullOrBlank()) put("shortcut_id", fa.shortcutId)
+                    if (!fa.shortcutLabel.isNullOrBlank()) put("shortcut_label", fa.shortcutLabel)
                 }
             )
         }
@@ -134,6 +142,8 @@ object LauncherBackupManager {
                     put("pkg", d.pkg)
                     put("cls", d.cls)
                     put("user_serial", d.userSerial)
+                    if (d.shortcutId != null) put("shortcut_id", d.shortcutId)
+                    if (d.shortcutLabel != null) put("shortcut_label", d.shortcutLabel)
                 }
             )
         }
@@ -209,7 +219,10 @@ object LauncherBackupManager {
                     userSerial = o.optLong("user_serial", 0L),
                     customIconUri = if (o.has("custom_icon_uri") && !o.isNull("custom_icon_uri")) {
                         o.getString("custom_icon_uri")
-                    } else null
+                    } else null,
+                    shortcutId = if (o.isNull("shortcut_id")) null else {
+                        o.optString("shortcut_id").takeIf { it.isNotBlank() }
+                    }
                 )
             )
         }
@@ -224,7 +237,13 @@ object LauncherBackupManager {
                     sortOrder = o.getInt("sort_order"),
                     pkg = o.getString("pkg"),
                     cls = o.getString("cls"),
-                    userSerial = o.optLong("user_serial", 0L)
+                    userSerial = o.optLong("user_serial", 0L),
+                    shortcutId = if (o.isNull("shortcut_id")) null else {
+                        o.optString("shortcut_id").takeIf { it.isNotBlank() }
+                    },
+                    shortcutLabel = if (o.isNull("shortcut_label")) null else {
+                        o.optString("shortcut_label").takeIf { it.isNotBlank() }
+                    }
                 )
             )
         }
@@ -238,7 +257,13 @@ object LauncherBackupManager {
                     slotIndex = o.getInt("slot_index"),
                     pkg = o.getString("pkg"),
                     cls = o.getString("cls"),
-                    userSerial = o.optLong("user_serial", 0L)
+                    userSerial = o.optLong("user_serial", 0L),
+                    shortcutId = if (o.isNull("shortcut_id")) null else {
+                        o.optString("shortcut_id").takeIf { it.isNotBlank() }
+                    },
+                    shortcutLabel = if (o.isNull("shortcut_label")) null else {
+                        o.optString("shortcut_label").takeIf { it.isNotBlank() }
+                    }
                 )
             )
         }

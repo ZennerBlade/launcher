@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -66,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +79,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -101,6 +104,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.util.lerp as lerpFloat
 import androidx.compose.ui.viewinterop.AndroidView
 import com.obsidian.launcher.core.data.InstalledAppsRepository
@@ -111,16 +117,31 @@ import com.obsidian.launcher.core.model.AppEntry
 import com.obsidian.launcher.core.model.ComponentKey
 import com.obsidian.launcher.core.model.DockEntry
 import com.obsidian.launcher.core.model.GridItem
+import com.obsidian.launcher.core.model.GridItem.FolderEntry
 import com.obsidian.launcher.core.model.LauncherSettings
 import com.obsidian.launcher.core.model.ShelfGroup
+import com.obsidian.launcher.core.shortcuts.AppShortcutRepository
+import com.obsidian.launcher.ui.components.BadgeStyle
+import com.obsidian.launcher.ui.components.BadgedAppIcon
+import com.obsidian.launcher.ui.components.rememberResolvedShortcutIcon
+import com.obsidian.launcher.ui.glass.SpotlightShortcutItem
+import android.os.Process
+import android.widget.Toast
+import com.obsidian.launcher.core.data.HomePlacementResult
 import com.obsidian.launcher.core.model.WorkspacePage
 import com.obsidian.launcher.core.system.HomeRoleHelper
 import com.obsidian.launcher.core.system.ScreenLockAccessibilityService
 import com.obsidian.launcher.core.widgets.LauncherWidgetHost
 import com.obsidian.launcher.core.widgets.LauncherWidgetHostView
 import com.obsidian.launcher.core.widgets.ScaledWidgetContainer
+import com.obsidian.launcher.core.widgets.ThickGlassWidgetStyler
 import com.obsidian.launcher.core.widgets.WidgetCatalogCache
 import com.obsidian.launcher.core.widgets.WidgetSizeCalculator
+import com.obsidian.launcher.ui.components.thickMoldedGlass
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.PageTransitionStyle
+import com.obsidian.launcher.ui.theme.UnlockRevealStyle
+import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassMotion
 import com.obsidian.launcher.feature.shelves.ShelfEditorMode
 import com.obsidian.launcher.feature.shelves.StaticShelvesHomePage
 import com.obsidian.launcher.feature.shelves.partitionShelvesByMaxRows
@@ -135,11 +156,15 @@ import com.obsidian.launcher.ui.glass.LauncherIcons
 import com.obsidian.launcher.ui.glass.SpotlightContextMenuOverlay
 import com.obsidian.launcher.ui.glass.SpotlightMenuAction
 import com.obsidian.launcher.ui.glass.homeBackdropBlur
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private sealed interface DragPayload {
     data class HomeItem(val item: GridItem) : DragPayload
@@ -151,6 +176,8 @@ private data class ActiveHomeDrag(
     val hoverCol: Int = (payload as? DragPayload.HomeItem)?.item?.col ?: -1,
     val hoverRow: Int = (payload as? DragPayload.HomeItem)?.item?.row ?: -1,
     val hoverDockSlot: Int? = null,
+    val targetShelfId: Long? = null,
+    val targetShelfIndex: Int = 0,
     val candidateMergeId: Long? = null,
     val confirmedMergeId: Long? = null,
     val isHoveringRemove: Boolean = false
@@ -161,6 +188,37 @@ private data class ActiveShelfDrag(
     val sourceShelfId: Long,
     val targetShelfId: Long? = null,
     val targetIndex: Int = 0,
+    val hoverDockSlot: Int? = null,
+    val hoverCol: Int = -1,
+    val hoverRow: Int = -1,
+    val candidateMergeId: Long? = null,
+    val confirmedMergeId: Long? = null,
+    val isHoveringRemove: Boolean = false
+)
+
+private data class ActiveShortcutDrag(
+    val shortcut: com.obsidian.launcher.ui.glass.SpotlightShortcutItem,
+    val startPointerRoot: Offset = Offset.Zero,
+    val hoverDockSlot: Int? = null,
+    val targetShelfId: Long? = null,
+    val targetShelfIndex: Int = 0,
+    val hoverCol: Int = -1,
+    val hoverRow: Int = -1,
+    val candidateMergeId: Long? = null,
+    val confirmedMergeId: Long? = null
+)
+
+private data class ActiveFolderOutDrag(
+    val sourceFolderId: Long,
+    val entry: FolderEntry,
+    val label: String,
+    val hoverCol: Int = -1,
+    val hoverRow: Int = -1,
+    val hoverDockSlot: Int? = null,
+    val targetShelfId: Long? = null,
+    val targetShelfIndex: Int = 0,
+    val candidateMergeId: Long? = null,
+    val confirmedMergeId: Long? = null,
     val isHoveringRemove: Boolean = false
 )
 
@@ -204,6 +262,8 @@ fun HomeWorkspaceScreen(
     settingsRepository: SettingsRepository,
     iconResolver: IconResolver,
     widgetHost: LauncherWidgetHost,
+    appShortcutRepository: AppShortcutRepository? = null,
+    unreadCounts: Map<String, Int> = emptyMap(),
     drawerProgressProvider: () -> Float,
     sidebarProgressProvider: () -> Float = { 0f },
     externalBlurProgressProvider: () -> Float = { 0f },
@@ -221,6 +281,8 @@ fun HomeWorkspaceScreen(
     onRequestConfigureWidget: (appWidgetId: Int) -> Unit,
     onDeleteAppWidgetId: (appWidgetId: Int) -> Unit,
     jumpToHomeTrigger: Int = 0,
+    unlockRevealTrigger: Int = 0,
+    unlockRevealProgressProvider: () -> Float = { 1f },
     onCurrentPageChanged: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -229,6 +291,8 @@ fun HomeWorkspaceScreen(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val viewConfig = LocalViewConfiguration.current
+    val activeTheme = LocalLauncherTheme.current
+    val thickGlassMotion = LocalThickGlassMotion.current
 
     val pagesState by workspaceRepository.pages.collectAsState()
     val items by workspaceRepository.items.collectAsState()
@@ -238,6 +302,7 @@ fun HomeWorkspaceScreen(
     val settings by settingsRepository.settings.collectAsState()
 
     val itemsById = remember(items) { items.associateBy { it.id } }
+    val shelfItemIds = remember(shelves) { shelves.flatMapTo(HashSet()) { it.itemIds } }
     val page0Shelves = remember(shelves) { shelves.filter { it.pageId == 0 } }
     val nonHomeShelfPages = remember(shelves, itemsById) {
         partitionShelvesByMaxRows(shelves.filter { it.pageId != 0 }, itemsById, maxRowsPerPage = 6)
@@ -261,6 +326,49 @@ fun HomeWorkspaceScreen(
         pageCount = { orderedPages.size }
     )
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOrderedPages by rememberUpdatedState(orderedPages)
+
+    // Guard against Choreographer pause / cancelled fling leaving pager halfway between pages on lock/unlock
+    DisposableEffect(lifecycleOwner, pagerState) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_RESUME) {
+                if (!pagerState.isScrollInProgress && abs(pagerState.currentPageOffsetFraction) > 0.001f) {
+                    val snapPage = pagerState.currentPage.coerceIn(0, currentOrderedPages.lastIndex.coerceAtLeast(0))
+                    scope.launch(Dispatchers.Main.immediate) {
+                        pagerState.scrollToPage(snapPage)
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(unlockRevealTrigger) {
+        if (unlockRevealTrigger > 0 &&
+            !pagerState.isScrollInProgress &&
+            abs(pagerState.currentPageOffsetFraction) > 0.001f
+        ) {
+            val snapPage = pagerState.currentPage.coerceIn(0, currentOrderedPages.lastIndex.coerceAtLeast(0))
+            pagerState.scrollToPage(snapPage)
+        }
+    }
+
+    // Passive self-heal if any interrupted animation/fling leaves pager settled off-center
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.isScrollInProgress to pagerState.currentPageOffsetFraction }
+            .collectLatest { (inProgress, offset) ->
+                if (!inProgress && abs(offset) > 0.005f) {
+                    delay(120L)
+                    if (!pagerState.isScrollInProgress && abs(pagerState.currentPageOffsetFraction) > 0.005f) {
+                        val snapPage = pagerState.currentPage.coerceIn(0, currentOrderedPages.lastIndex.coerceAtLeast(0))
+                        pagerState.animateScrollToPage(snapPage)
+                    }
+                }
+            }
+    }
+
     // Track logical pageId across page insertions on the left without Effect ordering races
     var activeLogicalPageId by remember { mutableIntStateOf(settings.defaultHomePageId) }
 
@@ -269,6 +377,17 @@ fun HomeWorkspaceScreen(
         if (current != null) {
             activeLogicalPageId = current
             onCurrentPageChanged(current)
+        }
+    }
+
+    LaunchedEffect(pagerState, thickGlassMotion, activeTheme.motion.pageTransitionStyle) {
+        if (activeTheme.motion.pageTransitionStyle == PageTransitionStyle.CRYSTAL_PRISM && thickGlassMotion != null) {
+            snapshotFlow { pagerState.currentPageOffsetFraction }
+                .collect { offset ->
+                    thickGlassMotion.pageScrollTilt.floatValue = offset.coerceIn(-1f, 1f)
+                }
+        } else {
+            thickGlassMotion?.pageScrollTilt?.floatValue = 0f
         }
     }
 
@@ -315,6 +434,8 @@ fun HomeWorkspaceScreen(
     // High-frequency pointer/bounds holders isolated from discrete drag state
     var activeHomeDrag by remember { mutableStateOf<ActiveHomeDrag?>(null) }
     var activeShelfDrag by remember { mutableStateOf<ActiveShelfDrag?>(null) }
+    var activeShortcutDrag by remember { mutableStateOf<ActiveShortcutDrag?>(null) }
+    var activeFolderOutDrag by remember { mutableStateOf<ActiveFolderOutDrag?>(null) }
     val dragPointerRootState = remember { mutableStateOf(Offset.Zero) }
     val dragVelocityXState = remember { mutableFloatStateOf(0f) }
 
@@ -336,7 +457,7 @@ fun HomeWorkspaceScreen(
             showWidgetPicker = false
             showAccessibilityGuide = false
             val targetIdx = orderedPages.indexOfFirst { it.pageId == settings.defaultHomePageId }.coerceAtLeast(0)
-            if (pagerState.currentPage != targetIdx) {
+            if (pagerState.currentPage != targetIdx || abs(pagerState.currentPageOffsetFraction) > 0.001f) {
                 pagerState.animateScrollToPage(targetIdx)
             }
         }
@@ -365,9 +486,9 @@ fun HomeWorkspaceScreen(
     val blockingModalOverlayActive = showPageOverview ||
         showWidgetPicker ||
         showAccessibilityGuide ||
-        openFolder != null
+        (openFolder != null && activeShortcutDrag == null && activeFolderOutDrag == null)
 
-    val localOverlayActive = blockingModalOverlayActive || activeContextMenu != null
+    val localOverlayActive = blockingModalOverlayActive || (activeContextMenu != null && activeShortcutDrag == null)
 
     val fullBlurOverlayActive = showPageOverview || showWidgetPicker || showAccessibilityGuide
     val localBlurProgressState = animateFloatAsState(
@@ -385,34 +506,164 @@ fun HomeWorkspaceScreen(
     val currentVerticalDragEnd by rememberUpdatedState(onVerticalDrawerDragEnd)
     val currentDrawerProgressProvider by rememberUpdatedState(drawerProgressProvider)
 
-    val candidateId = activeHomeDrag?.candidateMergeId
-    LaunchedEffect(candidateId) {
-        if (candidateId != null) {
-            delay(140L)
+    val homeCandId = activeHomeDrag?.candidateMergeId
+    LaunchedEffect(homeCandId) {
+        if (homeCandId != null) {
+            val isShelfTarget = homeCandId in shelfItemIds
+            delay(if (isShelfTarget) 240L else 140L)
             val cur = activeHomeDrag ?: return@LaunchedEffect
-            if (cur.candidateMergeId == candidateId && cur.confirmedMergeId != candidateId) {
-                activeHomeDrag = cur.copy(confirmedMergeId = candidateId)
+            if (cur.candidateMergeId == homeCandId && cur.confirmedMergeId != homeCandId) {
+                activeHomeDrag = cur.copy(
+                    confirmedMergeId = homeCandId,
+                    targetShelfId = if (isShelfTarget) null else cur.targetShelfId
+                )
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }
         }
     }
 
-    // Keyed on currentPage too so holding at a screen edge keeps flipping across multiple pages
-    LaunchedEffect(edgeFlipDir, pagerState.currentPage) {
-        if (edgeFlipDir != 0) {
-            delay(420L)
-            if (activeHomeDrag == null) return@LaunchedEffect
-            val targetPage = (pagerState.currentPage + edgeFlipDir).coerceIn(0, orderedPages.lastIndex)
-            if (targetPage != pagerState.currentPage) {
+    val shelfCandId = activeShelfDrag?.candidateMergeId
+    LaunchedEffect(shelfCandId) {
+        if (shelfCandId != null) {
+            val isShelfTarget = shelfCandId in shelfItemIds
+            delay(if (isShelfTarget) 240L else 140L)
+            val cur = activeShelfDrag ?: return@LaunchedEffect
+            if (cur.candidateMergeId == shelfCandId && cur.confirmedMergeId != shelfCandId) {
+                activeShelfDrag = cur.copy(
+                    confirmedMergeId = shelfCandId,
+                    targetShelfId = if (isShelfTarget) null else cur.targetShelfId
+                )
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                pagerState.animateScrollToPage(targetPage)
             }
+        }
+    }
+
+    val shortcutCandId = activeShortcutDrag?.candidateMergeId
+    LaunchedEffect(shortcutCandId) {
+        if (shortcutCandId != null) {
+            val isShelfTarget = shortcutCandId in shelfItemIds
+            delay(if (isShelfTarget) 240L else 140L)
+            val cur = activeShortcutDrag ?: return@LaunchedEffect
+            if (cur.candidateMergeId == shortcutCandId && cur.confirmedMergeId != shortcutCandId) {
+                activeShortcutDrag = cur.copy(
+                    confirmedMergeId = shortcutCandId,
+                    targetShelfId = if (isShelfTarget) null else cur.targetShelfId
+                )
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        }
+    }
+
+    val folderOutCandId = activeFolderOutDrag?.candidateMergeId
+    LaunchedEffect(folderOutCandId) {
+        if (folderOutCandId != null) {
+            val isShelfTarget = folderOutCandId in shelfItemIds
+            delay(if (isShelfTarget) 240L else 140L)
+            val cur = activeFolderOutDrag ?: return@LaunchedEffect
+            if (cur.candidateMergeId == folderOutCandId && cur.confirmedMergeId != folderOutCandId) {
+                activeFolderOutDrag = cur.copy(
+                    confirmedMergeId = folderOutCandId,
+                    targetShelfId = if (isShelfTarget) null else cur.targetShelfId
+                )
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        }
+    }
+
+    fun settlePagerIfOffset() {
+        if (abs(pagerState.currentPageOffsetFraction) > 0.005f) {
+            val snapPage = pagerState.currentPage.coerceIn(0, orderedPages.lastIndex)
+            scope.launch { pagerState.animateScrollToPage(snapPage) }
         }
     }
 
     val edgeZonePx = with(density) { 28.dp.toPx() }
     val removeSlopPx = with(density) { 10.dp.toPx() }
     val dockSlopPx = with(density) { 14.dp.toPx() }
+    val minShortcutDragPx = with(density) { 12.dp.toPx() }
+
+    fun isCellClearOfShelves(
+        col: Int,
+        row: Int,
+        gBounds: Rect,
+        metrics: HomeGridMetrics,
+        shelfRects: Collection<Rect>
+    ): Boolean {
+        val stepX = (metrics.cellW + metrics.gapH).coerceAtLeast(1f)
+        val stepY = (metrics.cellH + metrics.gapV).coerceAtLeast(1f)
+        val cellCenter = Offset(
+            gBounds.left + col * stepX + metrics.cellW * 0.5f,
+            gBounds.top + row * stepY + metrics.cellH * 0.5f
+        )
+        return shelfRects.none { it != Rect.Zero && it.contains(cellCenter) }
+    }
+
+    fun findHoveredShelfFolderId(
+        shelfId: Long,
+        pointerRoot: Offset,
+        excludeItemId: Long?
+    ): Long? {
+        val targetShelf = shelves.firstOrNull { it.id == shelfId } ?: return null
+        val slotMap = shelfItemBounds[shelfId] ?: return null
+        return targetShelf.itemIds.firstOrNull { iid ->
+            if (iid == excludeItemId) return@firstOrNull false
+            val candidate = items.firstOrNull { it.id == iid }
+            if (candidate !is GridItem.FolderItem) return@firstOrNull false
+            val r = slotMap[iid] ?: return@firstOrNull false
+            // Generous central 76% x 84% folder hit zone so folders feel effortless to drop into,
+            // while still allowing reordering past a folder by hugging its outer edge.
+            val padX = r.width * 0.12f
+            val padY = r.height * 0.08f
+            pointerRoot.x in (r.left + padX)..(r.right - padX) &&
+                pointerRoot.y in (r.top + padY)..(r.bottom - padY)
+        }
+    }
+
+    fun findHoveredShelfAppId(
+        shelfId: Long,
+        pointerRoot: Offset,
+        excludeItemId: Long?
+    ): Long? {
+        val targetShelf = shelves.firstOrNull { it.id == shelfId } ?: return null
+        val slotMap = shelfItemBounds[shelfId] ?: return null
+        return targetShelf.itemIds.firstOrNull { iid ->
+            if (iid == excludeItemId) return@firstOrNull false
+            val candidate = items.firstOrNull { it.id == iid }
+            if (candidate !is GridItem.AppShortcut) return@firstOrNull false
+            val r = slotMap[iid] ?: return@firstOrNull false
+            // Tight central 54% x 62% core zone so quick edge drags reorder cleanly while dwelling creates a folder.
+            val padX = r.width * 0.23f
+            val padY = r.height * 0.19f
+            pointerRoot.x in (r.left + padX)..(r.right - padX) &&
+                pointerRoot.y in (r.top + padY)..(r.bottom - padY)
+        }
+    }
+
+    fun findHoveredFreeGridFolderId(
+        curPageId: Int,
+        col: Int,
+        row: Int,
+        pointerRoot: Offset,
+        gBounds: Rect,
+        metrics: HomeGridMetrics,
+        excludeItemId: Long?
+    ): Long? {
+        val folder = items.firstOrNull {
+            it.pageId == curPageId &&
+                it.id !in shelfItemIds &&
+                it.id != excludeItemId &&
+                it is GridItem.FolderItem &&
+                it.col == col &&
+                it.row == row
+        } ?: return null
+        val stepX = (metrics.cellW + metrics.gapH).coerceAtLeast(1f)
+        val stepY = (metrics.cellH + metrics.gapV).coerceAtLeast(1f)
+        val cellLeft = gBounds.left + col * stepX
+        val cellTop = gBounds.top + row * stepY
+        val inFolderZone = pointerRoot.x in (cellLeft + metrics.cellW * 0.12f)..(cellLeft + metrics.cellW * 0.88f) &&
+            pointerRoot.y in (cellTop + metrics.cellH * 0.08f)..(cellTop + metrics.cellH * 0.92f)
+        return if (inFolderZone) folder.id else null
+    }
 
     fun updateShelfDragPointer(pointerRoot: Offset, vx: Float) {
         dragPointerRootState.value = pointerRoot
@@ -426,6 +677,38 @@ fun HomeWorkspaceScreen(
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
 
+        val canDropInDock = settings.showDock && cur.item is GridItem.AppShortcut && !overRemove
+        val canMergeIntoFolder = cur.item is GridItem.AppShortcut
+        val dockBounds = dockRowBoundsHolder.rect
+        val overDock = canDropInDock &&
+            dockBounds != Rect.Zero &&
+            pointerRoot.x in (dockBounds.left - dockSlopPx)..(dockBounds.right + dockSlopPx) &&
+            pointerRoot.y in (dockBounds.top - dockSlopPx)..(dockBounds.bottom + dockSlopPx)
+
+        val visibleDock = dockItems.take(settings.dockCount)
+        val dockSlotCount = if (visibleDock.size < settings.dockCount) {
+            (visibleDock.size + 1).coerceAtLeast(1)
+        } else {
+            visibleDock.size.coerceAtLeast(1)
+        }
+        val nextDockSlot = if (overDock) {
+            val frac = ((pointerRoot.x - dockBounds.left) / dockBounds.width.coerceAtLeast(1f))
+                .coerceIn(0f, 0.9999f)
+            (frac * dockSlotCount).toInt().coerceIn(0, dockSlotCount - 1)
+        } else null
+        if (nextDockSlot != null && nextDockSlot != cur.hoverDockSlot) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+
+        val rootBounds = homeRootBoundsHolder.rect
+        edgeFlipDir = if (!overRemove && !overDock && rootBounds != Rect.Zero) {
+            when {
+                pointerRoot.x <= rootBounds.left + edgeZonePx && pagerState.currentPage > 0 -> -1
+                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < orderedPages.lastIndex -> 1
+                else -> 0
+            }
+        } else 0
+
         val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: 0
         val currentPageShelfIds = when {
             curPageId == 0 -> currentPage0Shelves.map { it.id }.toSet()
@@ -433,15 +716,20 @@ fun HomeWorkspaceScreen(
             else -> emptySet()
         }
         val candidates = shelfCardBounds.entries.filter { it.key in currentPageShelfIds && it.value != Rect.Zero }
-        val hitShelfId = if (overRemove) {
+        // Strict containment only: never snap to an adjacent Bento row sibling (e.g. Photo next to Extras).
+        val rawHitShelfId = if (overRemove || overDock) {
             null
         } else {
             candidates.firstOrNull { pointerRoot in it.value }?.key
-                ?: candidates.minByOrNull { (_, r) ->
-                    val cy = r.center.y
-                    abs(pointerRoot.y - cy)
-                }?.key
         }
+        val shelfFolderHit = if (rawHitShelfId != null && canMergeIntoFolder) {
+            findHoveredShelfFolderId(rawHitShelfId, pointerRoot, cur.item.id)
+        } else null
+        val shelfAppHit = if (rawHitShelfId != null && shelfFolderHit == null && canMergeIntoFolder) {
+            findHoveredShelfAppId(rawHitShelfId, pointerRoot, cur.item.id)
+        } else null
+        val shelfAppConfirmed = shelfAppHit != null && cur.confirmedMergeId == shelfAppHit
+        val hitShelfId = if (shelfFolderHit == null && !shelfAppConfirmed) rawHitShelfId else null
         val targetIdx = if (hitShelfId != null) {
             val slotMap = shelfItemBounds[hitShelfId]
             val targetShelf = shelves.firstOrNull { it.id == hitShelfId }
@@ -452,33 +740,600 @@ fun HomeWorkspaceScreen(
             }.coerceIn(0, otherIds.size)
         } else 0
 
-        if (hitShelfId != cur.targetShelfId || targetIdx != cur.targetIndex) {
-            if (!overRemove && hitShelfId != null) {
+        var nextCol = -1
+        var nextRow = -1
+        var candMerge: Long? = shelfFolderHit ?: shelfAppHit
+        var confirmedId: Long? = shelfFolderHit ?: if (shelfAppConfirmed) shelfAppHit else null
+        val gBounds = activePageGridBoundsHolder.rect
+        val metrics = activePageMetrics
+        if (!overRemove && !overDock && rawHitShelfId == null &&
+            gBounds != Rect.Zero && metrics != null &&
+            pointerRoot.x in gBounds.left..gBounds.right &&
+            pointerRoot.y in gBounds.top..gBounds.bottom
+        ) {
+            val cols = settings.cols.coerceIn(4, 6)
+            val rows = settings.rows.coerceIn(5, 7)
+            val stepX = (metrics.cellW + metrics.gapH).coerceAtLeast(1f)
+            val stepY = (metrics.cellH + metrics.gapV).coerceAtLeast(1f)
+            val candCol = ((pointerRoot.x - gBounds.left) / stepX).toInt().coerceIn(0, cols - 1)
+            val candRow = ((pointerRoot.y - gBounds.top) / stepY).toInt().coerceIn(0, rows - 1)
+            if (isCellClearOfShelves(candCol, candRow, gBounds, metrics, candidates.map { it.value })) {
+                val freeFolderHit = if (canMergeIntoFolder) {
+                    findHoveredFreeGridFolderId(curPageId, candCol, candRow, pointerRoot, gBounds, metrics, cur.item.id)
+                } else null
+                if (freeFolderHit != null) {
+                    candMerge = freeFolderHit
+                    confirmedId = freeFolderHit
+                } else {
+                    nextCol = candCol
+                    nextRow = candRow
+                    if (canMergeIntoFolder) {
+                        val freeApp = items.firstOrNull {
+                            it.pageId == curPageId &&
+                                it.id !in shelfItemIds &&
+                                it.id != cur.item.id &&
+                                it is GridItem.AppShortcut &&
+                                it.col == candCol &&
+                                it.row == candRow
+                        }
+                        if (freeApp != null) {
+                            val cellLeft = gBounds.left + candCol * stepX
+                            val cellTop = gBounds.top + candRow * stepY
+                            val inInner = pointerRoot.x in (cellLeft + metrics.cellW * 0.20f)..(cellLeft + metrics.cellW * 0.80f) &&
+                                pointerRoot.y in (cellTop + metrics.cellH * 0.20f)..(cellTop + metrics.cellH * 0.80f)
+                            if (inInner) {
+                                candMerge = freeApp.id
+                                confirmedId = if (cur.confirmedMergeId == freeApp.id) freeApp.id else null
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (confirmedId != null && confirmedId != cur.confirmedMergeId) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        } else if (confirmedId == null && (hitShelfId != cur.targetShelfId || targetIdx != cur.targetIndex ||
+                nextCol != cur.hoverCol || nextRow != cur.hoverRow)
+        ) {
+            if (!overRemove && !overDock && (hitShelfId != null || nextCol >= 0)) {
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }
         }
         activeShelfDrag = cur.copy(
             targetShelfId = hitShelfId,
             targetIndex = targetIdx,
+            hoverDockSlot = nextDockSlot,
+            hoverCol = nextCol,
+            hoverRow = nextRow,
+            candidateMergeId = candMerge,
+            confirmedMergeId = confirmedId,
             isHoveringRemove = overRemove
         )
     }
 
     fun cancelShelfDrag() {
         activeShelfDrag = null
+        edgeFlipDir = 0
         removePillBoundsHolder.rect = Rect.Zero
+        settlePagerIfOffset()
     }
 
     fun finishShelfDrag() {
         val drag = activeShelfDrag ?: return
         activeShelfDrag = null
+        edgeFlipDir = 0
         removePillBoundsHolder.rect = Rect.Zero
+        settlePagerIfOffset()
         if (drag.isHoveringRemove) {
             workspaceRepository.removeItemFromHome(drag.item.id)
             return
         }
-        val targetShelfId = drag.targetShelfId ?: return
-        workspaceRepository.moveShelfItem(drag.item.id, targetShelfId, drag.targetIndex)
+        val targetDockSlot = drag.hoverDockSlot
+        if (targetDockSlot != null && drag.item is GridItem.AppShortcut) {
+            workspaceRepository.moveShortcutToDock(drag.item.id, targetDockSlot, settings.dockCount)
+            return
+        }
+        val mergeId = drag.confirmedMergeId
+        if (mergeId != null && drag.item is GridItem.AppShortcut) {
+            val target = items.firstOrNull { it.id == mergeId }
+            when (target) {
+                is GridItem.FolderItem -> {
+                    workspaceRepository.addAppToFolder(
+                        folderId = target.id,
+                        appKey = drag.item.appKey,
+                        removeSourceItemId = drag.item.id,
+                        shortcutId = drag.item.shortcutId,
+                        shortcutLabel = if (drag.item.shortcutId != null) drag.item.label else null
+                    )
+                    return
+                }
+                is GridItem.AppShortcut -> {
+                    workspaceRepository.createFolderFromShortcuts(drag.item.id, target.id)
+                    return
+                }
+                else -> Unit
+            }
+        }
+        val targetShelfId = drag.targetShelfId
+        if (targetShelfId != null) {
+            workspaceRepository.moveShelfItem(drag.item.id, targetShelfId, drag.targetIndex)
+            return
+        }
+        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: return
+        if (drag.hoverCol >= 0 && drag.hoverRow >= 0) {
+            workspaceRepository.ejectShelfItemToGrid(drag.item.id, curPageId, drag.hoverCol, drag.hoverRow)
+        }
+    }
+
+    fun updateShortcutDragPointer(pointerRoot: Offset, vx: Float) {
+        dragPointerRootState.value = pointerRoot
+        dragVelocityXState.floatValue = vx
+        val cur = activeShortcutDrag ?: return
+
+        val dockBounds = dockRowBoundsHolder.rect
+        val overDock = settings.showDock &&
+            dockBounds != Rect.Zero &&
+            pointerRoot.x in (dockBounds.left - dockSlopPx)..(dockBounds.right + dockSlopPx) &&
+            pointerRoot.y in (dockBounds.top - dockSlopPx)..(dockBounds.bottom + dockSlopPx)
+
+        val visibleDock = dockItems.take(settings.dockCount)
+        val dockSlotCount = if (visibleDock.size < settings.dockCount) {
+            (visibleDock.size + 1).coerceAtLeast(1)
+        } else {
+            visibleDock.size.coerceAtLeast(1)
+        }
+        val nextDockSlot = if (overDock) {
+            val frac = ((pointerRoot.x - dockBounds.left) / dockBounds.width.coerceAtLeast(1f))
+                .coerceIn(0f, 0.9999f)
+            (frac * dockSlotCount).toInt().coerceIn(0, dockSlotCount - 1)
+        } else null
+        if (nextDockSlot != null && nextDockSlot != cur.hoverDockSlot) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+
+        val rootBounds = homeRootBoundsHolder.rect
+        edgeFlipDir = if (!overDock && rootBounds != Rect.Zero) {
+            when {
+                pointerRoot.x <= rootBounds.left + edgeZonePx && pagerState.currentPage > 0 -> -1
+                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < orderedPages.lastIndex -> 1
+                else -> 0
+            }
+        } else 0
+
+        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: 0
+        val currentPageShelfIds = when {
+            curPageId == 0 -> currentPage0Shelves.map { it.id }.toSet()
+            curPageId >= 1 -> currentNonHomeShelfPages.getOrNull(curPageId - 1)?.map { it.id }?.toSet().orEmpty()
+            else -> emptySet()
+        }
+        val shelfCandidates = shelfCardBounds.entries.filter { it.key in currentPageShelfIds && it.value != Rect.Zero }
+        val rawHitShelfId = if (overDock) {
+            null
+        } else {
+            shelfCandidates.firstOrNull { pointerRoot in it.value }?.key
+        }
+        val shelfFolderHit = if (rawHitShelfId != null) {
+            findHoveredShelfFolderId(rawHitShelfId, pointerRoot, null)
+        } else null
+        val shelfAppHit = if (rawHitShelfId != null && shelfFolderHit == null) {
+            findHoveredShelfAppId(rawHitShelfId, pointerRoot, null)
+        } else null
+        val shelfAppConfirmed = shelfAppHit != null && cur.confirmedMergeId == shelfAppHit
+        val hitShelfId = if (shelfFolderHit == null && !shelfAppConfirmed) rawHitShelfId else null
+        val targetShelfIdx = if (hitShelfId != null) {
+            val slotMap = shelfItemBounds[hitShelfId]
+            val targetShelf = shelves.firstOrNull { it.id == hitShelfId }
+            val existingIds = targetShelf?.itemIds.orEmpty()
+            existingIds.count { oid ->
+                val rect = slotMap?.get(oid)
+                rect != null && (rect.bottom < pointerRoot.y || (pointerRoot.y in rect.top..rect.bottom && rect.center.x < pointerRoot.x))
+            }.coerceIn(0, existingIds.size)
+        } else 0
+
+        var nextCol = -1
+        var nextRow = -1
+        var candMerge: Long? = shelfFolderHit ?: shelfAppHit
+        var confirmedId: Long? = shelfFolderHit ?: if (shelfAppConfirmed) shelfAppHit else null
+        val gBounds = activePageGridBoundsHolder.rect
+        val metrics = activePageMetrics
+        if (!overDock && rawHitShelfId == null && gBounds != Rect.Zero && metrics != null &&
+            pointerRoot.x in gBounds.left..gBounds.right &&
+            pointerRoot.y in gBounds.top..gBounds.bottom
+        ) {
+            val cols = settings.cols.coerceIn(4, 6)
+            val rows = settings.rows.coerceIn(5, 7)
+            val stepX = (metrics.cellW + metrics.gapH).coerceAtLeast(1f)
+            val stepY = (metrics.cellH + metrics.gapV).coerceAtLeast(1f)
+            val candCol = ((pointerRoot.x - gBounds.left) / stepX).toInt().coerceIn(0, cols - 1)
+            val candRow = ((pointerRoot.y - gBounds.top) / stepY).toInt().coerceIn(0, rows - 1)
+            if (isCellClearOfShelves(candCol, candRow, gBounds, metrics, shelfCandidates.map { it.value })) {
+                val freeFolderHit = findHoveredFreeGridFolderId(curPageId, candCol, candRow, pointerRoot, gBounds, metrics, null)
+                if (freeFolderHit != null) {
+                    candMerge = freeFolderHit
+                    confirmedId = freeFolderHit
+                } else {
+                    nextCol = candCol
+                    nextRow = candRow
+                    val freeApp = items.firstOrNull {
+                        it.pageId == curPageId &&
+                            it.id !in shelfItemIds &&
+                            it is GridItem.AppShortcut &&
+                            it.col == candCol &&
+                            it.row == candRow
+                    }
+                    if (freeApp != null) {
+                        val cellLeft = gBounds.left + candCol * stepX
+                        val cellTop = gBounds.top + candRow * stepY
+                        val inInner = pointerRoot.x in (cellLeft + metrics.cellW * 0.20f)..(cellLeft + metrics.cellW * 0.80f) &&
+                            pointerRoot.y in (cellTop + metrics.cellH * 0.20f)..(cellTop + metrics.cellH * 0.80f)
+                        if (inInner) {
+                            candMerge = freeApp.id
+                            confirmedId = if (cur.confirmedMergeId == freeApp.id) freeApp.id else null
+                        }
+                    }
+                }
+            }
+        }
+
+        if (confirmedId != null && confirmedId != cur.confirmedMergeId) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        } else if (confirmedId == null && (hitShelfId != cur.targetShelfId ||
+                targetShelfIdx != cur.targetShelfIndex ||
+                nextCol != cur.hoverCol ||
+                nextRow != cur.hoverRow)
+        ) {
+            if (!overDock && (hitShelfId != null || nextCol >= 0)) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        }
+
+        activeShortcutDrag = cur.copy(
+            hoverDockSlot = nextDockSlot,
+            targetShelfId = hitShelfId,
+            targetShelfIndex = targetShelfIdx,
+            hoverCol = nextCol,
+            hoverRow = nextRow,
+            candidateMergeId = candMerge,
+            confirmedMergeId = confirmedId
+        )
+    }
+
+    fun startShortcutDrag(shortcut: com.obsidian.launcher.ui.glass.SpotlightShortcutItem, rootPos: Offset) {
+        activeShortcutDrag = ActiveShortcutDrag(shortcut = shortcut, startPointerRoot = rootPos)
+        updateShortcutDragPointer(rootPos, 0f)
+    }
+
+    fun cancelShortcutDrag() {
+        activeShortcutDrag = null
+        activeContextMenu = null
+        edgeFlipDir = 0
+        settlePagerIfOffset()
+    }
+
+    fun finishShortcutDrag() {
+        val drag = activeShortcutDrag ?: return
+        val dropRoot = dragPointerRootState.value
+        activeShortcutDrag = null
+        activeContextMenu = null
+        edgeFlipDir = 0
+        settlePagerIfOffset()
+        // Guard against accidental micro-taps cancelling into an unintended drop
+        if ((dropRoot - drag.startPointerRoot).getDistance() < minShortcutDragPx) {
+            return
+        }
+        val sc = drag.shortcut
+        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
+        scope.launch {
+            when {
+                drag.hoverDockSlot != null -> {
+                    val ok = workspaceRepository.pinShortcutToDock(
+                        slotIndex = drag.hoverDockSlot,
+                        pkg = sc.packageName,
+                        cls = sc.className,
+                        shortcutId = sc.id,
+                        label = sc.label,
+                        userSerial = sc.userSerial
+                    )
+                    Toast.makeText(
+                        context,
+                        if (ok) "Pinned ${sc.label} to Dock" else "Could not pin to Dock",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                drag.confirmedMergeId != null -> {
+                    val target = items.firstOrNull { it.id == drag.confirmedMergeId }
+                    when (target) {
+                        is GridItem.FolderItem -> {
+                            val ok = workspaceRepository.addPinnedShortcutToFolder(
+                                folderId = target.id,
+                                pkg = sc.packageName,
+                                cls = sc.className,
+                                shortcutId = sc.id,
+                                label = sc.label,
+                                userSerial = sc.userSerial
+                            )
+                            Toast.makeText(
+                                context,
+                                if (ok) "Added ${sc.label} to ${target.title}" else "${sc.label} is already in ${target.title}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        is GridItem.AppShortcut -> {
+                            val ok = workspaceRepository.createFolderFromPinnedShortcutAndHomeItem(
+                                targetItemId = target.id,
+                                pkg = sc.packageName,
+                                cls = sc.className,
+                                shortcutId = sc.id,
+                                label = sc.label,
+                                userSerial = sc.userSerial
+                            )
+                            Toast.makeText(
+                                context,
+                                if (ok) "Created folder with ${sc.label}" else "Could not create folder",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        else -> Unit
+                    }
+                }
+                drag.targetShelfId != null -> {
+                    val shelfName = shelves.firstOrNull { it.id == drag.targetShelfId }?.title ?: "shelf"
+                    val ok = workspaceRepository.addPinnedShortcutToShelf(
+                        shelfId = drag.targetShelfId,
+                        pkg = sc.packageName,
+                        cls = sc.className,
+                        shortcutId = sc.id,
+                        label = sc.label,
+                        userSerial = sc.userSerial,
+                        targetIndex = drag.targetShelfIndex
+                    )
+                    Toast.makeText(
+                        context,
+                        if (ok) "Pinned ${sc.label} to $shelfName" else "${sc.label} is already in $shelfName",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                drag.hoverCol >= 0 && drag.hoverRow >= 0 -> {
+                    val res = workspaceRepository.pinShortcutToHomeAt(
+                        pageId = curPageId,
+                        col = drag.hoverCol,
+                        row = drag.hoverRow,
+                        pkg = sc.packageName,
+                        cls = sc.className,
+                        shortcutId = sc.id,
+                        label = sc.label,
+                        userSerial = sc.userSerial
+                    )
+                    val msg = when (res) {
+                        HomePlacementResult.PLACED -> "Pinned ${sc.label} to Home"
+                        HomePlacementResult.ALREADY_PLACED -> "${sc.label} is already on Home"
+                        HomePlacementResult.PAGE_FULL -> "Page is full"
+                        HomePlacementResult.PAGE_MISSING -> "Home page not found"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    fun updateFolderOutDragPointer(pointerRoot: Offset, vx: Float) {
+        dragPointerRootState.value = pointerRoot
+        dragVelocityXState.floatValue = vx
+        val cur = activeFolderOutDrag ?: return
+        val removeBounds = removePillBoundsHolder.rect
+        val overRemove = removeBounds != Rect.Zero &&
+            pointerRoot.x in (removeBounds.left - removeSlopPx)..(removeBounds.right + removeSlopPx) &&
+            pointerRoot.y in (removeBounds.top - removeSlopPx)..(removeBounds.bottom + removeSlopPx)
+        if (overRemove && !cur.isHoveringRemove) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+
+        val dockBounds = dockRowBoundsHolder.rect
+        val overDock = settings.showDock && !overRemove &&
+            dockBounds != Rect.Zero &&
+            pointerRoot.x in (dockBounds.left - dockSlopPx)..(dockBounds.right + dockSlopPx) &&
+            pointerRoot.y in (dockBounds.top - dockSlopPx)..(dockBounds.bottom + dockSlopPx)
+
+        val visibleDock = dockItems.take(settings.dockCount)
+        val dockSlotCount = if (visibleDock.size < settings.dockCount) {
+            (visibleDock.size + 1).coerceAtLeast(1)
+        } else {
+            visibleDock.size.coerceAtLeast(1)
+        }
+        val nextDockSlot = if (overDock) {
+            val frac = ((pointerRoot.x - dockBounds.left) / dockBounds.width.coerceAtLeast(1f))
+                .coerceIn(0f, 0.9999f)
+            (frac * dockSlotCount).toInt().coerceIn(0, dockSlotCount - 1)
+        } else null
+        if (nextDockSlot != null && nextDockSlot != cur.hoverDockSlot) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+
+        val rootBounds = homeRootBoundsHolder.rect
+        edgeFlipDir = if (!overRemove && !overDock && rootBounds != Rect.Zero) {
+            when {
+                pointerRoot.x <= rootBounds.left + edgeZonePx && pagerState.currentPage > 0 -> -1
+                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < orderedPages.lastIndex -> 1
+                else -> 0
+            }
+        } else 0
+
+        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
+        val currentPageShelfIds = when {
+            curPageId == 0 -> currentPage0Shelves.map { it.id }.toSet()
+            curPageId >= 1 -> currentNonHomeShelfPages.getOrNull(curPageId - 1)?.map { it.id }?.toSet().orEmpty()
+            else -> emptySet()
+        }
+        val shelfCandidates = shelfCardBounds.entries.filter { it.key in currentPageShelfIds && it.value != Rect.Zero }
+        val rawHitShelfId = if (!overRemove && !overDock) {
+            shelfCandidates.firstOrNull { pointerRoot in it.value }?.key
+        } else null
+        val shelfFolderHit = if (rawHitShelfId != null) {
+            findHoveredShelfFolderId(rawHitShelfId, pointerRoot, cur.sourceFolderId)
+        } else null
+        val shelfAppHit = if (rawHitShelfId != null && shelfFolderHit == null) {
+            findHoveredShelfAppId(rawHitShelfId, pointerRoot, cur.sourceFolderId)
+        } else null
+        val shelfAppConfirmed = shelfAppHit != null && cur.confirmedMergeId == shelfAppHit
+        val hitShelfId = if (shelfFolderHit == null && !shelfAppConfirmed) rawHitShelfId else null
+        val targetShelfIdx = if (hitShelfId != null) {
+            val slotMap = shelfItemBounds[hitShelfId]
+            val targetShelf = shelves.firstOrNull { it.id == hitShelfId }
+            val existingIds = targetShelf?.itemIds.orEmpty()
+            existingIds.count { oid ->
+                val rect = slotMap?.get(oid)
+                rect != null && (rect.bottom < pointerRoot.y || (pointerRoot.y in rect.top..rect.bottom && rect.center.x < pointerRoot.x))
+            }.coerceIn(0, existingIds.size)
+        } else 0
+
+        var nextCol = -1
+        var nextRow = -1
+        var candMerge: Long? = shelfFolderHit ?: shelfAppHit
+        var confirmedId: Long? = shelfFolderHit ?: if (shelfAppConfirmed) shelfAppHit else null
+        val gBounds = activePageGridBoundsHolder.rect
+        val metrics = activePageMetrics
+        if (!overRemove && !overDock && rawHitShelfId == null &&
+            gBounds != Rect.Zero && metrics != null &&
+            pointerRoot.x in gBounds.left..gBounds.right &&
+            pointerRoot.y in gBounds.top..gBounds.bottom
+        ) {
+            val cols = settings.cols.coerceIn(4, 6)
+            val rows = settings.rows.coerceIn(5, 7)
+            val stepX = (metrics.cellW + metrics.gapH).coerceAtLeast(1f)
+            val stepY = (metrics.cellH + metrics.gapV).coerceAtLeast(1f)
+            val candCol = ((pointerRoot.x - gBounds.left) / stepX).toInt().coerceIn(0, cols - 1)
+            val candRow = ((pointerRoot.y - gBounds.top) / stepY).toInt().coerceIn(0, rows - 1)
+            if (isCellClearOfShelves(candCol, candRow, gBounds, metrics, shelfCandidates.map { it.value })) {
+                val freeFolderHit = findHoveredFreeGridFolderId(
+                    curPageId, candCol, candRow, pointerRoot, gBounds, metrics, cur.sourceFolderId
+                )
+                if (freeFolderHit != null) {
+                    candMerge = freeFolderHit
+                    confirmedId = freeFolderHit
+                } else {
+                    nextCol = candCol
+                    nextRow = candRow
+                    val freeApp = items.firstOrNull {
+                        it.pageId == curPageId &&
+                            it.id !in shelfItemIds &&
+                            it.id != cur.sourceFolderId &&
+                            it is GridItem.AppShortcut &&
+                            it.col == candCol &&
+                            it.row == candRow
+                    }
+                    if (freeApp != null) {
+                        val cellLeft = gBounds.left + candCol * stepX
+                        val cellTop = gBounds.top + candRow * stepY
+                        val inInner = pointerRoot.x in (cellLeft + metrics.cellW * 0.20f)..(cellLeft + metrics.cellW * 0.80f) &&
+                            pointerRoot.y in (cellTop + metrics.cellH * 0.20f)..(cellTop + metrics.cellH * 0.80f)
+                        if (inInner) {
+                            candMerge = freeApp.id
+                            confirmedId = if (cur.confirmedMergeId == freeApp.id) freeApp.id else null
+                        }
+                    }
+                }
+            }
+        }
+
+        if (confirmedId != null && confirmedId != cur.confirmedMergeId) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        } else if (confirmedId == null && (hitShelfId != cur.targetShelfId ||
+                targetShelfIdx != cur.targetShelfIndex ||
+                nextCol != cur.hoverCol ||
+                nextRow != cur.hoverRow)
+        ) {
+            if (!overRemove && !overDock && (hitShelfId != null || nextCol >= 0)) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        }
+
+        activeFolderOutDrag = cur.copy(
+            hoverCol = nextCol,
+            hoverRow = nextRow,
+            hoverDockSlot = nextDockSlot,
+            targetShelfId = hitShelfId,
+            targetShelfIndex = targetShelfIdx,
+            candidateMergeId = candMerge,
+            confirmedMergeId = confirmedId,
+            isHoveringRemove = overRemove
+        )
+    }
+
+    fun startFolderOutDrag(folder: GridItem.FolderItem, entry: FolderEntry, label: String, rootPos: Offset) {
+        activeFolderOutDrag = ActiveFolderOutDrag(
+            sourceFolderId = folder.id,
+            entry = entry,
+            label = label
+        )
+        updateFolderOutDragPointer(rootPos, 0f)
+    }
+
+    fun cancelFolderOutDrag() {
+        activeFolderOutDrag = null
+        edgeFlipDir = 0
+        removePillBoundsHolder.rect = Rect.Zero
+        settlePagerIfOffset()
+    }
+
+    fun finishFolderOutDrag() {
+        val drag = activeFolderOutDrag ?: return
+        activeFolderOutDrag = null
+        edgeFlipDir = 0
+        removePillBoundsHolder.rect = Rect.Zero
+        settlePagerIfOffset()
+        val currentPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: return
+        when {
+            drag.isHoveringRemove -> {
+                workspaceRepository.removeAppFromFolder(drag.sourceFolderId, drag.entry)
+            }
+            drag.hoverDockSlot != null -> {
+                workspaceRepository.ejectFolderEntryToDock(
+                    folderId = drag.sourceFolderId,
+                    entry = drag.entry,
+                    label = drag.label,
+                    targetSlot = drag.hoverDockSlot,
+                    maxDockCount = settings.dockCount
+                )
+            }
+            drag.confirmedMergeId != null -> {
+                val target = items.firstOrNull { it.id == drag.confirmedMergeId }
+                when (target) {
+                    is GridItem.FolderItem -> workspaceRepository.moveFolderEntryToFolder(
+                        sourceFolderId = drag.sourceFolderId,
+                        targetFolderId = target.id,
+                        entry = drag.entry,
+                        label = drag.label
+                    )
+                    is GridItem.AppShortcut -> workspaceRepository.createFolderFromEjectedEntryAndHomeItem(
+                        sourceFolderId = drag.sourceFolderId,
+                        targetItemId = target.id,
+                        entry = drag.entry,
+                        label = drag.label
+                    )
+                    else -> Unit
+                }
+            }
+            drag.targetShelfId != null -> {
+                workspaceRepository.ejectFolderEntryToShelf(
+                    folderId = drag.sourceFolderId,
+                    entry = drag.entry,
+                    label = drag.label,
+                    targetShelfId = drag.targetShelfId,
+                    targetIndex = drag.targetShelfIndex
+                )
+            }
+            drag.hoverCol >= 0 && drag.hoverRow >= 0 -> {
+                workspaceRepository.ejectFolderEntryToHome(
+                    folderId = drag.sourceFolderId,
+                    entry = drag.entry,
+                    label = drag.label,
+                    pageId = currentPageId,
+                    col = drag.hoverCol,
+                    row = drag.hoverRow
+                )
+            }
+        }
     }
 
     fun updateHomeDragPointer(pointerRoot: Offset, vx: Float) {
@@ -529,19 +1384,53 @@ fun HomeWorkspaceScreen(
             }
         } else 0
 
+        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
+        val currentPageShelfIds = when {
+            curPageId == 0 -> currentPage0Shelves.map { it.id }.toSet()
+            curPageId >= 1 -> currentNonHomeShelfPages.getOrNull(curPageId - 1)?.map { it.id }?.toSet().orEmpty()
+            else -> emptySet()
+        }
+        val shelfCandidates = shelfCardBounds.entries.filter { it.key in currentPageShelfIds && it.value != Rect.Zero }
+        val canDropIntoShelf = payload is DragPayload.HomeItem && payload.item !is GridItem.WidgetItem
+        val canMergeIntoFolder = when (payload) {
+            is DragPayload.DockItem -> true
+            is DragPayload.HomeItem -> payload.item is GridItem.AppShortcut
+        }
+        val dragAppSourceId = (payload as? DragPayload.HomeItem)?.item?.id
+        val rawHitShelfId = if (!overRemove && !overDock) {
+            shelfCandidates.firstOrNull { pointerRoot in it.value }?.key
+        } else null
+        val shelfFolderHit = if (rawHitShelfId != null && canMergeIntoFolder) {
+            findHoveredShelfFolderId(rawHitShelfId, pointerRoot, dragAppSourceId)
+        } else null
+        val shelfAppHit = if (rawHitShelfId != null && shelfFolderHit == null && canMergeIntoFolder) {
+            findHoveredShelfAppId(rawHitShelfId, pointerRoot, dragAppSourceId)
+        } else null
+        val shelfAppConfirmed = shelfAppHit != null && cur.confirmedMergeId == shelfAppHit
+        val hitShelfId = if (shelfFolderHit == null && !shelfAppConfirmed && canDropIntoShelf) rawHitShelfId else null
+        val targetShelfIdx = if (hitShelfId != null) {
+            val slotMap = shelfItemBounds[hitShelfId]
+            val targetShelf = shelves.firstOrNull { it.id == hitShelfId }
+            val existingIds = targetShelf?.itemIds.orEmpty()
+            existingIds.count { oid ->
+                val rect = slotMap?.get(oid)
+                rect != null && (rect.bottom < pointerRoot.y || (pointerRoot.y in rect.top..rect.bottom && rect.center.x < pointerRoot.x))
+            }.coerceIn(0, existingIds.size)
+        } else 0
+
         val cols = settings.cols.coerceIn(4, 6)
         val rows = settings.rows.coerceIn(5, 7)
         val gBounds = activePageGridBoundsHolder.rect
         val metrics = activePageMetrics
         var nextCol = -1
         var nextRow = -1
-        var candMerge: Long? = null
+        var candMerge: Long? = shelfFolderHit ?: shelfAppHit
 
         val inGridBounds = gBounds != Rect.Zero &&
             pointerRoot.x in gBounds.left..gBounds.right &&
             pointerRoot.y in gBounds.top..gBounds.bottom
 
-        if (!overRemove && !overDock && inGridBounds && metrics != null) {
+        if (!overRemove && !overDock && rawHitShelfId == null && inGridBounds && metrics != null) {
             val stepX = (metrics.cellW + metrics.gapH).coerceAtLeast(1f)
             val stepY = (metrics.cellH + metrics.gapV).coerceAtLeast(1f)
             val draggedWidget = (payload as? DragPayload.HomeItem)?.item as? GridItem.WidgetItem
@@ -553,17 +1442,18 @@ fun HomeWorkspaceScreen(
                     .roundToInt()
                     .coerceIn(0, (rows - draggedWidget.rowSpan).coerceAtLeast(0))
             } else {
-                nextCol = ((pointerRoot.x - gBounds.left) / stepX).toInt().coerceIn(0, cols - 1)
-                nextRow = ((pointerRoot.y - gBounds.top) / stepY).toInt().coerceIn(0, rows - 1)
+                val candCol = ((pointerRoot.x - gBounds.left) / stepX).toInt().coerceIn(0, cols - 1)
+                val candRow = ((pointerRoot.y - gBounds.top) / stepY).toInt().coerceIn(0, rows - 1)
+                if (isCellClearOfShelves(candCol, candRow, gBounds, metrics, shelfCandidates.map { it.value })) {
+                    nextCol = candCol
+                    nextRow = candRow
+                }
             }
 
-            val dragAppSourceId = (payload as? DragPayload.HomeItem)?.item?.id
-            val isSingleApp = payload is DragPayload.DockItem ||
-                (payload is DragPayload.HomeItem && payload.item is GridItem.AppShortcut)
-            if (isSingleApp) {
-                val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
+            if (canMergeIntoFolder && nextCol >= 0 && nextRow >= 0) {
                 val cellItem = items.firstOrNull {
                     it.pageId == curPageId &&
+                        it.id !in shelfItemIds &&
                         it.id != dragAppSourceId &&
                         it !is GridItem.WidgetItem &&
                         it.col == nextCol &&
@@ -572,9 +1462,14 @@ fun HomeWorkspaceScreen(
                 if (cellItem != null) {
                     val cellLeft = gBounds.left + nextCol * stepX
                     val cellTop = gBounds.top + nextRow * stepY
-                    val inInner60 = pointerRoot.x in (cellLeft + metrics.cellW * 0.20f)..(cellLeft + metrics.cellW * 0.80f) &&
-                        pointerRoot.y in (cellTop + metrics.cellH * 0.20f)..(cellTop + metrics.cellH * 0.80f)
-                    if (inInner60) {
+                    val inZone = if (cellItem is GridItem.FolderItem) {
+                        pointerRoot.x in (cellLeft + metrics.cellW * 0.12f)..(cellLeft + metrics.cellW * 0.88f) &&
+                            pointerRoot.y in (cellTop + metrics.cellH * 0.08f)..(cellTop + metrics.cellH * 0.92f)
+                    } else {
+                        pointerRoot.x in (cellLeft + metrics.cellW * 0.20f)..(cellLeft + metrics.cellW * 0.80f) &&
+                            pointerRoot.y in (cellTop + metrics.cellH * 0.20f)..(cellTop + metrics.cellH * 0.80f)
+                    }
+                    if (inZone) {
                         candMerge = cellItem.id
                     }
                 }
@@ -582,8 +1477,15 @@ fun HomeWorkspaceScreen(
         }
 
         val cellChanged = nextCol != cur.hoverCol || nextRow != cur.hoverRow
-        val confirmedId = if (candMerge != null && cur.confirmedMergeId == candMerge) candMerge else null
-        if (cellChanged && nextCol >= 0 && candMerge == null && !overRemove && !overDock) {
+        val shelfChanged = hitShelfId != cur.targetShelfId || targetShelfIdx != cur.targetShelfIndex
+        val confirmedId = when {
+            candMerge != null && items.any { it.id == candMerge && it is GridItem.FolderItem } -> candMerge
+            candMerge != null && cur.confirmedMergeId == candMerge -> candMerge
+            else -> null
+        }
+        if (confirmedId != null && confirmedId != cur.confirmedMergeId) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        } else if ((cellChanged && nextCol >= 0 && candMerge == null || shelfChanged && hitShelfId != null) && !overRemove && !overDock) {
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
 
@@ -591,6 +1493,8 @@ fun HomeWorkspaceScreen(
             hoverCol = nextCol,
             hoverRow = nextRow,
             hoverDockSlot = nextDockSlot,
+            targetShelfId = hitShelfId,
+            targetShelfIndex = targetShelfIdx,
             candidateMergeId = candMerge,
             confirmedMergeId = confirmedId,
             isHoveringRemove = overRemove
@@ -601,6 +1505,7 @@ fun HomeWorkspaceScreen(
         activeHomeDrag = null
         edgeFlipDir = 0
         removePillBoundsHolder.rect = Rect.Zero
+        settlePagerIfOffset()
     }
 
     fun finishHomeDrag() {
@@ -608,6 +1513,7 @@ fun HomeWorkspaceScreen(
         activeHomeDrag = null
         edgeFlipDir = 0
         removePillBoundsHolder.rect = Rect.Zero
+        settlePagerIfOffset()
         val currentPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: return
         val payload = drag.payload
 
@@ -658,7 +1564,9 @@ fun HomeWorkspaceScreen(
                             workspaceRepository.addAppToFolder(
                                 folderId = target.id,
                                 appKey = payload.item.appKey,
-                                removeSourceItemId = payload.item.id
+                                removeSourceItemId = payload.item.id,
+                                shortcutId = payload.item.shortcutId,
+                                shortcutLabel = if (payload.item.shortcutId != null) payload.item.label else null
                             )
                             return
                         }
@@ -679,6 +1587,12 @@ fun HomeWorkspaceScreen(
                     }
                 }
             }
+        }
+
+        val targetShelfId = drag.targetShelfId
+        if (targetShelfId != null && payload is DragPayload.HomeItem && payload.item !is GridItem.WidgetItem) {
+            workspaceRepository.addGridItemToShelf(payload.item.id, targetShelfId, drag.targetShelfIndex)
+            return
         }
 
         val cols = settings.cols.coerceIn(4, 6)
@@ -709,18 +1623,57 @@ fun HomeWorkspaceScreen(
         }
     }
 
+    // Keyed ONLY on edgeFlipDir so crossing the 50% midpoint (which updates pagerState.currentPage)
+    // never cancels animateScrollToPage mid-flight. Placed after update*DragPointer so it can
+    // immediately re-evaluate hover state on the newly arrived page and reset edgeFlipDir if needed.
+    LaunchedEffect(edgeFlipDir) {
+        val dir = edgeFlipDir
+        if (dir == 0) return@LaunchedEffect
+        var waitMs = 420L
+        while (edgeFlipDir == dir) {
+            delay(waitMs)
+            if (activeHomeDrag == null && activeShelfDrag == null && activeShortcutDrag == null && activeFolderOutDrag == null) {
+                break
+            }
+            val targetPage = (pagerState.currentPage + dir).coerceIn(0, orderedPages.lastIndex)
+            if (targetPage == pagerState.currentPage) break
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            // Launch on outer scope so pulling away from the edge mid-scroll never freezes the pager halfway
+            val scrollJob = scope.launch {
+                pagerState.animateScrollToPage(targetPage)
+            }
+            scrollJob.join()
+            val p = dragPointerRootState.value
+            when {
+                activeHomeDrag != null -> updateHomeDragPointer(p, 0f)
+                activeShelfDrag != null -> updateShelfDragPointer(p, 0f)
+                activeShortcutDrag != null -> updateShortcutDragPointer(p, 0f)
+                activeFolderOutDrag != null -> updateFolderOutDragPointer(p, 0f)
+            }
+            waitMs = 680L
+        }
+    }
+
     val showScrim by remember {
         derivedStateOf { maxOf(drawerProgressProvider(), externalBlurProgressProvider()) > 0.01f }
     }
+
+    val curResizeWidgetId by rememberUpdatedState(activeResizeWidgetId)
+    val curLocalOverlayActive by rememberUpdatedState(localOverlayActive)
+    val curAnyDragActive by rememberUpdatedState(
+        activeHomeDrag != null || activeShelfDrag != null || activeShortcutDrag != null || activeFolderOutDrag != null
+    )
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .onGloballyPositioned { homeRootBoundsHolder.rect = it.boundsInRoot() }
-            .pointerInput(activeResizeWidgetId, localOverlayActive, activeHomeDrag != null) {
-                if (activeResizeWidgetId != null || localOverlayActive || activeHomeDrag != null) return@pointerInput
+            .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    if (curResizeWidgetId != null || curLocalOverlayActive || curAnyDragActive) {
+                        return@awaitEachGesture
+                    }
                     val velocityTracker = VelocityTracker()
                     velocityTracker.addPosition(down.uptimeMillis, Offset.Zero)
                     var totalDx = 0f
@@ -733,6 +1686,13 @@ fun HomeWorkspaceScreen(
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (curResizeWidgetId != null || curLocalOverlayActive || curAnyDragActive) {
+                            if (verticalLocked) {
+                                verticalLocked = false
+                                currentVerticalDragEnd(0f)
+                            }
+                            break
+                        }
                         if (!change.pressed) {
                             if (verticalLocked) {
                                 val endVy = velocityTracker.calculateVelocity().y
@@ -771,7 +1731,7 @@ fun HomeWorkspaceScreen(
                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                 ScreenLockAccessibilityService.expandNotificationShade(context)
                             } else if (
-                                absDy > touchSlop * 0.5f &&
+                                absDy > (if (drawerOpenNow) touchSlop * 0.5f else touchSlop * 1.10f) &&
                                 absDy > absDx * 1.15f &&
                                 (totalDy < 0f || drawerOpenNow)
                             ) {
@@ -896,9 +1856,9 @@ fun HomeWorkspaceScreen(
             HorizontalPager(
                 state = pagerState,
                 key = { idx -> orderedPages[idx].pageId },
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = orderedPages.size.coerceIn(2, 8),
                 overscrollEffect = null,
-                userScrollEnabled = activeResizeWidgetId == null && activeHomeDrag == null && activeShelfDrag == null && !localOverlayActive,
+                userScrollEnabled = activeResizeWidgetId == null && activeHomeDrag == null && activeShelfDrag == null && activeShortcutDrag == null && activeFolderOutDrag == null && !localOverlayActive,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -907,6 +1867,54 @@ fun HomeWorkspaceScreen(
             ) { pageIndex ->
                 val page = orderedPages[pageIndex]
                 val isCurrentPage = pagerState.currentPage == pageIndex
+                val pageTransitionStyle = activeTheme.motion.pageTransitionStyle
+                val unlockRevealStyle = activeTheme.motion.unlockRevealStyle
+                val camDistPx = 18f * density.density
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            var finalScaleX = 1f
+                            var finalScaleY = 1f
+                            var finalAlpha = 1f
+                            var finalRotY = 0f
+                            var finalTransY = 0f
+
+                            if (pageTransitionStyle == PageTransitionStyle.CRYSTAL_PRISM && !curAnyDragActive) {
+                                val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
+                                    .coerceIn(-1f, 1f)
+                                val absOff = abs(pageOffset)
+                                if (absOff > 0.001f) {
+                                    finalRotY = -pageOffset * 16.5f
+                                    cameraDistance = camDistPx
+                                    transformOrigin = TransformOrigin(
+                                        pivotFractionX = if (pageOffset < 0f) 0.15f else 0.85f,
+                                        pivotFractionY = 0.5f
+                                    )
+                                    finalScaleX = 1f - 0.075f * absOff
+                                    finalScaleY = 1f - 0.075f * absOff
+                                    finalAlpha = 1f - 0.22f * absOff
+                                }
+                            }
+
+                            if (unlockRevealStyle == UnlockRevealStyle.CRYSTAL_BLOOM) {
+                                val w = unlockRevealProgressProvider().coerceIn(0f, 1f)
+                                if (w > 0.001f && w < 0.999f) {
+                                    val breath = sin(w * Math.PI.toFloat())
+                                    val waveScale = 1f + 0.010f * breath
+                                    finalScaleX *= waveScale
+                                    finalScaleY *= waveScale
+                                    finalTransY = -4.dp.toPx() * breath
+                                }
+                            }
+
+                            rotationY = finalRotY
+                            scaleX = finalScaleX
+                            scaleY = finalScaleY
+                            translationY = finalTransY
+                            alpha = finalAlpha
+                        }
+                ) {
                 val pageItems = remember(items, page.pageId) {
                     items.filter { it.pageId == page.pageId }
                 }
@@ -915,7 +1923,7 @@ fun HomeWorkspaceScreen(
                 }
                 val draggedHomeItemId = (activeHomeDrag?.payload as? DragPayload.HomeItem)?.item?.id
                     ?: activeShelfDrag?.item?.id
-                    ?: openFolderId
+                    ?: openFolderId?.takeIf { activeFolderOutDrag == null && activeShortcutDrag == null }
                     ?: when (val cm = activeContextMenu) {
                         is ActiveContextMenu.AppShortcutMenu -> cm.item.id
                         is ActiveContextMenu.FolderMenu -> cm.item.id
@@ -939,30 +1947,168 @@ fun HomeWorkspaceScreen(
                 } else {
                     emptyList()
                 }
+                val hasDynamicShelves = page.pageId >= 1 && dynamicShelfPage.isNotEmpty()
+                val hasHomeShelves = page.pageId == 0 && page0Shelves.isNotEmpty()
+                val homeReservedBottomRows = if (hasHomeShelves) 2 else 0
+                val freePageItems = remember(pageItems, shelfItemIds) {
+                    pageItems.filter { it.id !in shelfItemIds }
+                }
                 val activeDragSrcShelfId = activeShelfDrag?.sourceShelfId
-                val activeDragTgtShelfId = activeShelfDrag?.takeIf { !it.isHoveringRemove }?.targetShelfId
-                val activeDragTgtIdx = activeShelfDrag?.takeIf { !it.isHoveringRemove }?.targetIndex ?: -1
+                val activeDragTgtShelfId = activeShelfDrag?.takeIf { !it.isHoveringRemove && it.hoverDockSlot == null }?.targetShelfId
+                    ?: activeHomeDrag?.takeIf { !it.isHoveringRemove && it.hoverDockSlot == null }?.targetShelfId
+                    ?: activeShortcutDrag?.takeIf { it.hoverDockSlot == null }?.targetShelfId
+                    ?: activeFolderOutDrag?.takeIf { !it.isHoveringRemove && it.hoverDockSlot == null }?.targetShelfId
+                val activeDragTgtIdx = activeShelfDrag?.takeIf { !it.isHoveringRemove && it.hoverDockSlot == null }?.targetIndex
+                    ?: activeHomeDrag?.takeIf { !it.isHoveringRemove && it.hoverDockSlot == null && it.targetShelfId != null }?.targetShelfIndex
+                    ?: activeShortcutDrag?.takeIf { it.hoverDockSlot == null && it.targetShelfId != null }?.targetShelfIndex
+                    ?: activeFolderOutDrag?.takeIf { !it.isHoveringRemove && it.hoverDockSlot == null && it.targetShelfId != null }?.targetShelfIndex
+                    ?: -1
+                val activeMergeTargetId = dragForThisPage?.confirmedMergeId
+                    ?: activeShelfDrag?.takeIf { isCurrentPage && !it.isHoveringRemove && it.hoverDockSlot == null }?.confirmedMergeId
+                    ?: activeShortcutDrag?.takeIf { isCurrentPage && it.hoverDockSlot == null }?.confirmedMergeId
+                    ?: activeFolderOutDrag?.takeIf { isCurrentPage && !it.isHoveringRemove && it.hoverDockSlot == null }?.confirmedMergeId
+                val freeGridHoverCell = dragForThisPage
+                    ?.takeIf { it.confirmedMergeId == null && it.targetShelfId == null && it.hoverCol >= 0 && it.hoverRow >= 0 }
+                    ?.let { it.hoverCol to it.hoverRow }
+                    ?: activeShelfDrag
+                        ?.takeIf { isCurrentPage && !it.isHoveringRemove && it.hoverDockSlot == null && it.confirmedMergeId == null && it.targetShelfId == null && it.hoverCol >= 0 && it.hoverRow >= 0 }
+                        ?.let { it.hoverCol to it.hoverRow }
+                    ?: activeShortcutDrag
+                        ?.takeIf { isCurrentPage && it.hoverDockSlot == null && it.confirmedMergeId == null && it.targetShelfId == null && it.hoverCol >= 0 && it.hoverRow >= 0 }
+                        ?.let { it.hoverCol to it.hoverRow }
+                    ?: activeFolderOutDrag
+                        ?.takeIf { isCurrentPage && !it.isHoveringRemove && it.hoverDockSlot == null && it.confirmedMergeId == null && it.targetShelfId == null && it.hoverCol >= 0 && it.hoverRow >= 0 }
+                        ?.let { it.hoverCol to it.hoverRow }
 
-                when {
-                    page.pageId >= 1 && dynamicShelfPage.isNotEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    WorkspaceGridPage(
+                        page = page,
+                        pageItems = freePageItems,
+                        settings = settings,
+                        iconResolver = iconResolver,
+                        widgetHost = widgetHost,
+                        allAppsByKey = allAppsByKey,
+                        unreadCounts = unreadCounts,
+                        appShortcutRepository = appShortcutRepository,
+                        activeResizeWidgetId = activeResizeWidgetId,
+                        activeDragItemId = draggedHomeItemId,
+                        activeDraggedWidgetSpan = ((activeHomeDrag?.payload as? DragPayload.HomeItem)?.item as? GridItem.WidgetItem)
+                            ?.let { it.colSpan to it.rowSpan },
+                        activeDragHoverCell = freeGridHoverCell,
+                        activeMergeTargetId = activeMergeTargetId,
+                        isPagerScrollingProvider = isPageBusyScrolling,
+                        reservedBottomRows = homeReservedBottomRows,
+                        onGridMeasured = { rect, cw, ch, gh, gv ->
+                            if (isCurrentPage) {
+                                activePageGridBoundsHolder.rect = rect
+                                activePageMetrics = HomeGridMetrics(cw, ch, gh, gv)
+                            }
+                        },
+                        onLaunchApp = { appKey, bounds ->
+                            if (localOverlayActive) return@WorkspaceGridPage
+                            appsRepository.launchApp(appKey, bounds)
+                        },
+                        onLaunchShortcut = { shortcut, bounds ->
+                            if (localOverlayActive) return@WorkspaceGridPage
+                            val sid = shortcut.shortcutId
+                            if (sid != null && appShortcutRepository != null) {
+                                val uh = allAppsByKey[shortcut.appKey]?.userHandle ?: Process.myUserHandle()
+                                appShortcutRepository.startShortcut(shortcut.appKey.packageName, sid, uh, bounds)
+                            } else {
+                                appsRepository.launchApp(shortcut.appKey, bounds)
+                            }
+                        },
+                        onOpenFolder = { folder, bounds ->
+                            if (localOverlayActive) return@WorkspaceGridPage
+                            openFolderOrigin = bounds
+                            openFolderId = folder.id
+                        },
+                        onLongPressShortcut = { shortcut, bounds ->
+                            if (isLongPressBlocked()) return@WorkspaceGridPage
+                            activeContextMenu = ActiveContextMenu.AppShortcutMenu(shortcut, bounds)
+                        },
+                        onLongPressFolder = { folder, bounds ->
+                            if (isLongPressBlocked()) return@WorkspaceGridPage
+                            activeContextMenu = ActiveContextMenu.FolderMenu(folder, bounds)
+                        },
+                        onStartItemDrag = { item, rootPos ->
+                            if (blockingModalOverlayActive) return@WorkspaceGridPage
+                            activeContextMenu = null
+                            activeResizeWidgetId = null
+                            activeHomeDrag = ActiveHomeDrag(payload = DragPayload.HomeItem(item))
+                            updateHomeDragPointer(rootPos, 0f)
+                        },
+                        onDragMove = { rootPos, vx -> updateHomeDragPointer(rootPos, vx) },
+                        onDragEnd = { finishHomeDrag() },
+                        onDragCancel = { cancelHomeDrag() },
+                        onLongPressWidget = { widget, _, _ ->
+                            if (isLongPressBlocked()) return@WorkspaceGridPage
+                            activeContextMenu = null
+                            activeResizeWidgetId = widget.id
+                        },
+                        onActivatePlaceholderWidget = onActivatePlaceholderWidget,
+                        onUpdateWidgetBounds = { widgetId, c, r, cs, rs ->
+                            val occupied = buildOccupiedMatrix(
+                                items = freePageItems,
+                                cols = settings.cols.coerceIn(4, 6),
+                                rows = settings.rows.coerceIn(5, 7),
+                                ignoreItemId = widgetId,
+                                reservedBottomRows = homeReservedBottomRows
+                            )
+                            if (canFitSpan(occupied, c, r, cs, rs)) {
+                                workspaceRepository.updateWidgetBounds(widgetId, c, r, cs, rs)
+                            }
+                        },
+                        onConfigureWidget = { appWidgetId ->
+                            onRequestConfigureWidget(appWidgetId)
+                        },
+                        onRemoveWidget = { widget ->
+                            activeResizeWidgetId = null
+                            workspaceRepository.removeItemFromHome(widget.id)
+                            if (widget.appWidgetId > 0) onDeleteAppWidgetId(widget.appWidgetId)
+                        },
+                        onDoneResizeWidget = { activeResizeWidgetId = null },
+                        onEmptyDoubleTap = {
+                            if (localOverlayActive || activeShelfDrag != null || activeShortcutDrag != null) return@WorkspaceGridPage
+                            if (settings.doubleTapLock) {
+                                if (ScreenLockAccessibilityService.isServiceEnabled(context)) {
+                                    ScreenLockAccessibilityService.lockScreenNow()
+                                } else {
+                                    showAccessibilityGuide = true
+                                }
+                            }
+                        },
+                        onEmptyLongPress = {
+                            if (!localOverlayActive && activeShelfDrag == null && activeShortcutDrag == null) {
+                                showPageOverview = true
+                            }
+                        }
+                    )
+
+                    if (hasDynamicShelves || hasHomeShelves) {
                         StaticShelvesHomePage(
-                            shelves = dynamicShelfPage,
+                            shelves = if (hasDynamicShelves) dynamicShelfPage else page0Shelves,
                             allItems = items,
                             allAppsByKey = allAppsByKey,
                             iconResolver = iconResolver,
                             settings = settings,
+                            appShortcutRepository = appShortcutRepository,
+                            unreadCounts = unreadCounts,
                             activeHiddenItemId = draggedHomeItemId,
                             columns = 5,
-                            cardSpacingDp = 7.dp,
-                            iconSlotBaseDp = 44.dp,
-                            labelFontSize = 10.5f,
-                            cardBottomPadding = 8.dp,
-                            cardTopPadding = 7.dp,
-                            headerHeightDp = 18.dp,
-                            headerGapDp = 3.dp,
+                            cardSpacingDp = if (hasDynamicShelves) 7.dp else 9.dp,
+                            iconSlotBaseDp = if (hasDynamicShelves) 44.dp else 46.dp,
+                            labelFontSize = if (hasDynamicShelves) 10.5f else 10.8f,
+                            cardBottomPadding = if (hasDynamicShelves) 8.dp else 9.dp,
+                            cardTopPadding = if (hasDynamicShelves) 7.dp else 10.dp,
+                            headerHeightDp = if (hasDynamicShelves) 18.dp else 19.dp,
+                            headerGapDp = if (hasDynamicShelves) 3.dp else 6.dp,
+                            fillParentHeight = false,
+                            handleEmptyGestures = false,
                             activeDragSourceShelfId = activeDragSrcShelfId,
                             activeDragTargetShelfId = activeDragTgtShelfId,
                             activeDragTargetIndex = activeDragTgtIdx,
+                            activeMergeTargetId = activeMergeTargetId,
                             dragPointerRootProvider = { dragPointerRootState.value },
                             onShelfCardBoundsChanged = { sid, rect -> shelfCardBounds[sid] = rect },
                             onShelfItemBoundsChanged = { sid, iid, rect ->
@@ -993,6 +2139,16 @@ fun HomeWorkspaceScreen(
                                 if (localOverlayActive) return@StaticShelvesHomePage
                                 appsRepository.launchApp(appKey, bounds)
                             },
+                            onLaunchShortcut = { shortcut, bounds ->
+                                if (localOverlayActive) return@StaticShelvesHomePage
+                                val sid = shortcut.shortcutId
+                                if (sid != null && appShortcutRepository != null) {
+                                    val uh = allAppsByKey[shortcut.appKey]?.userHandle ?: Process.myUserHandle()
+                                    appShortcutRepository.startShortcut(shortcut.appKey.packageName, sid, uh, bounds)
+                                } else {
+                                    appsRepository.launchApp(shortcut.appKey, bounds)
+                                }
+                            },
                             onLongPressShortcut = { shortcut, bounds ->
                                 if (isLongPressBlocked()) return@StaticShelvesHomePage
                                 activeContextMenu = ActiveContextMenu.AppShortcutMenu(
@@ -1016,196 +2172,17 @@ fun HomeWorkspaceScreen(
                                 val target = shelves.firstOrNull { it.id == shelfId } ?: return@StaticShelvesHomePage
                                 activeContextMenu = ActiveContextMenu.ShelfMenu(target, bounds)
                             },
-                            onEmptyDoubleTap = {
-                                if (localOverlayActive || activeShelfDrag != null) return@StaticShelvesHomePage
-                                if (settings.doubleTapLock) {
-                                    if (ScreenLockAccessibilityService.isServiceEnabled(context)) {
-                                        ScreenLockAccessibilityService.lockScreenNow()
-                                    } else {
-                                        showAccessibilityGuide = true
-                                    }
-                                }
-                            },
-                            onEmptyLongPress = {
-                                if (!localOverlayActive && activeShelfDrag == null) showPageOverview = true
-                            }
+                            onEmptyDoubleTap = {},
+                            onEmptyLongPress = {},
+                            modifier = Modifier
+                                .align(if (hasDynamicShelves) Alignment.TopCenter else Alignment.BottomCenter)
+                                .padding(
+                                    top = if (hasDynamicShelves) 4.dp else 0.dp,
+                                    bottom = if (hasDynamicShelves) 0.dp else 6.dp
+                                )
                         )
                     }
-
-                    else -> {
-                        val hasHomeShelves = page.pageId == 0 && page0Shelves.isNotEmpty()
-                        val homeReservedBottomRows = if (hasHomeShelves) 2 else 0
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            WorkspaceGridPage(
-                                page = page,
-                                pageItems = pageItems,
-                                settings = settings,
-                                iconResolver = iconResolver,
-                                widgetHost = widgetHost,
-                                allAppsByKey = allAppsByKey,
-                                activeResizeWidgetId = activeResizeWidgetId,
-                                activeDragItemId = draggedHomeItemId,
-                                activeDraggedWidgetSpan = ((activeHomeDrag?.payload as? DragPayload.HomeItem)?.item as? GridItem.WidgetItem)
-                                    ?.let { it.colSpan to it.rowSpan },
-                                activeDragHoverCell = dragForThisPage
-                                    ?.takeIf { it.confirmedMergeId == null && it.hoverCol >= 0 && it.hoverRow >= 0 }
-                                    ?.let { it.hoverCol to it.hoverRow },
-                                activeMergeTargetId = dragForThisPage?.confirmedMergeId,
-                                isPagerScrollingProvider = isPageBusyScrolling,
-                                reservedBottomRows = homeReservedBottomRows,
-                                onGridMeasured = { rect, cw, ch, gh, gv ->
-                                    if (isCurrentPage) {
-                                        activePageGridBoundsHolder.rect = rect
-                                        activePageMetrics = HomeGridMetrics(cw, ch, gh, gv)
-                                    }
-                                },
-                                onLaunchApp = { appKey, bounds ->
-                                    if (localOverlayActive) return@WorkspaceGridPage
-                                    appsRepository.launchApp(appKey, bounds)
-                                },
-                                onOpenFolder = { folder, bounds ->
-                                    if (localOverlayActive) return@WorkspaceGridPage
-                                    openFolderOrigin = bounds
-                                    openFolderId = folder.id
-                                },
-                                onLongPressShortcut = { shortcut, bounds ->
-                                    if (isLongPressBlocked()) return@WorkspaceGridPage
-                                    activeContextMenu = ActiveContextMenu.AppShortcutMenu(shortcut, bounds)
-                                },
-                                onLongPressFolder = { folder, bounds ->
-                                    if (isLongPressBlocked()) return@WorkspaceGridPage
-                                    activeContextMenu = ActiveContextMenu.FolderMenu(folder, bounds)
-                                },
-                                onStartItemDrag = { item, rootPos ->
-                                    if (blockingModalOverlayActive) return@WorkspaceGridPage
-                                    activeContextMenu = null
-                                    activeResizeWidgetId = null
-                                    activeHomeDrag = ActiveHomeDrag(payload = DragPayload.HomeItem(item))
-                                    updateHomeDragPointer(rootPos, 0f)
-                                },
-                                onDragMove = { rootPos, vx -> updateHomeDragPointer(rootPos, vx) },
-                                onDragEnd = { finishHomeDrag() },
-                                onDragCancel = { cancelHomeDrag() },
-                                onLongPressWidget = { widget, _, _ ->
-                                    if (isLongPressBlocked()) return@WorkspaceGridPage
-                                    activeContextMenu = null
-                                    activeResizeWidgetId = widget.id
-                                },
-                                onActivatePlaceholderWidget = onActivatePlaceholderWidget,
-                                onUpdateWidgetBounds = { widgetId, c, r, cs, rs ->
-                                    val occupied = buildOccupiedMatrix(
-                                        items = pageItems,
-                                        cols = settings.cols.coerceIn(4, 6),
-                                        rows = settings.rows.coerceIn(5, 7),
-                                        ignoreItemId = widgetId,
-                                        reservedBottomRows = homeReservedBottomRows
-                                    )
-                                    if (canFitSpan(occupied, c, r, cs, rs)) {
-                                        workspaceRepository.updateWidgetBounds(widgetId, c, r, cs, rs)
-                                    }
-                                },
-                                onConfigureWidget = { appWidgetId ->
-                                    onRequestConfigureWidget(appWidgetId)
-                                },
-                                onRemoveWidget = { widget ->
-                                    activeResizeWidgetId = null
-                                    workspaceRepository.removeItemFromHome(widget.id)
-                                    if (widget.appWidgetId > 0) onDeleteAppWidgetId(widget.appWidgetId)
-                                },
-                                onDoneResizeWidget = { activeResizeWidgetId = null },
-                                onEmptyDoubleTap = {
-                                    if (settings.doubleTapLock) {
-                                        if (ScreenLockAccessibilityService.isServiceEnabled(context)) {
-                                            ScreenLockAccessibilityService.lockScreenNow()
-                                        } else {
-                                            showAccessibilityGuide = true
-                                        }
-                                    }
-                                },
-                                onEmptyLongPress = { showPageOverview = true }
-                            )
-
-                            if (hasHomeShelves) {
-                                StaticShelvesHomePage(
-                                    shelves = page0Shelves,
-                                    allItems = items,
-                                    allAppsByKey = allAppsByKey,
-                                    iconResolver = iconResolver,
-                                    settings = settings,
-                                    activeHiddenItemId = draggedHomeItemId,
-                                    columns = 5,
-                                    cardSpacingDp = 9.dp,
-                                    iconSlotBaseDp = 46.dp,
-                                    labelFontSize = 10.8f,
-                                    cardBottomPadding = 9.dp,
-                                    cardTopPadding = 10.dp,
-                                    fillParentHeight = false,
-                                    handleEmptyGestures = false,
-                                    activeDragSourceShelfId = activeDragSrcShelfId,
-                                    activeDragTargetShelfId = activeDragTgtShelfId,
-                                    activeDragTargetIndex = activeDragTgtIdx,
-                                    dragPointerRootProvider = { dragPointerRootState.value },
-                                    onShelfCardBoundsChanged = { sid, rect -> shelfCardBounds[sid] = rect },
-                                    onShelfItemBoundsChanged = { sid, iid, rect ->
-                                        shelfItemBounds.getOrPut(sid) { HashMap() }[iid] = rect
-                                    },
-                                    onStartShelfDrag = { item, sourceShelfId, rootPos ->
-                                        if (blockingModalOverlayActive) return@StaticShelvesHomePage
-                                        activeContextMenu = null
-                                        val startIdx = shelves.firstOrNull { it.id == sourceShelfId }
-                                            ?.itemIds?.indexOf(item.id)?.coerceAtLeast(0) ?: 0
-                                        activeShelfDrag = ActiveShelfDrag(
-                                            item = item,
-                                            sourceShelfId = sourceShelfId,
-                                            targetShelfId = sourceShelfId,
-                                            targetIndex = startIdx
-                                        )
-                                        updateShelfDragPointer(rootPos, 0f)
-                                    },
-                                    onMoveShelfDrag = { rootPos, vx -> updateShelfDragPointer(rootPos, vx) },
-                                    onEndShelfDrag = { finishShelfDrag() },
-                                    onCancelShelfDrag = { cancelShelfDrag() },
-                                    onOpenFolder = { folder, bounds ->
-                                        if (localOverlayActive) return@StaticShelvesHomePage
-                                        openFolderOrigin = bounds
-                                        openFolderId = folder.id
-                                    },
-                                    onLaunchApp = { appKey, bounds ->
-                                        if (localOverlayActive) return@StaticShelvesHomePage
-                                        appsRepository.launchApp(appKey, bounds)
-                                    },
-                                    onLongPressShortcut = { shortcut, bounds ->
-                                        if (isLongPressBlocked()) return@StaticShelvesHomePage
-                                        activeContextMenu = ActiveContextMenu.AppShortcutMenu(
-                                            item = shortcut,
-                                            anchorBounds = bounds,
-                                            baseSlotSize = 46.dp,
-                                            labelFontSize = 10.8f
-                                        )
-                                    },
-                                    onLongPressFolder = { folder, bounds ->
-                                        if (isLongPressBlocked()) return@StaticShelvesHomePage
-                                        activeContextMenu = ActiveContextMenu.FolderMenu(
-                                            item = folder,
-                                            anchorBounds = bounds,
-                                            baseSlotSize = 46.dp,
-                                            labelFontSize = 10.8f
-                                        )
-                                    },
-                                    onLongPressShelfHeader = { shelfId, _, bounds ->
-                                        if (isLongPressBlocked()) return@StaticShelvesHomePage
-                                        val target = shelves.firstOrNull { it.id == shelfId } ?: return@StaticShelvesHomePage
-                                        activeContextMenu = ActiveContextMenu.ShelfMenu(target, bounds)
-                                    },
-                                    onEmptyDoubleTap = {},
-                                    onEmptyLongPress = {},
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = 6.dp)
-                                )
-                            }
-                        }
-                    }
+                }
                 }
             }
 
@@ -1222,7 +2199,22 @@ fun HomeWorkspaceScreen(
                     .align(Alignment.CenterHorizontally)
                     .padding(top = 4.dp, bottom = 10.dp)
                     .graphicsLayer {
-                        alpha = if (activeHomeDrag != null || activeShelfDrag != null) 0f else 1f
+                        var indAlpha = if (activeHomeDrag != null || activeShelfDrag != null || activeShortcutDrag != null || activeFolderOutDrag != null) 0f else 1f
+                        var indTransY = 0f
+                        var indScale = 1f
+                        if (activeTheme.motion.unlockRevealStyle == UnlockRevealStyle.CRYSTAL_BLOOM) {
+                            val w = unlockRevealProgressProvider().coerceIn(0f, 1f)
+                            if (w > 0.001f && w < 0.999f) {
+                                val indW = ((w - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                                val indBreath = sin(indW * Math.PI.toFloat())
+                                indTransY = -3.dp.toPx() * indBreath
+                                indScale = 1f + 0.012f * indBreath
+                            }
+                        }
+                        alpha = indAlpha
+                        translationY = indTransY
+                        scaleX = indScale
+                        scaleY = indScale
                     }
             )
 
@@ -1231,11 +2223,18 @@ fun HomeWorkspaceScreen(
                 val draggedDockSlot = (activeHomeDrag?.payload as? DragPayload.DockItem)?.entry?.slotIndex
                     ?: (activeContextMenu as? ActiveContextMenu.DockMenu)?.entry?.slotIndex
                 val dockDropHoverSlot = activeHomeDrag?.hoverDockSlot
-                val isDraggingFromHomeToDock = activeHomeDrag?.payload is DragPayload.HomeItem
+                    ?: activeShelfDrag?.hoverDockSlot
+                    ?: activeShortcutDrag?.hoverDockSlot
+                    ?: activeFolderOutDrag?.hoverDockSlot
+                val isDraggingFromHomeToDock = activeHomeDrag?.payload is DragPayload.HomeItem ||
+                    (activeShelfDrag?.item is GridItem.AppShortcut) ||
+                    activeShortcutDrag != null ||
+                    activeFolderOutDrag != null
                 val canDropActiveDragInDock = activeHomeDrag?.payload?.let { p ->
                     p is DragPayload.DockItem || (p is DragPayload.HomeItem && p.item is GridItem.AppShortcut)
                 } ?: false
-                val dimDockForRemove = activeShelfDrag != null || (activeHomeDrag != null && !canDropActiveDragInDock)
+                val dimDockForRemove = (activeShelfDrag != null && activeShelfDrag?.item !is GridItem.AppShortcut) ||
+                    (activeHomeDrag != null && !canDropActiveDragInDock)
                 val visibleDockList = dockItems.take(settings.dockCount)
                 val draggedDockVisualIdx = (activeHomeDrag?.payload as? DragPayload.DockItem)?.let { payload ->
                     visibleDockList.indexOfFirst { it.slotIndex == payload.entry.slotIndex }
@@ -1245,6 +2244,9 @@ fun HomeWorkspaceScreen(
                     settings = settings,
                     iconResolver = iconResolver,
                     showDrawerButton = settings.showDockDrawerBtn,
+                    appShortcutRepository = appShortcutRepository,
+                    allAppsByKey = allAppsByKey,
+                    unreadCounts = unreadCounts,
                     draggedSlotIndex = draggedDockSlot,
                     draggedVisualIndex = draggedDockVisualIdx,
                     hoverDropSlotIndex = dockDropHoverSlot,
@@ -1257,7 +2259,13 @@ fun HomeWorkspaceScreen(
                     },
                     onLaunchDockItem = { entry, bounds ->
                         if (localOverlayActive) return@PersistentDock
-                        appsRepository.launchApp(entry.appKey, bounds)
+                        val sid = entry.shortcutId
+                        if (sid != null && appShortcutRepository != null) {
+                            val uh = allAppsByKey[entry.appKey]?.userHandle ?: Process.myUserHandle()
+                            appShortcutRepository.startShortcut(entry.appKey.packageName, sid, uh, bounds)
+                        } else {
+                            appsRepository.launchApp(entry.appKey, bounds)
+                        }
                     },
                     onLongPressDockItem = { entry, bounds ->
                         if (localOverlayActive) return@PersistentDock
@@ -1278,7 +2286,22 @@ fun HomeWorkspaceScreen(
                         .navigationBarsPadding()
                         .padding(bottom = 28.dp)
                         .graphicsLayer {
-                            alpha = if (dimDockForRemove) 0.18f else 1f
+                            var dAlpha = if (dimDockForRemove) 0.18f else 1f
+                            var dTransY = 0f
+                            var dScale = 1f
+                            if (activeTheme.motion.unlockRevealStyle == UnlockRevealStyle.CRYSTAL_BLOOM) {
+                                val w = unlockRevealProgressProvider().coerceIn(0f, 1f)
+                                if (w > 0.001f && w < 0.999f) {
+                                    val dockW = ((w - 0.16f) / 0.84f).coerceIn(0f, 1f)
+                                    val dockBreath = sin(dockW * Math.PI.toFloat())
+                                    dTransY = -5.dp.toPx() * dockBreath
+                                    dScale = 1f + 0.014f * dockBreath
+                                }
+                            }
+                            alpha = dAlpha
+                            translationY = dTransY
+                            scaleX = dScale
+                            scaleY = dScale
                         }
                 )
             } else {
@@ -1388,9 +2411,13 @@ fun HomeWorkspaceScreen(
                 when (val payload = liveDrag.payload) {
                     is DragPayload.HomeItem -> when (val dragItem = payload.item) {
                         is GridItem.AppShortcut -> {
-                            val bmp = rememberResolvedIcon(
+                            val bmp = rememberResolvedShortcutIcon(
                                 key = dragItem.appKey,
+                                shortcutId = dragItem.shortcutId,
+                                label = dragItem.label,
                                 iconResolver = iconResolver,
+                                appShortcutRepository = appShortcutRepository,
+                                allAppsByKey = allAppsByKey,
                                 settings = settings,
                                 customIconUri = dragItem.customIconUri
                             )
@@ -1406,6 +2433,7 @@ fun HomeWorkspaceScreen(
                                 iconResolver = iconResolver,
                                 settings = settings.copy(showHomeLabels = false),
                                 allAppsByKey = allAppsByKey,
+                                appShortcutRepository = appShortcutRepository,
                                 onOpen = {},
                                 onLongPress = {}
                             )
@@ -1430,9 +2458,13 @@ fun HomeWorkspaceScreen(
                         }
                     }
                     is DragPayload.DockItem -> {
-                        val bmp = rememberResolvedIcon(
+                        val bmp = rememberResolvedShortcutIcon(
                             key = payload.entry.appKey,
+                            shortcutId = payload.entry.shortcutId,
+                            label = payload.entry.label,
                             iconResolver = iconResolver,
+                            appShortcutRepository = appShortcutRepository,
+                            allAppsByKey = allAppsByKey,
                             settings = settings
                         )
                         AppIconImage(
@@ -1465,9 +2497,9 @@ fun HomeWorkspaceScreen(
             )
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 38.dp)
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 12.dp)
                     .onGloballyPositioned { removePillBoundsHolder.rect = it.boundsInRoot() }
                     .height(40.dp)
                     .clip(RoundedCornerShape(999.dp))
@@ -1498,9 +2530,13 @@ fun HomeWorkspaceScreen(
             ) {
                 when (val sItem = liveShelfDrag.item) {
                     is GridItem.AppShortcut -> {
-                        val bmp = rememberResolvedIcon(
+                        val bmp = rememberResolvedShortcutIcon(
                             key = sItem.appKey,
+                            shortcutId = sItem.shortcutId,
+                            label = sItem.label,
                             iconResolver = iconResolver,
+                            appShortcutRepository = appShortcutRepository,
+                            allAppsByKey = allAppsByKey,
                             settings = settings,
                             customIconUri = sItem.customIconUri
                         )
@@ -1516,6 +2552,7 @@ fun HomeWorkspaceScreen(
                             iconResolver = iconResolver,
                             settings = settings.copy(showHomeLabels = false),
                             allAppsByKey = allAppsByKey,
+                            appShortcutRepository = appShortcutRepository,
                             baseSlotSize = 48.dp,
                             onOpen = {},
                             onLongPress = {}
@@ -1526,15 +2563,164 @@ fun HomeWorkspaceScreen(
             }
         }
 
+        // Live Shortcut Drag-to-Place Overlay (drag directly from long-press menu to Dock / Shelf / Home)
+        val liveShortcutDrag = activeShortcutDrag
+        if (liveShortcutDrag != null) {
+            val sc = liveShortcutDrag.shortcut
+            val scKey = remember(sc.packageName, sc.className, sc.userSerial) {
+                ComponentKey(sc.packageName, sc.className, sc.userSerial)
+            }
+            val scBmp = rememberResolvedShortcutIcon(
+                key = scKey,
+                shortcutId = sc.id,
+                label = sc.label,
+                iconResolver = iconResolver,
+                appShortcutRepository = appShortcutRepository,
+                allAppsByKey = allAppsByKey,
+                settings = settings,
+                initialFallback = sc.iconBitmap
+            ) ?: sc.iconBitmap
+            val thumbClearancePx = with(density) { 20.dp.toPx() }
+            FloatingDragProxy(
+                pointerProvider = {
+                    dragPointerRootState.value - homeRootBoundsHolder.rect.topLeft - Offset(0f, thumbClearancePx)
+                },
+                scale = 1.12f,
+                alpha = 0.96f,
+                modifier = Modifier
+                    .graphicsLayer {
+                        rotationZ = (dragVelocityXState.floatValue * 0.0016f).coerceIn(-5f, 5f)
+                    }
+                    .shadow(14.dp, RoundedCornerShape(16.dp), clip = false)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    AppIconImage(
+                        bitmap = scBmp,
+                        label = sc.label,
+                        size = 48.dp * settings.iconScale
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xCC121216))
+                            .border(0.75.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = sc.label,
+                            color = Color(0xFFF5F5F7),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        // Live Folder Drag-Out Overlay (Top Remove Pill, Edge Shimmer & 120Hz Floating Proxy over live Home)
+        val liveFolderOutDrag = activeFolderOutDrag
+        if (liveFolderOutDrag != null) {
+            if (edgeFlipDir == -1) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .width(24.dp)
+                        .background(Brush.horizontalGradient(listOf(Color(0x26F2F2F5), Color.Transparent)))
+                )
+            } else if (edgeFlipDir == 1) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(24.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x26F2F2F5))))
+                )
+            }
+            val foRemoveFill by animateColorAsState(
+                targetValue = if (liveFolderOutDrag.isHoveringRemove) Color(0xD945181A) else Color(0xCC18181A),
+                animationSpec = tween(140),
+                label = "folderOutRemoveBg"
+            )
+            val foRemoveBorder by animateColorAsState(
+                targetValue = if (liveFolderOutDrag.isHoveringRemove) Color(0x99F87171) else Color(0x38FFFFFF),
+                animationSpec = tween(140),
+                label = "folderOutRemoveBorder"
+            )
+            val foRemoveText by animateColorAsState(
+                targetValue = if (liveFolderOutDrag.isHoveringRemove) Color(0xFFFCA5A5) else Color(0xFFE4E4E7),
+                animationSpec = tween(140),
+                label = "folderOutRemoveText"
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 12.dp)
+                    .onGloballyPositioned { removePillBoundsHolder.rect = it.boundsInRoot() }
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(foRemoveFill)
+                    .border(1.dp, foRemoveBorder, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Remove from Folder",
+                    color = foRemoveText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            val foBmp = rememberResolvedShortcutIcon(
+                key = liveFolderOutDrag.entry.appKey,
+                shortcutId = liveFolderOutDrag.entry.shortcutId,
+                label = liveFolderOutDrag.label,
+                iconResolver = iconResolver,
+                appShortcutRepository = appShortcutRepository,
+                allAppsByKey = allAppsByKey,
+                settings = settings
+            )
+            val thumbClearancePx = with(density) { 18.dp.toPx() }
+            FloatingDragProxy(
+                pointerProvider = {
+                    dragPointerRootState.value - homeRootBoundsHolder.rect.topLeft - Offset(0f, thumbClearancePx)
+                },
+                scale = 1.12f,
+                alpha = 0.96f,
+                modifier = Modifier
+                    .graphicsLayer {
+                        rotationZ = (dragVelocityXState.floatValue * 0.0016f).coerceIn(-5f, 5f)
+                    }
+                    .shadow(14.dp, RoundedCornerShape(16.dp), clip = false)
+            ) {
+                AppIconImage(
+                    bitmap = foBmp,
+                    label = liveFolderOutDrag.label,
+                    size = 48.dp * settings.iconScale
+                )
+            }
+        }
+
         // Coupled drawer / external overlay backdrop dim (deferred to draw phase)
         if (showScrim) {
+            val isThickGlass = activeTheme.surfaces.useThickMoldedGlass
+            val isLightGlass = activeTheme.surfaces.isLightGlass
+            val scrimColor = when {
+                isThickGlass && isLightGlass -> Color(0xFFF6F3EB)
+                isThickGlass -> Color(0xFF06070A)
+                else -> Color(0xFF050505)
+            }
+            val maxScrimAlpha = if (isThickGlass) 0.22f else 0.45f
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawBehind {
                         val scrimProgress = maxOf(drawerProgressProvider(), externalBlurProgressProvider())
                         if (scrimProgress > 0.01f) {
-                            drawRect(Color(0xFF050505).copy(alpha = (scrimProgress * 0.45f).coerceIn(0f, 0.45f)))
+                            drawRect(scrimColor.copy(alpha = (scrimProgress * maxScrimAlpha).coerceIn(0f, maxScrimAlpha)))
                         }
                     }
             )
@@ -1548,44 +2734,79 @@ fun HomeWorkspaceScreen(
                 iconResolver = iconResolver,
                 allAppsByKey = allAppsByKey,
                 settings = settings,
+                unreadCounts = unreadCounts,
+                appShortcutRepository = appShortcutRepository,
                 externalProgress = folderOpenProgress,
                 backdropLayer = homeBackdropLayer,
                 backdropTrigger = homeBackdropTrigger,
                 modifier = Modifier.fillMaxSize(),
                 onLaunchApp = { key, bounds -> appsRepository.launchApp(key, bounds) },
+                onLaunchShortcut = { sc, bounds ->
+                    val key = ComponentKey(sc.packageName, sc.className, sc.userSerial)
+                    val uh = allAppsByKey[key]?.userHandle ?: Process.myUserHandle()
+                    appShortcutRepository?.startShortcut(sc.packageName, sc.id, uh, bounds)
+                },
+                onStartShortcutDrag = { sc, rootPos -> startShortcutDrag(sc, rootPos) },
+                onShortcutDragMove = { rootPos, vx -> updateShortcutDragPointer(rootPos, vx) },
+                onShortcutDragEnd = { finishShortcutDrag() },
+                onShortcutDragCancel = { cancelShortcutDrag() },
+                onStartEntryDragOut = { f, entry, label, rootPos -> startFolderOutDrag(f, entry, label, rootPos) },
+                onEntryDragOutMove = { rootPos, vx -> updateFolderOutDragPointer(rootPos, vx) },
+                onEntryDragOutEnd = { finishFolderOutDrag() },
+                onEntryDragOutCancel = { cancelFolderOutDrag() },
                 onOpenAppInfo = { key -> appsRepository.openAppInfo(key) },
                 onUninstallApp = { key -> appsRepository.uninstallApp(key) },
                 canUninstallApp = { key -> appsRepository.canUninstallApp(key) },
                 onRenameFolder = { folderId, newTitle -> workspaceRepository.renameFolder(folderId, newTitle) },
-                onReorderFolderApps = { folderId, keys -> workspaceRepository.reorderFolderApps(folderId, keys) },
-                onRemoveAppFromFolder = { folderId, appKey -> workspaceRepository.removeAppFromFolder(folderId, appKey) },
-                onMoveAppOutToHome = { folder, appKey ->
-                    val entry = allAppsByKey[appKey] ?: return@ThumbFolderSheet
-                    val slot = findFirstFreeCell(
-                        pages = orderedPages,
-                        items = items,
-                        preferredPageId = folder.pageId,
-                        cols = settings.cols,
-                        rows = settings.rows
-                    )
-                    if (slot != null) {
-                        workspaceRepository.ejectAppFromFolderToHome(
+                onReorderFolderApps = { folderId, entries -> workspaceRepository.reorderFolderApps(folderId, entries) },
+                onRemoveAppFromFolder = { folderId, entry -> workspaceRepository.removeAppFromFolder(folderId, entry) },
+                onMoveAppOutToHome = { folder, entry, label ->
+                    val parentShelf = shelves.firstOrNull { folder.id in it.itemIds }
+                    if (parentShelf != null) {
+                        val insertIdx = (parentShelf.itemIds.indexOf(folder.id) + 1).coerceAtLeast(0)
+                        workspaceRepository.ejectFolderEntryToShelf(
                             folderId = folder.id,
-                            app = entry,
-                            pageId = slot.first,
-                            col = slot.second,
-                            row = slot.third
+                            entry = entry,
+                            label = label,
+                            targetShelfId = parentShelf.id,
+                            targetIndex = insertIdx
                         )
+                        Toast.makeText(context, "Moved $label to ${parentShelf.title}", Toast.LENGTH_SHORT).show()
                     } else {
-                        scope.launch {
-                            val newPageId = workspaceRepository.addPageRightAndAwait()
-                            workspaceRepository.ejectAppFromFolderToHome(
+                        // Prefer Page 0 / non-shelf pages so the ejected item is never buried behind a shelf
+                        val visiblePages = orderedPages.filter { p ->
+                            p.pageId == 0 || nonHomeShelfPages.getOrNull(p.pageId - 1).isNullOrEmpty()
+                        }
+                        val slot = findFirstFreeCell(
+                            pages = visiblePages.ifEmpty { listOf(WorkspacePage(0)) },
+                            items = items.filter { it.id !in shelfItemIds },
+                            preferredPageId = 0,
+                            cols = settings.cols,
+                            rows = (settings.rows - if (page0Shelves.isNotEmpty()) 2 else 0).coerceAtLeast(1)
+                        )
+                        if (slot != null) {
+                            workspaceRepository.ejectFolderEntryToHome(
                                 folderId = folder.id,
-                                app = entry,
-                                pageId = newPageId,
-                                col = 0,
-                                row = 0
+                                entry = entry,
+                                label = label,
+                                pageId = slot.first,
+                                col = slot.second,
+                                row = slot.third
                             )
+                            Toast.makeText(context, "Moved $label to Home", Toast.LENGTH_SHORT).show()
+                        } else {
+                            scope.launch {
+                                val newPageId = workspaceRepository.addPageRightAndAwait()
+                                workspaceRepository.ejectFolderEntryToHome(
+                                    folderId = folder.id,
+                                    entry = entry,
+                                    label = label,
+                                    pageId = newPageId,
+                                    col = 0,
+                                    row = 0
+                                )
+                                Toast.makeText(context, "Moved $label to Home", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
                 },
@@ -1638,6 +2859,35 @@ fun HomeWorkspaceScreen(
                     }
                 }
             }
+            val targetKeyForShortcuts = when (menu) {
+                is ActiveContextMenu.AppShortcutMenu -> if (menu.item.shortcutId == null) menu.item.appKey else null
+                is ActiveContextMenu.DockMenu -> if (menu.entry.shortcutId == null) menu.entry.appKey else null
+                else -> null
+            }
+            val menuShortcuts by produceState(
+                initialValue = emptyList<SpotlightShortcutItem>(),
+                targetKeyForShortcuts,
+                settings.activeThemeId
+            ) {
+                val repo = appShortcutRepository ?: return@produceState
+                val key = targetKeyForShortcuts ?: return@produceState
+                val uh = allAppsByKey[key]?.userHandle ?: Process.myUserHandle()
+                value = repo.queryShortcutsForPackage(
+                    packageName = key.packageName,
+                    userHandle = uh,
+                    limit = 4,
+                    activeThemeId = settings.activeThemeId
+                ).map { si ->
+                    SpotlightShortcutItem(
+                        id = si.id,
+                        label = si.shortLabel,
+                        packageName = key.packageName,
+                        className = key.className,
+                        userSerial = key.userSerial,
+                        iconBitmap = si.iconBitmap
+                    )
+                }
+            }
             SpotlightContextMenuOverlay(
                 anchorBounds = menu.anchorBounds,
                 actions = actions,
@@ -1648,6 +2898,40 @@ fun HomeWorkspaceScreen(
                 backdropTrigger = homeBackdropTrigger,
                 backdropBlurRadius = 16.dp,
                 backdropOcclusionColor = Color(0x8209090D),
+                shortcuts = menuShortcuts,
+                shortcutPermissionPrompt = if (
+                    targetKeyForShortcuts != null &&
+                    appShortcutRepository?.hasShortcutHostPermission() == false
+                ) {
+                    {
+                        activeContextMenu = null
+                        runCatching {
+                            context.startActivity(
+                                com.obsidian.launcher.core.system.HomeRoleHelper.createDefaultHomeIntent(context)
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                onShortcutClick = { sc ->
+                    activeContextMenu = null
+                    val key = ComponentKey(sc.packageName, sc.className, sc.userSerial)
+                    val uh = allAppsByKey[key]?.userHandle ?: Process.myUserHandle()
+                    appShortcutRepository?.startShortcut(sc.packageName, sc.id, uh, menu.anchorBounds.toAndroidRect())
+                },
+                onStartShortcutDrag = { sc, rootPos ->
+                    startShortcutDrag(sc, rootPos)
+                },
+                onShortcutDragMove = { rootPos, vx ->
+                    updateShortcutDragPointer(rootPos, vx)
+                },
+                onShortcutDragEnd = {
+                    finishShortcutDrag()
+                },
+                onShortcutDragCancel = {
+                    cancelShortcutDrag()
+                },
                 onActionClick = { action ->
                     activeContextMenu = null
                     when (menu) {
@@ -1689,9 +2973,13 @@ fun HomeWorkspaceScreen(
                 when (menu) {
                     is ActiveContextMenu.AppShortcutMenu -> {
                         val iconSize = menu.baseSlotSize * settings.iconScale
-                        val bitmap = rememberResolvedIcon(
+                        val bitmap = rememberResolvedShortcutIcon(
                             key = menu.item.appKey,
+                            shortcutId = menu.item.shortcutId,
+                            label = menu.item.label,
                             iconResolver = iconResolver,
+                            appShortcutRepository = appShortcutRepository,
+                            allAppsByKey = allAppsByKey,
                             settings = settings,
                             customIconUri = menu.item.customIconUri
                         )
@@ -1715,9 +3003,13 @@ fun HomeWorkspaceScreen(
                     }
                     is ActiveContextMenu.DockMenu -> {
                         val dockIconSize = (50.dp * settings.iconScale).coerceIn(38.dp, 58.dp)
-                        val bitmap = rememberResolvedIcon(
+                        val bitmap = rememberResolvedShortcutIcon(
                             key = menu.entry.appKey,
+                            shortcutId = menu.entry.shortcutId,
+                            label = menu.entry.label,
                             iconResolver = iconResolver,
+                            appShortcutRepository = appShortcutRepository,
+                            allAppsByKey = allAppsByKey,
                             settings = settings
                         )
                         AppIconImage(
@@ -1732,6 +3024,7 @@ fun HomeWorkspaceScreen(
                             iconResolver = iconResolver,
                             settings = settings,
                             allAppsByKey = allAppsByKey,
+                            appShortcutRepository = appShortcutRepository,
                             baseSlotSize = menu.baseSlotSize,
                             labelFontSize = menu.labelFontSize,
                             onOpen = {},
@@ -1867,6 +3160,8 @@ private fun WorkspaceGridPage(
     iconResolver: IconResolver,
     widgetHost: LauncherWidgetHost,
     allAppsByKey: Map<ComponentKey, AppEntry>,
+    unreadCounts: Map<String, Int> = emptyMap(),
+    appShortcutRepository: AppShortcutRepository? = null,
     activeResizeWidgetId: Long?,
     activeDragItemId: Long?,
     activeDraggedWidgetSpan: Pair<Int, Int>? = null,
@@ -1876,6 +3171,7 @@ private fun WorkspaceGridPage(
     reservedBottomRows: Int = 0,
     onGridMeasured: (Rect, Float, Float, Float, Float) -> Unit,
     onLaunchApp: (ComponentKey, AndroidRect?) -> Unit,
+    onLaunchShortcut: (GridItem.AppShortcut, AndroidRect?) -> Unit = { s, b -> onLaunchApp(s.appKey, b) },
     onOpenFolder: (GridItem.FolderItem, Rect) -> Unit,
     onLongPressShortcut: (GridItem.AppShortcut, Rect) -> Unit,
     onLongPressFolder: (GridItem.FolderItem, Rect) -> Unit,
@@ -2027,10 +3323,36 @@ private fun WorkspaceGridPage(
                         }
 
                         if (providerInfo != null) {
+                            val activeTheme = LocalLauncherTheme.current
+                            val isThickGlassAtAGlance = activeTheme.surfaces.useThickMoldedGlass &&
+                                ThickGlassWidgetStyler.isAtAGlanceWidget(
+                                    providerPackage = widget.providerPackage,
+                                    providerClass = widget.providerClass,
+                                    rowSpan = safeRowSpan
+                                )
+                            val widgetCornerDp = if (isThickGlassAtAGlance) 32.dp else 24.dp
                             val contentScale = WidgetSizeCalculator.contentScaleForSpan(safeColSpan, safeRowSpan)
                             val virtualWidthDp = (wWidth.value / contentScale).roundToInt().coerceAtLeast(48)
                             val virtualHeightDp = (wHeight.value / contentScale).roundToInt().coerceAtLeast(48)
-                            val cornerRadiusPx = with(density) { 24.dp.toPx() }
+                            val cornerRadiusPx = with(density) { widgetCornerDp.toPx() }
+                            val widgetModifier = if (isThickGlassAtAGlance) {
+                                Modifier
+                                    .fillMaxSize()
+                                    .onGloballyPositioned { widgetBoundsHolder.rect = it.boundsInRoot() }
+                                    .thickMoldedGlass(
+                                        cornerRadius = 32.dp,
+                                        isFrosted = activeTheme.surfaces.isFrostedGlass,
+                                        isLight = activeTheme.surfaces.isLightGlass,
+                                        subtle = false,
+                                        useBackdropRefraction = true
+                                    )
+                                    .clip(RoundedCornerShape(32.dp))
+                            } else {
+                                Modifier
+                                    .fillMaxSize()
+                                    .onGloballyPositioned { widgetBoundsHolder.rect = it.boundsInRoot() }
+                                    .clip(RoundedCornerShape(24.dp))
+                            }
 
                             key(widget.appWidgetId) {
                                 AndroidView(
@@ -2055,6 +3377,8 @@ private fun WorkspaceGridPage(
                                             hv.onWidgetDragMove = { wx, wy -> onDragMove(Offset(wx, wy), 0f) }
                                             hv.onWidgetDragEnd = { cancelled -> if (cancelled) onDragCancel() else onDragEnd() }
                                             hv.isPagerScrollingProvider = isPagerScrollingProvider
+                                            hv.thickGlassAtAGlanceEnabled = isThickGlassAtAGlance
+                                            hv.thickGlassIsLight = activeTheme.surfaces.isLightGlass
                                         }
                                         WidgetSizeCalculator.updateSize(
                                             hostView,
@@ -2077,6 +3401,8 @@ private fun WorkspaceGridPage(
                                             hv.onWidgetDragMove = { wx, wy -> onDragMove(Offset(wx, wy), 0f) }
                                             hv.onWidgetDragEnd = { cancelled -> if (cancelled) onDragCancel() else onDragEnd() }
                                             hv.isPagerScrollingProvider = isPagerScrollingProvider
+                                            hv.thickGlassAtAGlanceEnabled = isThickGlassAtAGlance
+                                            hv.thickGlassIsLight = activeTheme.surfaces.isLightGlass
                                         }
                                         val prevTag = container.tag as? WidgetViewTag
                                         val curTag = WidgetViewTag(
@@ -2104,12 +3430,10 @@ private fun WorkspaceGridPage(
                                         hostView?.onWidgetDragMove = null
                                         hostView?.onWidgetDragEnd = null
                                         hostView?.isPagerScrollingProvider = null
+                                        hostView?.thickGlassAtAGlanceEnabled = false
                                         container.removeAllViews()
                                     },
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .onGloballyPositioned { widgetBoundsHolder.rect = it.boundsInRoot() }
-                                        .clip(RoundedCornerShape(24.dp))
+                                    modifier = widgetModifier
                                 )
                             }
                         } else {
@@ -2275,10 +3599,13 @@ private fun WorkspaceGridPage(
                             shortcut = item,
                             iconResolver = iconResolver,
                             settings = settings,
+                            appShortcutRepository = appShortcutRepository,
+                            allAppsByKey = allAppsByKey,
+                            unreadCounts = unreadCounts,
                             isMergeTargetLocked = activeMergeTargetId == item.id,
                             isBeingDragged = activeDragItemId == item.id,
                             onClick = { bounds ->
-                                onLaunchApp(item.appKey, bounds.toAndroidRect())
+                                onLaunchShortcut(item, bounds.toAndroidRect())
                             },
                             onLongPress = { bounds ->
                                 onLongPressShortcut(item, bounds)
@@ -2300,6 +3627,7 @@ private fun WorkspaceGridPage(
                             iconResolver = iconResolver,
                             settings = settings,
                             allAppsByKey = allAppsByKey,
+                            appShortcutRepository = appShortcutRepository,
                             isMergeTargetLocked = activeMergeTargetId == item.id,
                             isBeingDragged = activeDragItemId == item.id,
                             onOpen = { bounds ->
@@ -2331,6 +3659,9 @@ private fun HomeAppShortcutTile(
     shortcut: GridItem.AppShortcut,
     iconResolver: IconResolver,
     settings: LauncherSettings,
+    appShortcutRepository: AppShortcutRepository? = null,
+    allAppsByKey: Map<ComponentKey, AppEntry> = emptyMap(),
+    unreadCounts: Map<String, Int> = emptyMap(),
     isMergeTargetLocked: Boolean,
     isBeingDragged: Boolean,
     onClick: (Rect) -> Unit,
@@ -2355,18 +3686,22 @@ private fun HomeAppShortcutTile(
         label = "shortcutPress"
     )
 
-    val bitmap = rememberResolvedIcon(
+    val bitmap = rememberResolvedShortcutIcon(
         key = shortcut.appKey,
+        shortcutId = shortcut.shortcutId,
+        label = shortcut.label,
         iconResolver = iconResolver,
+        appShortcutRepository = appShortcutRepository,
+        allAppsByKey = allAppsByKey,
         settings = settings,
         customIconUri = shortcut.customIconUri
     )
+    val badgeCount = if (shortcut.shortcutId == null) (unreadCounts[shortcut.appKey.packageName] ?: 0) else 0
     val iconSize = 54.dp * settings.iconScale
 
     Column(
         modifier = modifier
             .onGloballyPositioned { boundsHolder.rect = it.boundsInRoot() }
-            .clip(RoundedCornerShape(16.dp))
             .homeTilePointerGesture(
                 enabled = !isBeingDragged,
                 touchSlop = viewConfig.touchSlop,
@@ -2396,10 +3731,13 @@ private fun HomeAppShortcutTile(
             if (isMergeTargetLocked) {
                 PlatinumMergeHalo(baseSize = iconSize + 14.dp)
             }
-            AppIconImage(
+            BadgedAppIcon(
                 bitmap = bitmap,
                 label = shortcut.label,
-                size = iconSize
+                packageName = shortcut.appKey.packageName,
+                size = iconSize,
+                badgeCount = badgeCount,
+                badgeStyle = BadgeStyle.fromId(settings.badgeStyle)
             )
         }
         if (settings.showHomeLabels) {

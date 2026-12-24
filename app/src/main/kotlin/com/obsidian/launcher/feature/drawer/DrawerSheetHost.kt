@@ -45,6 +45,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -68,6 +69,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +83,7 @@ import com.obsidian.launcher.core.icons.IconResolver
 import com.obsidian.launcher.core.model.AppEntry
 import com.obsidian.launcher.core.model.ComponentKey
 import com.obsidian.launcher.core.model.LauncherSettings
+import com.obsidian.launcher.core.shortcuts.AppShortcutRepository
 import com.obsidian.launcher.ui.components.ObsidianCircleIconButton
 import com.obsidian.launcher.ui.components.ObsidianPillChip
 import com.obsidian.launcher.ui.components.ObsidianSearchPill
@@ -90,7 +93,9 @@ import com.obsidian.launcher.ui.glass.GlassColors
 import com.obsidian.launcher.ui.glass.LauncherIcons
 import com.obsidian.launcher.ui.glass.SpotlightContextMenuOverlay
 import com.obsidian.launcher.ui.glass.SpotlightMenuAction
+import com.obsidian.launcher.ui.glass.SpotlightShortcutItem
 import com.obsidian.launcher.ui.glass.homeBackdropBlur
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -131,6 +136,10 @@ fun DrawerSheetHost(
     placedKeys: Set<ComponentKey>,
     settings: LauncherSettings,
     iconResolver: IconResolver,
+    appShortcutRepository: AppShortcutRepository? = null,
+    unreadCounts: Map<String, Int> = emptyMap(),
+    onLaunchShortcut: (SpotlightShortcutItem) -> Unit = {},
+    onPinShortcutToHome: (SpotlightShortcutItem) -> Unit = {},
     isExternalDragActive: Boolean = false,
     sheetHeightOverridePx: Float = 0f,
     onSheetProgressDrag: (Float) -> Unit,
@@ -144,6 +153,7 @@ fun DrawerSheetHost(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
 
     var searchQuery by remember { mutableStateOf("") }
@@ -301,19 +311,24 @@ fun DrawerSheetHost(
                 if (size.height > 0) sheetHeightPx = size.height.toFloat()
             }
     ) {
-        // Layer 0: Full-screen translucent smoked obsidian backdrop (wallpaper breathes through softly)
+        val drawerSurfaces = LocalLauncherTheme.current.surfaces
+        val drawerBgBrush = remember(
+            drawerSurfaces.drawerBgTop,
+            drawerSurfaces.drawerBgMid,
+            drawerSurfaces.drawerBgBottom
+        ) {
+            Brush.verticalGradient(
+                0.0f to drawerSurfaces.drawerBgTop,
+                0.50f to drawerSurfaces.drawerBgMid,
+                1.0f to drawerSurfaces.drawerBgBottom
+            )
+        }
         val backdropInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = (sheetProgressProvider() / 0.35f).coerceIn(0f, 1f) }
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color(0xD90A0A0B),
-                        0.50f to Color(0xCC0D0D0E),
-                        1.0f to Color(0xE0080809)
-                    )
-                )
+                .background(drawerBgBrush)
                 .then(
                     if (!isExternalDragActive) {
                         Modifier.clickable(
@@ -345,6 +360,14 @@ fun DrawerSheetHost(
             progress = contextMenuProgress
         )
 
+        val shouldRecordDrawerBackdrop by remember {
+            derivedStateOf {
+                !drawerSurfaces.useThickMoldedGlass ||
+                    contextTarget != null ||
+                    contextMenuProgress.floatValue > 0.005f
+            }
+        }
+
         // Foreground Full-Bleed Drawer Content Stack
         Box(
             modifier = Modifier
@@ -363,16 +386,20 @@ fun DrawerSheetHost(
                     maxScaleDelta = 0.04f
                 )
         ) {
-            // Layer 1 (recorded into drawerBackdropLayer): Full-height grid + soft smoked base
+            // Layer 1 (recorded into drawerBackdropLayer on demand): Full-height grid + soft smoked base
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .onGloballyPositioned { backdropCoordsHolder[0] = it }
                     .drawWithContent {
-                        drawerBackdropLayer.record {
-                            this@drawWithContent.drawContent()
+                        if (shouldRecordDrawerBackdrop) {
+                            drawerBackdropLayer.record {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(drawerBackdropLayer)
+                        } else {
+                            drawContent()
                         }
-                        drawLayer(drawerBackdropLayer)
                     }
             ) {
                 HorizontalPager(
@@ -423,7 +450,7 @@ fun DrawerSheetHost(
                     .height(statusBarTopDp + 16.dp)
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Color(0xD909090A),
+                            0.0f to drawerSurfaces.drawerStatusMask,
                             1.0f to Color.Transparent
                         )
                     )
@@ -434,7 +461,7 @@ fun DrawerSheetHost(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(bottomInsetDp)
-                        .background(Color(0xF0080809))
+                        .background(drawerSurfaces.drawerBottomCap)
                 )
             }
 
@@ -496,6 +523,7 @@ fun DrawerSheetHost(
                         icon = LauncherIcons.Settings,
                         visualSize = 44.dp,
                         iconSize = 19.dp,
+                        tint = drawerSurfaces.drawerTextPrimary,
                         backdropLayer = drawerBackdropLayer,
                         backdropCoordsProvider = { backdropCoordsHolder[0] },
                         backdropTrigger = backdropTrigger,
@@ -590,17 +618,56 @@ fun DrawerSheetHost(
             val drawerMenuTint = remember {
                 Brush.verticalGradient(listOf(Color(0xB4141419), Color(0xC20C0C10)))
             }
+            val drawerShortcuts by produceState(
+                initialValue = emptyList<SpotlightShortcutItem>(),
+                activePopup.app.key,
+                settings.activeThemeId
+            ) {
+                val repo = appShortcutRepository ?: return@produceState
+                value = repo.queryShortcutsForPackage(
+                    packageName = activePopup.app.key.packageName,
+                    userHandle = activePopup.app.userHandle,
+                    limit = 4,
+                    activeThemeId = settings.activeThemeId
+                ).map { si ->
+                    SpotlightShortcutItem(
+                        id = si.id,
+                        label = si.shortLabel,
+                        packageName = activePopup.app.key.packageName,
+                        className = activePopup.app.key.className,
+                        userSerial = activePopup.app.key.userSerial,
+                        iconBitmap = si.iconBitmap
+                    )
+                }
+            }
             SpotlightContextMenuOverlay(
                 anchorBounds = activePopup.boundsInHost,
                 actions = actions,
                 externalProgress = contextMenuProgress,
                 anchorIsRootCoords = false,
-                scrimAlpha = 0.48f,
+                scrimAlpha = if (drawerSurfaces.useThickMoldedGlass) drawerSurfaces.menuScrimAlpha else 0.48f,
                 backdropLayer = drawerBackdropLayer,
                 backdropTrigger = backdropTrigger,
                 backdropBlurRadius = 26.dp,
-                backdropOcclusionColor = Color(0xB80A0A0E),
-                tintBrush = drawerMenuTint,
+                backdropOcclusionColor = if (drawerSurfaces.useThickMoldedGlass) drawerSurfaces.menuOcclusionColor else Color(0xB80A0A0E),
+                tintBrush = if (drawerSurfaces.useThickMoldedGlass) null else drawerMenuTint,
+                shortcuts = drawerShortcuts,
+                shortcutPermissionPrompt = if (appShortcutRepository?.hasShortcutHostPermission() == false) {
+                    {
+                        contextTarget = null
+                        runCatching {
+                            context.startActivity(
+                                com.obsidian.launcher.core.system.HomeRoleHelper.createDefaultHomeIntent(context)
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                onShortcutClick = { sc ->
+                    contextTarget = null
+                    onLaunchShortcut(sc)
+                },
                 onActionClick = { action ->
                     val app = activePopup.app
                     contextTarget = null
@@ -780,7 +847,7 @@ private fun DrawerGridTabPage(
                         is DrawerGridRow.SectionHeader -> {
                             Text(
                                 text = row.letter.toString(),
-                                color = Color.White.copy(alpha = 0.28f),
+                                color = LocalLauncherTheme.current.surfaces.drawerSectionHeader,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
@@ -830,6 +897,7 @@ private fun DrawerEmptyState(
     onSwitchToAllApps: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val surfaces = LocalLauncherTheme.current.surfaces
     Column(
         modifier = modifier.padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -841,7 +909,7 @@ private fun DrawerEmptyState(
                 isRemainingTab -> "Everything is on Home"
                 else -> "No apps found"
             },
-            color = GlassColors.TextPrimary,
+            color = surfaces.drawerTextPrimary,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center
@@ -849,7 +917,7 @@ private fun DrawerEmptyState(
         if (isRemainingTab && searchQuery.isBlank()) {
             Text(
                 text = "All installed apps are already placed on your Home pages or Dock.",
-                color = GlassColors.TextSecondary,
+                color = surfaces.drawerTextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.obsidian.launcher.ui.glass.GlassColors
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -112,7 +113,19 @@ fun AlphabetFastScroller(
             join = StrokeJoin.Round
         )
     }
-    val cavityGlowColors = remember { listOf(Color(0x24F2F2F5), Color.Transparent) }
+    val theme = LocalLauncherTheme.current
+    val surfaces = theme.surfaces
+    val palette = theme.palette
+    val useThickGlass = surfaces.useThickMoldedGlass
+    val isLightGlass = surfaces.isLightGlass
+
+    val cavityGlowColors = remember(useThickGlass, isLightGlass) {
+        when {
+            useThickGlass && isLightGlass -> listOf(Color(0x280284C7), Color.Transparent)
+            useThickGlass -> listOf(Color(0x3038BDF8), Color.Transparent)
+            else -> listOf(Color(0x24F2F2F5), Color.Transparent)
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -312,8 +325,16 @@ fun AlphabetFastScroller(
                 val fillBottom = (focusY + contourSigma * 3.1f).coerceAtMost(h)
                 val fillSpan = (fillBottom - fillTop).coerceAtLeast(1f)
                 val fillApex = ((focusY - fillTop) / fillSpan).coerceIn(0.15f, 0.85f)
-                val shoulderColor = Color(0xFF131315).copy(alpha = 0.76f * p)
-                val apexFillColor = Color(0xFF18181B).copy(alpha = 0.92f * p)
+                val shoulderColor = when {
+                    useThickGlass && isLightGlass -> Color(0xFFF6F3EB).copy(alpha = 0.76f * p)
+                    useThickGlass -> Color(0xFF121620).copy(alpha = 0.58f * p)
+                    else -> Color(0xFF131315).copy(alpha = 0.76f * p)
+                }
+                val apexFillColor = when {
+                    useThickGlass && isLightGlass -> Color(0xFFFFFFFF).copy(alpha = 0.88f * p)
+                    useThickGlass -> Color(0xFF1A202E).copy(alpha = 0.74f * p)
+                    else -> Color(0xFF18181B).copy(alpha = 0.92f * p)
+                }
                 drawPath(
                     path = fillPath,
                     brush = Brush.verticalGradient(
@@ -344,15 +365,40 @@ fun AlphabetFastScroller(
                 val strokeBottom = (focusY + strokeHalfSpan).coerceAtMost(h - 4.dp.toPx())
                 val strokeSpan = (strokeBottom - strokeTop).coerceAtLeast(1f)
                 val apexFrac = ((focusY - strokeTop) / strokeSpan).coerceIn(0.18f, 0.82f)
+                val edgeBaseColor = when {
+                    useThickGlass && isLightGlass -> Color(0xFF18181B)
+                    useThickGlass -> Color.White
+                    else -> Color.White
+                }
+                val edgeApexColor = when {
+                    useThickGlass && isLightGlass -> Color(0xFF18181B)
+                    useThickGlass -> Color.White
+                    else -> Color(0xFFF2F2F5)
+                }
+                val edgeLowA = when {
+                    useThickGlass && isLightGlass -> 0.10f
+                    useThickGlass -> 0.16f
+                    else -> 0.08f
+                }
+                val edgeMidA = when {
+                    useThickGlass && isLightGlass -> 0.34f
+                    useThickGlass -> 0.48f
+                    else -> 0.28f
+                }
+                val edgePeakA = when {
+                    useThickGlass && isLightGlass -> 0.56f
+                    useThickGlass -> 0.76f
+                    else -> 0.52f
+                }
                 drawPath(
                     path = edgePath,
                     brush = Brush.verticalGradient(
                         0.00f to Color.Transparent,
-                        (apexFrac * 0.40f) to Color.White.copy(alpha = 0.08f * p),
-                        (apexFrac * 0.78f) to Color.White.copy(alpha = 0.28f * p),
-                        apexFrac to Color(0xFFF2F2F5).copy(alpha = 0.52f * p),
-                        (apexFrac + (1f - apexFrac) * 0.22f) to Color.White.copy(alpha = 0.28f * p),
-                        (apexFrac + (1f - apexFrac) * 0.60f) to Color.White.copy(alpha = 0.08f * p),
+                        (apexFrac * 0.40f) to edgeBaseColor.copy(alpha = edgeLowA * p),
+                        (apexFrac * 0.78f) to edgeBaseColor.copy(alpha = edgeMidA * p),
+                        apexFrac to edgeApexColor.copy(alpha = edgePeakA * p),
+                        (apexFrac + (1f - apexFrac) * 0.22f) to edgeBaseColor.copy(alpha = edgeMidA * p),
+                        (apexFrac + (1f - apexFrac) * 0.60f) to edgeBaseColor.copy(alpha = edgeLowA * p),
                         1.00f to Color.Transparent,
                         startY = strokeTop,
                         endY = strokeBottom
@@ -378,10 +424,19 @@ fun AlphabetFastScroller(
                 val drawScale = visualScale * (11f / 26f) // measured at 26.sp -> 11.sp rest, 25.85.sp apex
 
                 val isSelected = i == activeIdx
-                val letterColor = if (isSelected) {
-                    lerp(GlassColors.TextSecondary, Color.White, p).copy(alpha = lerp(0.46f, 1.0f, p))
-                } else {
-                    GlassColors.TextSecondary.copy(alpha = lerp(0.48f, 0.34f, p))
+                val letterColor = when {
+                    useThickGlass && isLightGlass -> if (isSelected) {
+                        lerp(Color(0xFF52525B), palette.accent, p).copy(alpha = lerp(0.65f, 1.0f, p))
+                    } else {
+                        Color(0xFF52525B).copy(alpha = lerp(0.65f, 0.42f, p))
+                    }
+                    useThickGlass -> if (isSelected) {
+                        Color.White.copy(alpha = lerp(0.58f, 1.0f, p))
+                    } else {
+                        Color(0xFFF6F4EF).copy(alpha = lerp(0.58f, 0.38f, p))
+                    }
+                    isSelected -> lerp(GlassColors.TextSecondary, Color.White, p).copy(alpha = lerp(0.46f, 1.0f, p))
+                    else -> GlassColors.TextSecondary.copy(alpha = lerp(0.48f, 0.34f, p))
                 }
 
                 val topLeftX = letterX - layout.size.width * 0.5f

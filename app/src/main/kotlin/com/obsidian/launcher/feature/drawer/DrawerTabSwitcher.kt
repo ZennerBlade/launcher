@@ -1,6 +1,7 @@
 package com.obsidian.launcher.feature.drawer
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,12 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.obsidian.launcher.ui.components.thickMoldedGlass
 import com.obsidian.launcher.ui.glass.LiquidGlassSurface
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
 import kotlin.math.PI
 import kotlin.math.sin
 
 private val PillShape = RoundedCornerShape(999.dp)
-private val LensBrush = Brush.verticalGradient(listOf(Color(0x36FFFFFF), Color(0x22FFFFFF)))
 
 /**
  * Water-drop Liquid Glass capsule switcher between Remaining (index 0) and All Apps (index 1).
@@ -61,75 +63,112 @@ fun DrawerTabSwitcher(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val surfaces = LocalLauncherTheme.current.surfaces
+    val lensBrush = remember(surfaces.drawerTabLensTop, surfaces.drawerTabLensBottom) {
+        Brush.verticalGradient(listOf(surfaces.drawerTabLensTop, surfaces.drawerTabLensBottom))
+    }
     val selectedIndex by remember {
         derivedStateOf { if (pagerProgressProvider() >= 0.5f) 1 else 0 }
+    }
+
+    val innerSwitcherContent: @Composable () -> Unit = {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(3.5.dp)
+        ) {
+            val trackWidthPx = with(density) { maxWidth.toPx() }
+            val pillWidthDp = maxWidth / 2f
+            val pillWidthPx = trackWidthPx / 2f
+
+            // Sliding translucent frosted selection lens
+            Box(
+                modifier = Modifier
+                    .width(pillWidthDp)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        val f = pagerProgressProvider().coerceIn(0f, 1f)
+                        translationX = f * pillWidthPx
+                        scaleX = 1.0f + 0.08f * sin(PI.toFloat() * f)
+                        scaleY = 1.0f - 0.03f * sin(PI.toFloat() * f)
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                    }
+                    .clip(PillShape)
+                    .background(lensBrush)
+                    .then(
+                        if (surfaces.useThickMoldedGlass) {
+                            Modifier.border(
+                                width = 0.75.dp,
+                                color = if (surfaces.isLightGlass) Color(0xCCFFFFFF) else Color(0x52FFFFFF),
+                                shape = PillShape
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+            )
+
+            Row(modifier = Modifier.fillMaxSize()) {
+                TabOption(
+                    label = "Remaining",
+                    count = remainingCount,
+                    isSelected = selectedIndex == 0,
+                    onClick = { onSelectTab(0) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                TabOption(
+                    label = "All Apps",
+                    count = allCount,
+                    isSelected = selectedIndex == 1,
+                    onClick = { onSelectTab(1) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
+        }
     }
 
     Box(
         modifier = modifier.height(48.dp),
         contentAlignment = Alignment.Center
     ) {
-        LiquidGlassSurface(
-            backdropLayer = backdropLayer,
-            backdropCoordsProvider = backdropCoordsProvider,
-            shape = PillShape,
-            blurRadius = 18.dp,
-            refractionScale = 1.04f,
-            backdropTrigger = backdropTrigger,
-            tintColor = Color(0x42101013),
-            rimTopLeft = Color(0x52FFFFFF),
-            rimMid = Color(0x14FFFFFF),
-            rimBottomRight = Color(0x32FFFFFF),
-            showInnerMeniscus = false,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 2.dp)
-        ) {
-            BoxWithConstraints(
+        if (surfaces.useThickMoldedGlass) {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(3.5.dp)
+                    .padding(vertical = 2.dp)
+                    .thickMoldedGlass(
+                        cornerRadius = 999.dp,
+                        isFrosted = true,
+                        isLight = surfaces.isLightGlass,
+                        subtle = true,
+                        useBackdropRefraction = true
+                    )
+                    .clip(PillShape)
             ) {
-                val trackWidthPx = with(density) { maxWidth.toPx() }
-                val pillWidthDp = maxWidth / 2f
-                val pillWidthPx = trackWidthPx / 2f
-
-                // Borderless translucent frosted selection lens
-                Box(
-                    modifier = Modifier
-                        .width(pillWidthDp)
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            val f = pagerProgressProvider().coerceIn(0f, 1f)
-                            translationX = f * pillWidthPx
-                            scaleX = 1.0f + 0.08f * sin(PI.toFloat() * f)
-                            scaleY = 1.0f - 0.03f * sin(PI.toFloat() * f)
-                            transformOrigin = TransformOrigin(0.5f, 0.5f)
-                        }
-                        .clip(PillShape)
-                        .background(LensBrush)
-                )
-
-                Row(modifier = Modifier.fillMaxSize()) {
-                    TabOption(
-                        label = "Remaining",
-                        count = remainingCount,
-                        isSelected = selectedIndex == 0,
-                        onClick = { onSelectTab(0) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                    TabOption(
-                        label = "All Apps",
-                        count = allCount,
-                        isSelected = selectedIndex == 1,
-                        onClick = { onSelectTab(1) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                }
+                innerSwitcherContent()
+            }
+        } else {
+            LiquidGlassSurface(
+                backdropLayer = backdropLayer,
+                backdropCoordsProvider = backdropCoordsProvider,
+                shape = PillShape,
+                blurRadius = 18.dp,
+                refractionScale = 1.04f,
+                backdropTrigger = backdropTrigger,
+                tintColor = surfaces.drawerTabTint,
+                rimTopLeft = Color(0x52FFFFFF),
+                rimMid = Color(0x14FFFFFF),
+                rimBottomRight = Color(0x32FFFFFF),
+                showInnerMeniscus = false,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 2.dp)
+            ) {
+                innerSwitcherContent()
             }
         }
     }
@@ -143,9 +182,22 @@ private fun TabOption(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val surfaces = LocalLauncherTheme.current.surfaces
     val weight = if (isSelected) 1f else 0f
-    val inkColor = lerp(Color(0x80FFFFFF), Color(0xFFF5F5F7), weight)
-    val countColor = lerp(Color(0x47FFFFFF), Color(0xB3F2F2F5), weight)
+    val inkColor = if (surfaces.useThickMoldedGlass) {
+        lerp(surfaces.drawerTextSecondary, surfaces.drawerTextPrimary, weight)
+    } else {
+        lerp(Color(0x80FFFFFF), Color(0xFFF5F5F7), weight)
+    }
+    val countColor = if (surfaces.useThickMoldedGlass) {
+        lerp(
+            surfaces.drawerTextSecondary.copy(alpha = 0.72f),
+            surfaces.drawerTextPrimary.copy(alpha = 0.78f),
+            weight
+        )
+    } else {
+        lerp(Color(0x47FFFFFF), Color(0xB3F2F2F5), weight)
+    }
     val interactionSource = remember { MutableInteractionSource() }
 
     Row(
