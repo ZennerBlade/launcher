@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nocturne 8-Bit — Page Transition Animations</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-page: #060911;
+      --ink: #060912;
+      --gold: #f2ba5a;
+      --gold-hi: #ffe293;
+      --cream: #f4ecd8;
+      --muted: #9aa8cc;
+      --cyan: #8ce2ff;
+      --px-font: 'Silkscreen', ui-monospace, monospace;
+      --ui-font: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(44, 62, 110, 0.24), transparent 40%),
+        radial-gradient(circle at 82% 0%, rgba(242, 186, 90, 0.08), transparent 34%),
+        var(--bg-page);
+      color: var(--cream);
+      font-family: var(--ui-font);
+      padding: 18px 22px 34px;
+    }
+
+    .topbar {
+      max-width: 1180px;
+      margin: 0 auto 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 18px;
+      background: rgba(12, 17, 34, 0.88);
+      border: 1px solid rgba(168, 190, 245, 0.22);
+      border-radius: 12px;
+    }
+
+    .title-block h1 {
+      font-family: var(--px-font);
+      font-size: 13.5px;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    .title-block p {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      font-family: var(--px-font);
+      font-size: 9px;
+      padding: 7px 11px;
+      border-radius: 6px;
+      border: 1px solid rgba(168, 190, 245, 0.34);
+      background: #0b1022;
+      color: var(--cream);
+      cursor: pointer;
+    }
+
+    .btn:hover { border-color: var(--gold); color: var(--gold-hi); }
+    .btn.active {
+      background: #2b2316;
+      border-color: var(--gold);
+      color: var(--gold-hi);
+    }
+
+    .scrub-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      background: #060912;
+      border: 1px solid rgba(168, 190, 245, 0.24);
+      border-radius: 6px;
+      padding: 5px 10px;
+    }
+
+    .scrub-wrap input[type="range"] {
+      width: 145px;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    .grid {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(290px, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .grid { grid-template-columns: 1fr; max-width: 360px; }
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .col-head {
+      width: 100%;
+      max-width: 320px;
+      background: rgba(11, 16, 31, 0.9);
+      border: 1px solid rgba(168, 190, 245, 0.2);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .col-head.rec {
+      border-color: rgba(242, 186, 90, 0.65);
+    }
+
+    .col-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .col-title {
+      font-family: var(--px-font);
+      font-size: 10px;
+      color: var(--cream);
+    }
+
+    .badge {
+      font-family: var(--px-font);
+      font-size: 7.5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #0d1d2b;
+      color: #c7f2ff;
+      border: 1px solid rgba(140, 226, 255, 0.5);
+    }
+
+    .badge.gold {
+      background: #2b2316;
+      color: var(--gold-hi);
+      border-color: var(--gold);
+    }
+
+    .col-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.38;
+    }
+
+    /* Phone viewport */
+    .phone {
+      position: relative;
+      width: 320px;
+      height: 620px;
+      border-radius: 28px;
+      overflow: hidden;
+      border: 2px solid #232c46;
+      background: #050814;
+      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.65);
+      cursor: grab;
+      user-select: none;
+      touch-action: pan-y;
+    }
+    .phone:active { cursor: grabbing; }
+
+    .sky {
+      position: absolute;
+      inset: 0;
+      width: 380px;
+      height: 620px;
+      left: -30px;
+      image-rendering: pixelated;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .status-bar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 26px;
+      padding: 6px 14px 0;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--cream);
+      z-index: 30;
+      pointer-events: none;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+    }
+
+    .stage {
+      position: absolute;
+      inset: 28px 0 88px 0;
+      perspective: 950px;
+      transform-style: preserve-3d;
+      z-index: 10;
+    }
+
+    .page {
+      position: absolute;
+      inset: 0;
+      padding: 10px 14px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 9px;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+    }
+
+    .page.p0 { justify-content: space-between; }
+
+    .page-tag {
+      position: absolute;
+      top: 6px;
+      right: 14px;
+      font-family: var(--px-font);
+      font-size: 7px;
+      color: rgba(244, 236, 216, 0.52);
+      letter-spacing: 0.4px;
+    }
+
+    .glance {
+      padding: 14px 4px 0;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+    }
+    .glance .date {
+      font-family: var(--px-font);
+      font-size: 13px;
+      color: var(--cream);
+    }
+    .glance .sub {
+      font-size: 11px;
+      color: var(--gold-hi);
+      margin-top: 3px;
+    }
+
+    .quest-bar {
+      background: rgba(10, 14, 28, 0.86);
+      border: 1px solid rgba(176, 192, 235, 0.34);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 10px;
+      color: var(--cream);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .quest-bar span.k {
+      font-family: var(--px-font);
+      font-size: 7.5px;
+      color: var(--gold);
+    }
+
+    .shelf {
+      background: linear-gradient(180deg, rgba(10,14,29,0.78), rgba(7,10,22,0.84));
+      border: 1px solid rgba(176, 192, 235, 0.28);
+      border-radius: 8px;
+      padding: 8px 10px 9px;
+      will-change: transform, border-color, box-shadow;
+    }
+
+    .shelf-title {
+      font-family: var(--px-font);
+      font-size: 7px;
+      color: rgba(176, 192, 235, 0.82);
+      margin-bottom: 7px;
+      letter-spacing: 0.4px;
+    }
+
+    .icon-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .ic {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ic-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      border: 1.5px solid #070a14;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 2px 4px rgba(0,0,0,0.45);
+      display: grid;
+      place-items: center;
+      font-family: var(--px-font);
+      font-size: 9px;
+      color: #fff;
+    }
+
+    .ic-lbl {
+      font-size: 8.5px;
+      color: var(--cream);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+    }
+
+    /* Bayer dither overlay for Option 3 */
+    .dither-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 25;
+      background-image:
+        linear-gradient(45deg, rgba(5,8,20,0.96) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(5,8,20,0.96) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(5,8,20,0.96) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(5,8,20,0.96) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* Dock + Page Dots */
+    .dock-area {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 86px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 12px;
+      gap: 8px;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px;
+      background: rgba(10, 14, 30, 0.85);
+      border: 1px solid rgba(168, 190, 245, 0.28);
+      border-radius: 999px;
+      padding: 4px 8px;
+    }
+    .dot {
+      width: 6px; height: 5px; border-radius: 3px;
+      background: rgba(176, 192, 235, 0.4);
+      transition: width 0.15s ease, background 0.15s ease;
+    }
+    .dot.on {
+      width: 14px;
+      background: var(--gold);
+    }
+
+    .dock {
+      width: calc(100% - 28px);
+      height: 50px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, rgba(11,15,28,0.88), rgba(8,11,20,0.92));
+      border: 1px solid rgba(168, 190, 245, 0.34);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 0 10px;
+    }
+
+    .dock .ic-box { width: 32px; height: 32px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title-block">
+      <h1>NOCTURNE 8-BIT · PAGE SLIDE ANIMATIONS</h1>
+      <p>No screen-edge lines! Watch all 3 live across <strong>Page 0 ↔ Page 1 ↔ Page 2</strong>, or drag any phone / use the slider.</p>
+    </div>
+    <div class="controls">
+      <button class="btn" id="prevBtn">◀ PREV</button>
+      <button class="btn" id="p0Btn">P0</button>
+      <button class="btn" id="p1Btn">P1</button>
+      <button class="btn" id="p2Btn">P2</button>
+      <button class="btn" id="nextBtn">NEXT ▶</button>
+      <button class="btn active" id="autoBtn">AUTO: ON</button>
+      <div class="scrub-wrap">
+        <span>Page</span>
+        <input id="scrub" type="range" min="0" max="2" step="0.005" value="0" />
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <script>
+    const options = [
+      {
+        id: 'stagger',
+        title: '1 · 16-BIT STAGE STAGGER',
+        badge: 'RECOMMENDED',
+        badgeClass: 'gold',
+        rec: true,
+        desc: 'SNES layered cascade: each shelf trails at a bold parallax offset, pops <strong>0.84 → 1.0</strong> as it lands, and flashes a brief warm <strong>gold shelf rim</strong> as it locks into place.'
+      },
+      {
+        id: 'cube',
+        title: '2 · CARTRIDGE CUBE',
+        badge: 'OPTION 2',
+        badgeClass: '',
+        rec: false,
+        desc: 'True edge-hinged 3D rotation (<strong>±42°</strong>) so Page 0, Page 1, and Page 2 turn like faces of a retro cartridge above the live city skyline.'
+      },
+      {
+        id: 'depth',
+        title: '3 · HARBOR DEPTH + DITHER',
+        badge: 'OPTION 3',
+        badgeClass: '',
+        rec: false,
+        desc: 'Outgoing page recedes cleanly into the night sky (<strong>scale 0.78</strong>) while the next page glides forward with rising shelves and a <strong>4×4 Bayer pixel dither</strong>.'
+      }
+    ];
+
+    const paletteIcons = [
+      ['WA', '#2d8f5c'], ['IG', '#b8426f'], ['YT', '#c93c46'], ['GM', '#4b73b8'],
+      ['CH', '#526282'], ['SP', '#2fa36b'], ['ST', '#7a52a8'], ['NO', '#394666'],
+      ['SW', '#d97a2e'], ['AM', '#c99335'], ['BL', '#3b82b8'], ['PR', '#6a7996'],
+      ['CA', '#596b96'], ['CL', '#c94c54'], ['NP', '#8f7242'], ['MP', '#459e72']
+    ];
+
+    function renderIcons(start, count) {
+      return Array.from({length: count}, (_, i) => {
+        const [lbl, col] = paletteIcons[(start + i) % paletteIcons.length];
+        return `<div class="ic"><div class="ic-box" style="background:${col}">${lbl}</div><span class="ic-lbl">${lbl}</span></div>`;
+      }).join('');
+    }
+
+    function pageMarkup(idx) {
+      if (idx === 0) {
+        return `
+          <span class="page-tag">PAGE 0</span>
+          <div class="glance">
+            <div class="date">SAT, 26 DEC</div>
+            <div class="sub">22°C · Clear · Cozy night</div>
+          </div>
+          <div>
+            <div class="quest-bar"><span class="k">QUEST LOG · 2</span><span>+</span></div>
+            <div class="shelf" data-row="0"><div class="shelf-title">DAILY</div><div class="icon-row">${renderIcons(0, 4)}</div></div>
+          </div>
+        `;
+      }
+      if (idx === 1) {
+        return `
+          <span class="page-tag">PAGE 1</span>
+          <div class="shelf" data-row="0"><div class="shelf-title">MEDIA</div><div class="icon-row">${renderIcons(2, 4)}</div></div>
+          <div class="shelf" data-row="1"><div class="shelf-title">WORK &amp; TOOLS</div><div class="icon-row">${renderIcons(6, 4)}</div></div>
+          <div class="shelf" data-row="2"><div class="shelf-title">SHOPPING</div><div class="icon-row">${renderIcons(8, 4)}</div></div>
+        `;
+      }
+      return `
+        <span class="page-tag">PAGE 2</span>
+        <div class="shelf" data-row="0"><div class="shelf-title">SYSTEM</div><div class="icon-row">${renderIcons(10, 4)}</div></div>
+        <div class="shelf" data-row="1"><div class="shelf-title">UTILITIES</div><div class="icon-row">${renderIcons(12, 4)}</div></div>
+        <div class="shelf" data-row="2"><div class="shelf-title">GAMES</div><div class="icon-row">${renderIcons(4, 4)}</div></div>
+      `;
+    }
+
+    function drawSky(canvas) {
+      const w = 190, h = 310;
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#070b1a');
+      g.addColorStop(0.4, '#131d3d');
+      g.addColorStop(0.65, '#1e2c57');
+      g.addColorStop(1, '#050812');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#e7eefc';
+      for (let i = 0; i < 24; i++) {
+        ctx.globalAlpha = i % 3 === 0 ? 0.9 : 0.5;
+        ctx.fillRect((i * 41) % w, (i * 19) % 120, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
+      }
+      ctx.globalAlpha = 1;
+
+      const mx = 112, my = 68, mr = 12;
+      const halo = ctx.createRadialGradient(mx, my, 4, mx, my, 32);
+      halo.addColorStop(0, 'rgba(255,244,210,0.46)');
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(mx, my, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f4ecd8';
+      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+
+      const horizon = 212;
+      const blds = [
+        [0,24,84],[22,20,118],[40,26,76],[64,18,104],[80,22,68],[100,24,112],
+        [122,20,82],[140,26,124],[164,26,96]
+      ];
+      blds.forEach(([bx, bw, bh], bi) => {
+        ctx.fillStyle = bi % 2 === 0 ? '#11182e' : '#182242';
+        ctx.fillRect(bx, horizon - bh, bw, bh);
+        ctx.fillStyle = '#334573';
+        ctx.fillRect(bx, horizon - bh, bw, 1);
+        for (let wy = horizon - bh + 6; wy < horizon - 8; wy += 6) {
+          for (let wx = bx + 3; wx < bx + bw - 3; wx += 4) {
+            const hsh = (wx * 29 + wy * 17 + bi * 13) % 9;
+            if (hsh === 0 || hsh === 2) {
+              ctx.fillStyle = hsh === 0 ? '#ffe08a' : '#f2ba5a';
+              ctx.fillRect(wx, wy, 2, 3);
+            } else if (hsh === 5) {
+              ctx.fillStyle = '#8ce2ff';
+              ctx.fillRect(wx, wy, 2, 3);
+            }
+          }
+        }
+      });
+
+      ctx.fillStyle = '#0b1226';
+      ctx.fillRect(0, horizon, w, 34);
+      for (let ry = horizon + 4; ry < horizon + 28; ry += 3) {
+        const rw = Math.max(4, 18 - (ry - horizon) * 0.4);
+        ctx.fillStyle = ry % 6 === 0 ? 'rgba(244,236,216,0.65)' : 'rgba(242,186,90,0.42)';
+        ctx.fillRect(mx - rw / 2, ry, rw, 1);
+      }
+      ctx.fillStyle = '#060914';
+      ctx.fillRect(0, horizon + 34, w, h - horizon - 34);
+    }
+
+    const grid = document.getElementById('grid');
+    grid.innerHTML = options.map(opt => `
+      <div class="col">
+        <div class="col-head ${opt.rec ? 'rec' : ''}">
+          <div class="col-title-row">
+            <span class="col-title">${opt.title}</span>
+            <span class="badge ${opt.badgeClass}">${opt.badge}</span>
+          </div>
+          <div class="col-desc">${opt.desc}</div>
+        </div>
+        <div class="phone" data-mode="${opt.id}">
+          <canvas class="sky"></canvas>
+          <div class="status-bar"><span>12:22</span><span>5G · 88%</span></div>
+          <div class="stage">
+            <div class="page p0" data-page="0">${pageMarkup(0)}</div>
+            <div class="page p1" data-page="1">${pageMarkup(1)}</div>
+            <div class="page p2" data-page="2">${pageMarkup(2)}</div>
+          </div>
+          <div class="dither-overlay"></div>
+          <div class="dock-area">
+            <div class="dots">
+              <div class="dot on"></div>
+              <div class="dot"></div>
+              <div class="dot"></div>
+            </div>
+            <div class="dock">
+              <div class="ic-box" style="background:#2d8f5c">📞</div>
+              <div class="ic-box" style="background:#4b73b8">💬</div>
+              <div class="ic-box" style="background:#c99335">🌐</div>
+              <div class="ic-box" style="background:#7a52a8">📷</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    document.querySelectorAll('.sky').forEach(drawSky);
+
+    const phones = Array.from(document.querySelectorAll('.phone'));
+    const scrub = document.getElementById('scrub');
+    const autoBtn = document.getElementById('autoBtn');
+
+    let pos = 0; // 0..2
+    let targetPos = null;
+    let autoPlay = true;
+    let autoPhase = 0;
+    let lastTs = performance.now();
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartPos = 0;
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function applyFrame(p) {
+      const clamped = Math.max(0, Math.min(2, p));
+      scrub.value = clamped.toFixed(3);
+      const nearestPage = Math.round(clamped);
+
+      phones.forEach(phone => {
+        const mode = phone.dataset.mode;
+        const sky = phone.querySelector('.sky');
+        sky.style.transform = `translateX(${(1 - clamped) * 26}px)`;
+
+        phone.querySelectorAll('.dot').forEach((d, idx) => d.classList.toggle('on', idx === nearestPage));
+
+        const dither = phone.querySelector('.dither-overlay');
+        const pages = Array.from(phone.querySelectorAll('.page'));
+        let globalEdgeFrac = 0;
+
+        pages.forEach((pageEl, idx) => {
+          const offset = idx - clamped; // 0 = centered, +1 = right, -1 = left
+          const absOff = Math.abs(offset);
+          const shelves = Array.from(pageEl.querySelectorAll('.shelf'));
+
+          if (absOff >= 1.12) {
+            pageEl.style.opacity = '0';
+            pageEl.style.pointerEvents = 'none';
+            return;
+          }
+          pageEl.style.pointerEvents = 'auto';
+
+          if (mode === 'stagger') {
+            pageEl.style.transform = `translateX(${offset * 100}%)`;
+            pageEl.style.transformOrigin = '50% 50%';
+            pageEl.style.opacity = `${Math.max(0, 1 - absOff * 0.25)}`;
+
+            shelves.forEach((sh, rIdx) => {
+              const lag = (rIdx + 1) * 58 * offset;
+              const sc = Math.max(0.82, 1 - absOff * (0.12 + rIdx * 0.03));
+              sh.style.transform = `translateX(${lag}px) scale(${sc})`;
+              const glow = Math.sin(Math.min(1, absOff) * Math.PI);
+              if (glow > 0.12 && absOff < 0.72) {
+                sh.style.borderColor = `rgba(242, 186, 90, ${0.28 + glow * 0.72})`;
+                sh.style.boxShadow = `0 0 ${Math.round(glow * 14)}px rgba(242, 186, 90, ${glow * 0.38})`;
+              } else {
+                sh.style.borderColor = 'rgba(176, 192, 235, 0.28)';
+                sh.style.boxShadow = 'none';
+              }
+            });
+          } else if (mode === 'cube') {
+            const clampedOff = Math.max(-1, Math.min(1, offset));
+            const rot = clampedOff * 42;
+            const originX = clampedOff > 0 ? 0 : 100;
+            pageEl.style.transformOrigin = `${originX}% 50%`;
+            pageEl.style.transform = `translateX(${clampedOff * 100}%) rotateY(${rot}deg)`;
+            pageEl.style.opacity = `${Math.max(0, 1 - absOff * 0.45)}`;
+            shelves.forEach(sh => {
+              sh.style.transform = 'none';
+              sh.style.borderColor = 'rgba(176, 192, 235, 0.28)';
+              sh.style.boxShadow = 'none';
+            });
+          } else if (mode === 'depth') {
+            const clampedOff = Math.max(-1, Math.min(1, offset));
+            if (clampedOff < 0) {
+              // Outgoing page recedes cleanly into the night sky
+              const sc = 1 - absOff * 0.22;
+              pageEl.style.transformOrigin = '50% 50%';
+              pageEl.style.transform = `translateX(${clampedOff * 38}%) scale(${sc})`;
+              pageEl.style.opacity = `${Math.max(0, 1 - absOff * 0.92)}`;
+            } else {
+              // Incoming page glides in with rising staggered shelves
+              pageEl.style.transformOrigin = '50% 50%';
+              pageEl.style.transform = `translateX(${clampedOff * 100}%) scale(${1 - clampedOff * 0.05})`;
+              pageEl.style.opacity = `${Math.max(0, 1 - clampedOff * 0.15)}`;
+            }
+            shelves.forEach((sh, rIdx) => {
+              const riseY = Math.sin(Math.min(1, absOff) * Math.PI) * (rIdx + 1) * 14;
+              sh.style.transform = `translateY(${riseY}px)`;
+              sh.style.borderColor = 'rgba(176, 192, 235, 0.28)';
+              sh.style.boxShadow = 'none';
+            });
+            globalEdgeFrac = Math.max(globalEdgeFrac, Math.sin((clamped % 1) * Math.PI));
+          }
+        });
+
+        dither.style.opacity = mode === 'depth' ? `${(globalEdgeFrac * 0.42).toFixed(3)}` : '0';
+      });
+    }
+
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+
+      if (!dragging) {
+        if (targetPos !== null) {
+          const diff = targetPos - pos;
+          if (Math.abs(diff) < 0.002) {
+            pos = targetPos;
+            targetPos = null;
+          } else {
+            pos += diff * Math.min(1, dt * 8.5);
+          }
+        } else if (autoPlay) {
+          autoPhase += dt * 0.52; // ~1.9s per segment
+          const seg = autoPhase % 4; // 0->1 hold, 1->2 hold, 2->1->0
+          let raw;
+          if (seg < 0.65) raw = easeInOutCubic(seg / 0.65);
+          else if (seg < 1.2) raw = 1;
+          else if (seg < 1.85) raw = 1 + easeInOutCubic((seg - 1.2) / 0.65);
+          else if (seg < 2.4) raw = 2;
+          else if (seg < 3.05) raw = 2 - easeInOutCubic((seg - 2.4) / 0.65);
+          else if (seg < 3.4) raw = 1;
+          else raw = 1 - easeInOutCubic(Math.min(1, (seg - 3.4) / 0.6));
+          pos = raw;
+        }
+      }
+      applyFrame(pos);
+      requestAnimationFrame(tick);
+    }
+
+    function setManualTarget(next) {
+      autoPlay = false;
+      autoBtn.textContent = 'AUTO: OFF';
+      autoBtn.classList.remove('active');
+      targetPos = Math.max(0, Math.min(2, next));
+    }
+
+    document.getElementById('prevBtn').addEventListener('click', () => setManualTarget(Math.round(pos) - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => setManualTarget(Math.round(pos) + 1));
+    document.getElementById('p0Btn').addEventListener('click', () => setManualTarget(0));
+    document.getElementById('p1Btn').addEventListener('click', () => setManualTarget(1));
+    document.getElementById('p2Btn').addEventListener('click', () => setManualTarget(2));
+    autoBtn.addEventListener('click', () => {
+      autoPlay = !autoPlay;
+      targetPos = null;
+      autoBtn.textContent = autoPlay ? 'AUTO: ON' : 'AUTO: OFF';
+      autoBtn.classList.toggle('active', autoPlay);
+    });
+    scrub.addEventListener('input', e => {
+      autoPlay = false;
+      autoBtn.textContent = 'AUTO: OFF';
+      autoBtn.classList.remove('active');
+      targetPos = null;
+      pos = parseFloat(e.target.value);
+      applyFrame(pos);
+    });
+
+    phones.forEach(ph => {
+      ph.addEventListener('pointerdown', e => {
+        dragging = true;
+        autoPlay = false;
+        autoBtn.textContent = 'AUTO: OFF';
+        autoBtn.classList.remove('active');
+        targetPos = null;
+        dragStartX = e.clientX;
+        dragStartPos = pos;
+        ph.setPointerCapture(e.pointerId);
+      });
+      ph.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - dragStartX;
+        pos = Math.max(0, Math.min(2, dragStartPos - dx / 240));
+        applyFrame(pos);
+      });
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        targetPos = Math.round(pos);
+      };
+      ph.addEventListener('pointerup', endDrag);
+      ph.addEventListener('pointercancel', endDrag);
+    });
+
+    applyFrame(0);
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

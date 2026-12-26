@@ -841,6 +841,8 @@ class MainLauncherActivity : ComponentActivity() {
                         workspaceRepository = container.workspaceRepository,
                         wizLightController = container.wizLightController,
                         iconResolver = container.iconResolver,
+                        todoRepository = container.todoRepository,
+                        todoSettingsRepository = container.todoSettingsRepository,
                         onDismiss = { showSettings = false },
                         modifier = Modifier.fillMaxSize()
                     )

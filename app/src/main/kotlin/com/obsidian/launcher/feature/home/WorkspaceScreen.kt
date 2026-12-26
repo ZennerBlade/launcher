@@ -145,11 +145,13 @@ import com.obsidian.launcher.ui.theme.UnlockRevealStyle
 import com.obsidian.launcher.ui.theme.easeOutCubic
 import com.obsidian.launcher.core.todo.ObsidianTodoBridge
 import com.obsidian.launcher.core.todo.ObsidianTodoUiState
+import com.obsidian.launcher.feature.todo.widgets.ThemedHomeTasksCard
 import com.obsidian.launcher.ui.theme.pixelcity.LocalPixelCityMotion
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityAtAGlanceHud
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityQuestLogPlaque
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCitySkyBlimpFleet
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTodoMode
+import com.obsidian.launcher.ui.theme.pixelcity.PixelMosaicEffectCache
 import com.obsidian.launcher.ui.theme.pixelcity.samplePixelCityWake
 import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassMotion
 import com.obsidian.launcher.feature.shelves.ShelfEditorMode
@@ -306,7 +308,6 @@ fun HomeWorkspaceScreen(
     val viewConfig = LocalViewConfiguration.current
     val activeTheme = LocalLauncherTheme.current
     val thickGlassMotion = LocalThickGlassMotion.current
-    val pixelCityMotion = LocalPixelCityMotion.current
 
     val pagesState by workspaceRepository.pages.collectAsState()
     val items by workspaceRepository.items.collectAsState()
@@ -404,19 +405,6 @@ fun HomeWorkspaceScreen(
                 }
         } else {
             thickGlassMotion?.pageScrollTilt?.floatValue = 0f
-        }
-    }
-
-    LaunchedEffect(pagerState, pixelCityMotion, orderedPages.size, activeTheme.motion.pageTransitionStyle) {
-        if (activeTheme.motion.pageTransitionStyle == PageTransitionStyle.PIXEL_SLIDE && pixelCityMotion != null) {
-            val maxIdx = (orderedPages.size - 1).coerceAtLeast(1).toFloat()
-            snapshotFlow {
-                ((pagerState.currentPage + pagerState.currentPageOffsetFraction) / maxIdx).coerceIn(0f, 1f)
-            }.collect { norm ->
-                pixelCityMotion.pageScrollProgress.floatValue = norm
-            }
-        } else {
-            pixelCityMotion?.pageScrollProgress?.floatValue = 0f
         }
     }
 
@@ -1682,7 +1670,7 @@ fun HomeWorkspaceScreen(
         val rows = settings.rows.coerceIn(5, 7)
         if (drag.hoverCol !in 0 until cols || drag.hoverRow !in 0 until rows) return
 
-        val pageItems = items.filter { it.pageId == currentPageId }
+        val pageItems = items.filter { it.pageId == currentPageId && it.id !in shelfItemIds }
         val ignoreId = (payload as? DragPayload.HomeItem)?.item?.id
         val reservedRows = if (currentPageId == 0 && shelves.isNotEmpty()) 2 else 0
         val occupied = buildOccupiedMatrix(pageItems, cols, rows, ignoreItemId = ignoreId, reservedBottomRows = reservedRows)
@@ -1711,22 +1699,35 @@ fun HomeWorkspaceScreen(
         }
     }
 
+    val latestStartDrawerDrag by rememberUpdatedState { app: AppEntry, rootPos: Offset ->
+        activeContextMenu = null
+        openFolderId = null
+        activeHomeDrag = ActiveHomeDrag(payload = DragPayload.DrawerApp(app))
+        updateHomeDragPointer(rootPos, 0f)
+    }
+    val latestUpdateHomeDrag by rememberUpdatedState { rootPos: Offset, vx: Float ->
+        updateHomeDragPointer(rootPos, vx)
+    }
+    val latestFinishHomeDrag by rememberUpdatedState {
+        finishHomeDrag()
+    }
+    val latestCancelHomeDrag by rememberUpdatedState {
+        cancelHomeDrag()
+    }
+
     androidx.compose.runtime.DisposableEffect(drawerDragBridge) {
         if (drawerDragBridge != null) {
             drawerDragBridge.onStart = { app, rootPos ->
-                activeContextMenu = null
-                openFolderId = null
-                activeHomeDrag = ActiveHomeDrag(payload = DragPayload.DrawerApp(app))
-                updateHomeDragPointer(rootPos, 0f)
+                latestStartDrawerDrag(app, rootPos)
             }
             drawerDragBridge.onMove = { rootPos, vx ->
-                updateHomeDragPointer(rootPos, vx)
+                latestUpdateHomeDrag(rootPos, vx)
             }
             drawerDragBridge.onEnd = {
-                finishHomeDrag()
+                latestFinishHomeDrag()
             }
             drawerDragBridge.onCancel = {
-                cancelHomeDrag()
+                latestCancelHomeDrag()
             }
         }
         onDispose {
@@ -1988,6 +1989,8 @@ fun HomeWorkspaceScreen(
                 val hasShelvesOnPage = (page.pageId == 0 && page0Shelves.isNotEmpty()) ||
                     (page.pageId >= 1 && nonHomeShelfPages.getOrNull(page.pageId - 1).orEmpty().isNotEmpty())
                 val camDistPx = 18f * density.density
+                val pixelMosaicCache = remember { PixelMosaicEffectCache() }
+                val maxMosaicCellPx = with(density) { 15.dp.toPx() }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1997,6 +2000,7 @@ fun HomeWorkspaceScreen(
                             var finalAlpha = 1f
                             var finalRotY = 0f
                             var finalTransY = 0f
+                            var finalRenderEffect: androidx.compose.ui.graphics.RenderEffect? = null
 
                             if (pageTransitionStyle == PageTransitionStyle.CRYSTAL_PRISM && !curAnyDragActive) {
                                 val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
@@ -2017,17 +2021,14 @@ fun HomeWorkspaceScreen(
                                 val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
                                     .coerceIn(-1f, 1f)
                                 val absOff = abs(pageOffset)
-                                if (absOff > 0.001f) {
-                                    finalRotY = -pageOffset * 8.5f
-                                    cameraDistance = 22f * density.density
-                                    transformOrigin = TransformOrigin(
-                                        pivotFractionX = if (pageOffset < 0f) 0.18f else 0.82f,
-                                        pivotFractionY = 0.5f
+                                if (absOff > 0.008f) {
+                                    finalRenderEffect = pixelMosaicCache.get(
+                                        progress = absOff,
+                                        maxCellPx = maxMosaicCellPx
                                     )
-                                    finalScaleX = 1f - 0.085f * absOff
-                                    finalScaleY = 1f - 0.085f * absOff
-                                    finalTransY += sin(absOff * Math.PI.toFloat()) * 12.dp.toPx()
-                                    finalAlpha = 1f - 0.28f * absOff
+                                    finalScaleX = 1f - 0.05f * absOff
+                                    finalScaleY = 1f - 0.05f * absOff
+                                    finalAlpha = if (absOff > 0.96f) 0f else 1f
                                 }
                             }
 
@@ -2055,51 +2056,7 @@ fun HomeWorkspaceScreen(
                             scaleY = finalScaleY
                             translationY = finalTransY
                             alpha = finalAlpha
-                        }
-                        .drawWithContent {
-                            drawContent()
-                            if (pageTransitionStyle == PageTransitionStyle.PIXEL_SLIDE && !curAnyDragActive) {
-                                val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
-                                    .coerceIn(-1f, 1f)
-                                val absOff = abs(pageOffset)
-                                if (absOff in 0.04f..0.92f) {
-                                    val pulse = sin(absOff * Math.PI.toFloat())
-                                    val glowW = 10.dp.toPx()
-                                    val coreW = 2.5.dp.toPx()
-                                    val tickLen = 6.dp.toPx()
-                                    val glowLeft = if (pageOffset < 0f) 0f else size.width - glowW
-                                    val coreLeft = if (pageOffset < 0f) 0f else size.width - coreW
-                                    val tickLeft = if (pageOffset < 0f) 0f else size.width - tickLen
-                                    drawRect(
-                                        brush = Brush.horizontalGradient(
-                                            colors = if (pageOffset < 0f) {
-                                                listOf(Color(0xFFF2BA5A).copy(alpha = pulse * 0.42f), Color.Transparent)
-                                            } else {
-                                                listOf(Color.Transparent, Color(0xFFF2BA5A).copy(alpha = pulse * 0.42f))
-                                            },
-                                            startX = glowLeft,
-                                            endX = glowLeft + glowW
-                                        ),
-                                        topLeft = Offset(glowLeft, 0f),
-                                        size = Size(glowW, size.height)
-                                    )
-                                    drawRect(
-                                        color = Color(0xFFFFE293).copy(alpha = pulse * 0.72f),
-                                        topLeft = Offset(coreLeft, 0f),
-                                        size = Size(coreW, size.height)
-                                    )
-                                    drawRect(
-                                        color = Color(0xFFFFE293).copy(alpha = pulse * 0.85f),
-                                        topLeft = Offset(tickLeft, 12.dp.toPx()),
-                                        size = Size(tickLen, coreW)
-                                    )
-                                    drawRect(
-                                        color = Color(0xFFFFE293).copy(alpha = pulse * 0.85f),
-                                        topLeft = Offset(tickLeft, (size.height - 14.5.dp.toPx()).coerceAtLeast(0f)),
-                                        size = Size(tickLen, coreW)
-                                    )
-                                }
-                            }
+                            renderEffect = finalRenderEffect
                         }
                 ) {
                 val pageItems = remember(items, page.pageId) {
@@ -2389,26 +2346,47 @@ fun HomeWorkspaceScreen(
                             )
                         }
 
-                        if (!hasDynamicShelves && activeTheme.surfaces.usePixelChrome && page.pageId == settings.defaultHomePageId && pixelTodoMode.showQuestLog) {
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .padding(bottom = 6.dp)
-                            ) {
-                                PixelCityQuestLogPlaque(
-                                    todoState = todoState,
-                                    opacity = settings.themePixelQuestOpacity,
-                                    onToggleTask = { task ->
-                                        pendingDeflateTaskId = task.id
-                                        obsidianTodoBridge?.toggleTask(task.id)
-                                    },
-                                    onOpenTaskDetail = { tid -> ObsidianTodoBridge.openTaskDetail(context, tid) },
-                                    onOpenQuickAdd = { ObsidianTodoBridge.openQuickAdd(context) },
-                                    onOpenTodoApp = { ObsidianTodoBridge.openMainTodo(context, "today") },
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        if (!hasDynamicShelves && page.pageId == settings.defaultHomePageId) {
+                            val showPixelQuest = activeTheme.surfaces.usePixelChrome && pixelTodoMode.showQuestLog
+                            val showThemedToday = !activeTheme.surfaces.usePixelChrome
+                            if (showPixelQuest || showThemedToday) {
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp)
+                                ) {
+                                    if (showPixelQuest) {
+                                        PixelCityQuestLogPlaque(
+                                            todoState = todoState,
+                                            opacity = settings.themePixelQuestOpacity,
+                                            onToggleTask = { task ->
+                                                pendingDeflateTaskId = task.id
+                                                obsidianTodoBridge?.toggleTask(task.id)
+                                            },
+                                            onOpenTaskDetail = { tid -> ObsidianTodoBridge.openTaskDetail(context, tid) },
+                                            onOpenQuickAdd = { ObsidianTodoBridge.openQuickAdd(context) },
+                                            onOpenTodoApp = { ObsidianTodoBridge.openMainTodo(context, "today") },
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                        )
+                                    } else {
+                                        ThemedHomeTasksCard(
+                                            todoState = todoState,
+                                            onToggleTask = { task -> obsidianTodoBridge?.toggleTask(task.id) },
+                                            onOpenTaskDetail = { tid -> ObsidianTodoBridge.openTaskDetail(context, tid) },
+                                            onOpenQuickAdd = { ObsidianTodoBridge.openQuickAdd(context) },
+                                            onOpenTodoApp = { ObsidianTodoBridge.openMainTodo(context, "today") },
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                        )
+                                    }
+                                    shelvesComposable(Modifier.fillMaxWidth())
+                                }
+                            } else {
+                                shelvesComposable(
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 6.dp)
                                 )
-                                shelvesComposable(Modifier.fillMaxWidth())
                             }
                         } else {
                             shelvesComposable(

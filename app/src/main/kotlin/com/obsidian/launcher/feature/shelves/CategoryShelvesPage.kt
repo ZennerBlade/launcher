@@ -34,10 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -52,8 +55,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sign
+import kotlin.math.sin
 import com.obsidian.launcher.core.icons.IconResolver
 import com.obsidian.launcher.core.model.AppEntry
 import com.obsidian.launcher.core.model.ComponentKey
@@ -250,22 +255,38 @@ fun StaticShelvesHomePage(
                     1 -> 0.46f
                     else -> (0.34f + rowIndex * 0.08f).coerceAtMost(0.54f)
                 }
-                val rowParallaxModifier = Modifier.graphicsLayer {
-                    if (usePixelChrome) {
-                        val off = pageOffsetProvider().coerceIn(-1f, 1f)
-                        val absOff = abs(off)
-                        if (absOff > 0.001f) {
-                            translationX = -off * (rowIndex * 24.dp.toPx())
-                            val rowScale = 1f - (rowIndex * 0.018f * absOff).coerceAtMost(0.06f)
-                            scaleX = rowScale
-                            scaleY = rowScale
-                        } else {
-                            translationX = 0f
-                            scaleX = 1f
-                            scaleY = 1f
+                val rowParallaxModifier = Modifier
+                    .graphicsLayer {
+                        if (usePixelChrome) {
+                            val off = pageOffsetProvider().coerceIn(-1f, 1f)
+                            val absOff = abs(off)
+                            if (absOff > 0.001f) {
+                                translationX = -off * ((rowIndex + 1) * 48.dp.toPx())
+                                val rowScale = (1f - absOff * (0.09f + rowIndex * 0.025f)).coerceAtLeast(0.82f)
+                                scaleX = rowScale
+                                scaleY = rowScale
+                            } else {
+                                translationX = 0f
+                                scaleX = 1f
+                                scaleY = 1f
+                            }
                         }
                     }
-                }
+                    .drawWithContent {
+                        drawContent()
+                        if (usePixelChrome) {
+                            val absOff = abs(pageOffsetProvider().coerceIn(-1f, 1f))
+                            if (absOff in 0.05f..0.70f) {
+                                val glow = sin(absOff * PI.toFloat())
+                                val cr = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                                drawRoundRect(
+                                    color = Color(0xFFF2BA5A).copy(alpha = glow * 0.85f),
+                                    cornerRadius = cr,
+                                    style = Stroke(width = 1.6.dp.toPx())
+                                )
+                            }
+                        }
+                    }
                 when (row) {
                     is ShelfVisualRow.BentoPairRow -> {
                         val leftCols = row.left.items.size.coerceIn(1, 3)

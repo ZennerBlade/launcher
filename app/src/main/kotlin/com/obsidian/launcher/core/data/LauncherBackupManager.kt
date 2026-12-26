@@ -3,6 +3,10 @@ package com.obsidian.launcher.core.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.obsidian.launcher.core.smarthome.WizLightController
+import com.obsidian.launcher.core.todo.data.TodoBackupPayload
+import com.obsidian.launcher.core.todo.data.TodoBackupSerializer
+import com.obsidian.launcher.core.todo.data.TodoRepository
+import com.obsidian.launcher.core.todo.data.TodoSettingsRepository
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -11,7 +15,10 @@ data class BackupRestoreSummary(
     val shelves: Int,
     val items: Int,
     val widgets: Int,
-    val dockItems: Int
+    val dockItems: Int,
+    val todoTasks: Int = 0,
+    val todoRoutines: Int = 0,
+    val todoOnly: Boolean = false
 )
 
 data class DatabaseSnapshot(
@@ -83,7 +90,9 @@ object LauncherBackupManager {
 
     suspend fun exportBackupJson(
         context: Context,
-        workspaceRepository: WorkspaceRepository
+        workspaceRepository: WorkspaceRepository,
+        todoRepository: TodoRepository? = null,
+        todoSettingsRepository: TodoSettingsRepository? = null
     ): String {
         val appContext = context.applicationContext
         val db = workspaceRepository.exportDatabaseSnapshot()
@@ -176,6 +185,16 @@ object LauncherBackupManager {
 
         root.put("settings_prefs", exportPrefs(appContext.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)))
         root.put("wiz_prefs", exportPrefs(appContext.getSharedPreferences(PREFS_WIZ, Context.MODE_PRIVATE)))
+        if (todoRepository != null && todoSettingsRepository != null) {
+            val todoPayload = TodoBackupPayload(
+                version = TodoBackupSerializer.BACKUP_VERSION,
+                exportedAtMs = System.currentTimeMillis(),
+                themeMode = todoSettingsRepository.themeMode.value,
+                tasks = todoRepository.tasks.value,
+                routines = todoRepository.routines.value
+            )
+            root.put("todo", TodoBackupSerializer.toJsonObject(todoPayload))
+        }
 
         return root.toString(2)
     }
@@ -185,9 +204,29 @@ object LauncherBackupManager {
         jsonText: String,
         workspaceRepository: WorkspaceRepository,
         settingsRepository: SettingsRepository,
-        wizLightController: WizLightController
+        wizLightController: WizLightController,
+        todoRepository: TodoRepository? = null,
+        todoSettingsRepository: TodoSettingsRepository? = null
     ): BackupRestoreSummary {
         val root = JSONObject(jsonText)
+        val isStandaloneTodoBackup = (!root.has("pages") || !root.has("grid_items")) &&
+            (root.has("tasks") || root.has("routines"))
+        if (isStandaloneTodoBackup) {
+            require(todoRepository != null) { "ToDo backup cannot be restored without TodoRepository" }
+            val payload = TodoBackupSerializer.fromJsonObject(root)
+            todoRepository.replaceAllFromBackup(payload.tasks, payload.routines)
+            todoSettingsRepository?.setThemeMode(payload.themeMode)
+            return BackupRestoreSummary(
+                pages = 0,
+                shelves = 0,
+                items = 0,
+                widgets = 0,
+                dockItems = 0,
+                todoTasks = payload.tasks.size,
+                todoRoutines = payload.routines.size,
+                todoOnly = true
+            )
+        }
         val version = root.optInt("version", -1)
         require(version == BACKUP_VERSION) { "Unsupported backup version: $version" }
         require(root.has("pages") && root.has("grid_items") && root.has("shelves")) {
@@ -318,13 +357,26 @@ object LauncherBackupManager {
         )
         workspaceRepository.restoreDatabaseSnapshot(snapshot)
 
+        var restoredTodoTasks = 0
+        var restoredTodoRoutines = 0
+        val todoObj = root.optJSONObject("todo")
+        if (todoObj != null && todoRepository != null) {
+            val payload = TodoBackupSerializer.fromJsonObject(todoObj)
+            todoRepository.replaceAllFromBackup(payload.tasks, payload.routines)
+            todoSettingsRepository?.setThemeMode(payload.themeMode)
+            restoredTodoTasks = payload.tasks.size
+            restoredTodoRoutines = payload.routines.size
+        }
+
         val widgetCount = gridItems.count { it.itemType == "WIDGET" }
         return BackupRestoreSummary(
             pages = pages.count { it >= 0 },
             shelves = shelves.size,
             items = gridItems.size,
             widgets = widgetCount,
-            dockItems = dockItems.size
+            dockItems = dockItems.size,
+            todoTasks = restoredTodoTasks,
+            todoRoutines = restoredTodoRoutines
         )
     }
 

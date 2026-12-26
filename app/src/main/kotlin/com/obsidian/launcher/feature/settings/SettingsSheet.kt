@@ -85,6 +85,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.obsidian.launcher.core.data.LauncherBackupManager
 import com.obsidian.launcher.core.data.SettingsRepository
 import com.obsidian.launcher.core.data.WorkspaceRepository
+import com.obsidian.launcher.core.todo.data.TodoRepository
+import com.obsidian.launcher.core.todo.data.TodoSettingsRepository
 import com.obsidian.launcher.core.icons.IconResolver
 import com.obsidian.launcher.core.model.IconPackInfo
 import com.obsidian.launcher.core.notifications.NotificationBadgeStore
@@ -128,6 +130,8 @@ fun SettingsSheet(
     workspaceRepository: WorkspaceRepository,
     wizLightController: WizLightController,
     iconResolver: IconResolver,
+    todoRepository: TodoRepository? = null,
+    todoSettingsRepository: TodoSettingsRepository? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -211,7 +215,12 @@ fun SettingsSheet(
         scope.launch {
             val result = runCatching {
                 val json = withContext(Dispatchers.IO) {
-                    LauncherBackupManager.exportBackupJson(context, workspaceRepository)
+                    LauncherBackupManager.exportBackupJson(
+                        context = context,
+                        workspaceRepository = workspaceRepository,
+                        todoRepository = todoRepository,
+                        todoSettingsRepository = todoSettingsRepository
+                    )
                 }
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -241,15 +250,24 @@ fun SettingsSheet(
                         jsonText = jsonText,
                         workspaceRepository = workspaceRepository,
                         settingsRepository = settingsRepository,
-                        wizLightController = wizLightController
+                        wizLightController = wizLightController,
+                        todoRepository = todoRepository,
+                        todoSettingsRepository = todoSettingsRepository
                     )
                 }
             }
             isBackupBusy = false
             val msg = result.fold(
                 onSuccess = { s ->
-                    val wNote = if (s.widgets > 0) " (tap ${s.widgets} widgets to re-enable)" else ""
-                    "Restored ${s.pages} pages, ${s.shelves} shelves$wNote"
+                    if (s.todoOnly) {
+                        "Restored ${s.todoTasks} tasks & ${s.todoRoutines} routines"
+                    } else {
+                        val wNote = if (s.widgets > 0) " (tap ${s.widgets} widgets to re-enable)" else ""
+                        val tNote = if (s.todoTasks > 0 || s.todoRoutines > 0) {
+                            ", ${s.todoTasks} tasks & ${s.todoRoutines} routines"
+                        } else ""
+                        "Restored ${s.pages} pages, ${s.shelves} shelves$tNote$wNote"
+                    }
                 },
                 onFailure = { e -> "Restore failed: ${e.message ?: "invalid file"}" }
             )
@@ -775,7 +793,7 @@ fun SettingsSheet(
             item(key = "sec_backup_restore") {
                 SettingsSectionGroup(title = "Backup & Restore", icon = LauncherIcons.FolderOpen) {
                     Text(
-                        text = "Saves pages, shelves, dock, settings & WiZ zones to any folder.",
+                        text = "Saves pages, shelves, dock, tasks, routines, settings & WiZ zones.",
                         color = activeTheme.surfaces.settingsTextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 15.5.sp,

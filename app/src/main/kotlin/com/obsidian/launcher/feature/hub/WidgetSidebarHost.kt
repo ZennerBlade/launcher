@@ -89,6 +89,7 @@ import com.obsidian.launcher.core.smarthome.SamsungTvState
 import com.obsidian.launcher.core.smarthome.WizLightController
 import com.obsidian.launcher.core.todo.ObsidianTodoBridge
 import com.obsidian.launcher.core.todo.ObsidianTodoUiState
+import com.obsidian.launcher.feature.todo.widgets.ThemedHubRoutinesCard
 import com.obsidian.launcher.core.widgets.LauncherWidgetHost
 import com.obsidian.launcher.feature.home.homeTilePointerGesture
 import com.obsidian.launcher.ui.components.RectHolder
@@ -220,9 +221,9 @@ fun WidgetSidebarHost(
     val defaultKeys = remember(sortedWidgets, surfaces.usePixelChrome) {
         buildList {
             add("wiz_lights")
-            if (surfaces.usePixelChrome) {
-                add("todo_routines")
-                if (samsungTvController != null) add("samsung_tv")
+            add("todo_routines")
+            if (surfaces.usePixelChrome && samsungTvController != null) {
+                add("samsung_tv")
             }
             sortedWidgets.forEach { add("w_${it.id}") }
         }
@@ -239,11 +240,9 @@ fun WidgetSidebarHost(
     val orderedModules = remember(sortedWidgets, moduleOrder, surfaces.usePixelChrome, samsungTvController) {
         val byKey = LinkedHashMap<String, SidebarModule>()
         byKey["wiz_lights"] = SidebarModule.WizLights
-        if (surfaces.usePixelChrome) {
-            byKey["todo_routines"] = SidebarModule.TodoRoutines
-            if (samsungTvController != null) {
-                byKey["samsung_tv"] = SidebarModule.SamsungTv
-            }
+        byKey["todo_routines"] = SidebarModule.TodoRoutines
+        if (surfaces.usePixelChrome && samsungTvController != null) {
+            byKey["samsung_tv"] = SidebarModule.SamsungTv
         }
         sortedWidgets.forEach { w -> byKey["w_${w.id}"] = SidebarModule.HostedWidget(w) }
         val out = mutableListOf<SidebarModule>()
@@ -695,26 +694,36 @@ fun WidgetSidebarHost(
                                     )
                                 }
                                 SidebarModule.TodoRoutines -> {
-                                    PixelCityHubRoutinesCard(
-                                        todoState = todoState,
-                                        todayDow = today.dayOfWeek.value,
-                                        onOpenSchedule = { rid, dow -> ObsidianTodoBridge.openRoutineSchedule(context, rid, dow) },
-                                        headerModifier = Modifier
-                                            .onGloballyPositioned { routinesHeaderBoundsHolder.rect = it.boundsInRoot() }
-                                            .homeTilePointerGesture(
-                                                enabled = !listState.isScrollInProgress && currentProgress() >= 0.98f && widgetMenuTarget == null,
-                                                touchSlop = viewConfig.touchSlop,
-                                                getBounds = { routinesHeaderBoundsHolder.rect },
-                                                onTap = { ObsidianTodoBridge.openRoutineSchedule(context, null, today.dayOfWeek.value) },
-                                                onLongPressHold = {
-                                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                                },
-                                                onStartDrag = { pos -> startModuleDrag(module.key, pos.y) },
-                                                onDragMove = { pos, _ -> moveModuleDrag(pos.y) },
-                                                onDragEnd = { endModuleDrag(false) },
-                                                onDragCancel = { endModuleDrag(true) }
-                                            )
-                                    )
+                                    val routineHeaderMod = Modifier
+                                        .onGloballyPositioned { routinesHeaderBoundsHolder.rect = it.boundsInRoot() }
+                                        .homeTilePointerGesture(
+                                            enabled = !listState.isScrollInProgress && currentProgress() >= 0.98f && widgetMenuTarget == null,
+                                            touchSlop = viewConfig.touchSlop,
+                                            getBounds = { routinesHeaderBoundsHolder.rect },
+                                            onTap = { ObsidianTodoBridge.openRoutineSchedule(context, null, today.dayOfWeek.value) },
+                                            onLongPressHold = {
+                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                            },
+                                            onStartDrag = { pos -> startModuleDrag(module.key, pos.y) },
+                                            onDragMove = { pos, _ -> moveModuleDrag(pos.y) },
+                                            onDragEnd = { endModuleDrag(false) },
+                                            onDragCancel = { endModuleDrag(true) }
+                                        )
+                                    if (surfaces.usePixelChrome) {
+                                        PixelCityHubRoutinesCard(
+                                            todoState = todoState,
+                                            todayDow = today.dayOfWeek.value,
+                                            onOpenSchedule = { rid, dow -> ObsidianTodoBridge.openRoutineSchedule(context, rid, dow) },
+                                            headerModifier = routineHeaderMod
+                                        )
+                                    } else {
+                                        ThemedHubRoutinesCard(
+                                            todoState = todoState,
+                                            todayDow = today.dayOfWeek.value,
+                                            onOpenSchedule = { rid, dow -> ObsidianTodoBridge.openRoutineSchedule(context, rid, dow) },
+                                            headerModifier = routineHeaderMod
+                                        )
+                                    }
                                 }
                                 SidebarModule.SamsungTv -> {
                                     val controller = samsungTvController

@@ -16,10 +16,12 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <uses-permission android:name="com.obsidian.todo.permission.LAUNCHER_BRIDGE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <queries>
-        <package android:name="com.obsidian.todo" />
         <intent>
             <action android:name="org.adw.launcher.THEMES" />
         </intent>
@@ -81,6 +83,82 @@
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Embedded Obsidian ToDo (no App Drawer icon; isolated Recents task) -->
+        <activity
+            android:name=".feature.todo.MainTodoActivity"
+            android:exported="false"
+            android:label="@string/todo_app_name"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.obsidian.launcher.todo"
+            android:theme="@style/Theme.ObsidianToDo"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".feature.todo.RoutineScheduleActivity"
+            android:exported="false"
+            android:label="@string/todo_app_name"
+            android:taskAffinity="com.obsidian.launcher.todo"
+            android:theme="@style/Theme.ObsidianToDo"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".feature.todo.detail.TaskDetailActivity"
+            android:exported="false"
+            android:label="@string/todo_app_name"
+            android:taskAffinity="com.obsidian.launcher.todo"
+            android:theme="@style/Theme.ObsidianToDo"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".feature.todo.quickadd.QuickAddTaskActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/todo_quick_add_label"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.ObsidianToDo.FloatingSheet"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Opt-in exact reminders & countdown timers -->
+        <receiver
+            android:name=".core.todo.alarms.ReminderAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".core.todo.alarms.NotificationActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".core.todo.alarms.BootRescheduleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Android 16 (API 36) local AppFunctionService for on-device Gemini execution -->
+        <service
+            android:name=".core.todo.ai.TodoAppFunctionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
             </intent-filter>
         </service>
     </application>

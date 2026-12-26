@@ -366,7 +366,7 @@ private data class FolderAppMenuTarget(
 
 /**
  * Floating Liquid Glass stacked-folder modal with hardware AGSL curved bevel refraction,
- * unified centered title (tap to rename, zero redundant count), `3x3 = 9` apps/page
+ * unified centered title (tap to rename, zero redundant count), `3x4 = 12` apps/page
  * [HorizontalPager] with locked height across pages, centered monochrome page dots,
  * touch-isolated backdrop, unified Spotlight long-press menus, live drag-to-reorder with
  * cross-page edge-flip, and seamless live background-view drag-out handoff.
@@ -452,7 +452,7 @@ fun ThumbFolderSheet(
     val folderShiftSpring = remember { spring<Float>(dampingRatio = 0.72f, stiffness = 420f) }
 
     val gridCols = if (workingEntries.size <= 2) 2 else 3
-    val pageCapacity = if (gridCols == 2) 2 else 9
+    val pageCapacity = if (gridCols == 2) 2 else 12
     val pageCount = ceil(workingEntries.size.coerceAtLeast(1) / pageCapacity.toFloat())
         .toInt()
         .coerceAtLeast(1)
@@ -618,7 +618,8 @@ fun ThumbFolderSheet(
         val rowsPerPage = when {
             workingEntries.size <= 3 -> 1
             workingEntries.size <= 6 -> 2
-            else -> 3
+            workingEntries.size <= 9 -> 3
+            else -> 4
         }
         val pagerHeight = rowHeight * rowsPerPage + rowSpacing * (rowsPerPage - 1)
         val targetCardWidthDp = (if (gridCols == 2) 208.dp else 296.dp)

@@ -38,8 +38,6 @@ import kotlin.math.sin
 class PixelCityMotionState {
     /** Universal convention: `1f` = IDLE (rest, 0 GPU cost), `0f` = ARMED (Frame 0), `0f->1f` = PLAYING. */
     val unlockWakeProgress = mutableFloatStateOf(1f)
-    /** Normalized horizontal pager position across Home screens (`0f` = first page, `1f` = last page). */
-    val pageScrollProgress = mutableFloatStateOf(0f)
 }
 
 val LocalPixelCityMotion = staticCompositionLocalOf<PixelCityMotionState?> { null }
@@ -182,11 +180,7 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
         val scale = max(size.width / PixelCityEngine.W, size.height / PixelCityEngine.H)
         val dstW = (PixelCityEngine.W * scale).roundToInt()
         val dstH = (PixelCityEngine.H * scale).roundToInt()
-        val panFrac = (pixelMotion?.pageScrollProgress?.floatValue ?: 0f).coerceIn(0f, 1f)
-        val maxPanPx = ((dstW - size.width) * 0.5f * 0.88f).coerceAtLeast(0f)
-        val panOffsetPx = ((0.5f - panFrac) * 2f * maxPanPx).roundToInt()
-        val minDstX = (size.width - dstW).roundToInt().coerceAtMost(0)
-        val dstX = (((size.width - dstW) * 0.5f).roundToInt() + panOffsetPx).coerceIn(minDstX, 0)
+        val dstX = ((size.width - dstW) * 0.5f).roundToInt()
         // Anchor bottom flush so cliff rim + basalt dock zone stay aligned across aspect ratios.
         val dstY = (size.height - dstH).roundToInt()
 

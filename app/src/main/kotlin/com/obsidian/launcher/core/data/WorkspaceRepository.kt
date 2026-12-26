@@ -2935,7 +2935,7 @@ class WorkspaceRepository(
     ): Array<BooleanArray> {
         val occupied = Array(rows) { BooleanArray(cols) }
         db.rawQuery(
-            "SELECT id, col, row, col_span, row_span FROM grid_items WHERE page_id = ?",
+            "SELECT id, col, row, col_span, row_span FROM grid_items WHERE page_id = ? AND id NOT IN (SELECT grid_item_id FROM shelf_items)",
             arrayOf(pageId.toString())
         ).use { c ->
             while (c.moveToNext()) {
