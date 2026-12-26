@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nocturne 8-Bit — Hub Z-Depth &amp; Optical Layering Comparison</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-page: #070a12;
+      --ink: #060912;
+      --gold: #f2ba5a;
+      --gold-hi: #ffe293;
+      --cream: #f4ecd8;
+      --muted: #9aa8cc;
+      --emerald: #5fd196;
+      --emerald-soft: #a8f0c4;
+      --crimson: #e84b59;
+      --crimson-soft: #ff9ea6;
+      --cyan: #8ce2ff;
+      --cyan-soft: #c7f2ff;
+      --px-font: 'Silkscreen', ui-monospace, monospace;
+      --ui-font: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(44, 62, 110, 0.25), transparent 40%),
+        radial-gradient(circle at 80% 0%, rgba(242, 186, 90, 0.08), transparent 36%),
+        var(--bg-page);
+      color: var(--cream);
+      font-family: var(--ui-font);
+      padding: 20px 24px 36px;
+    }
+
+    .topbar {
+      max-width: 1180px;
+      margin: 0 auto 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 18px;
+      background: rgba(13, 18, 36, 0.85);
+      border: 1px solid rgba(168, 190, 245, 0.22);
+      border-radius: 12px;
+    }
+
+    .title-block h1 {
+      font-family: var(--px-font);
+      font-size: 14px;
+      color: var(--gold);
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
+    }
+
+    .title-block p {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--cream);
+      background: rgba(6, 9, 18, 0.8);
+      border: 1px solid rgba(168, 190, 245, 0.24);
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 150px;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    .preset-btn {
+      font-family: var(--px-font);
+      font-size: 9px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(140, 226, 255, 0.45);
+      background: #0d1d2b;
+      color: var(--cyan-soft);
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+
+    .preset-btn:hover { border-color: var(--gold); color: var(--gold-hi); }
+    .preset-btn:active { transform: scale(0.97); }
+    .preset-btn.active {
+      background: #2b2316;
+      border-color: var(--gold);
+      color: var(--gold-hi);
+    }
+
+    .grid {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(300px, 1fr));
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .grid { grid-template-columns: 1fr; max-width: 390px; }
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .col-header {
+      width: 100%;
+      max-width: 344px;
+      background: rgba(11, 16, 31, 0.9);
+      border: 1px solid rgba(168, 190, 245, 0.18);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .col-header.recommended {
+      border-color: rgba(242, 186, 90, 0.62);
+      box-shadow: 0 0 0 1px rgba(242, 186, 90, 0.18);
+    }
+
+    .col-tag-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .col-title {
+      font-family: var(--px-font);
+      font-size: 11px;
+      color: var(--cream);
+    }
+
+    .col-badge {
+      font-family: var(--px-font);
+      font-size: 8px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.3px;
+    }
+
+    .badge-before { background: #2c1419; color: var(--crimson-soft); border: 1px solid rgba(232,75,89,0.55); }
+    .badge-rec { background: #2b2316; color: var(--gold-hi); border: 1px solid var(--gold); }
+    .badge-alt { background: #0d1d2b; color: var(--cyan-soft); border: 1px solid rgba(140,226,255,0.55); }
+
+    .col-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.38;
+    }
+
+    .col-desc strong { color: var(--cream); font-weight: 600; }
+
+    /* Phone Shell */
+    .phone {
+      position: relative;
+      width: 344px;
+      height: 706px;
+      border-radius: 30px;
+      overflow: hidden;
+      background: #050814;
+      border: 2px solid #232c46;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+      user-select: none;
+    }
+
+    /* Pixel-art skyline canvas (crisp base + optional blurred duplicate inside Hub) */
+    .sky-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    /* Exposed 8% crisp Home peek-strip right edge */
+    .home-dock-peek {
+      position: absolute;
+      right: 6px;
+      bottom: 18px;
+      width: 18px;
+      height: 44px;
+      border-radius: 6px;
+      border: 1px solid rgba(168, 190, 245, 0.35);
+      background: rgba(13, 18, 36, 0.72);
+    }
+
+    /* Android Status Bar */
+    .status-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 30px;
+      padding: 6px 14px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #f4ecd8;
+      z-index: 20;
+      pointer-events: none;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+    }
+
+    /* 92%-width Full-Height Hub Sidebar */
+    .hub-panel {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 92%;
+      overflow: hidden;
+      z-index: 10;
+      border-right: 1px solid rgba(168, 190, 245, 0.34);
+      box-shadow: 8px 0 22px rgba(0, 0, 0, 0.55);
+    }
+
+    .hub-backdrop-blur {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .hub-backdrop-blur canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 344px;
+      height: 706px;
+      image-rendering: pixelated;
+    }
+
+    .hub-tint {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hub-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hub-top-scrim {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 38px;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    /* Scrollable content container driven by synced transform */
+    .hub-scroll-viewport {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 5;
+    }
+
+    .hub-scroll-inner {
+      padding: 36px 12px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      will-change: transform;
+    }
+
+    .hub-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      height: 30px;
+    }
+
+    .hub-header-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .hub-icon-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(13, 18, 38, 0.85);
+      border: 1px solid rgba(168, 190, 245, 0.30);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      color: var(--cream);
+    }
+
+    .hub-title {
+      font-family: var(--px-font);
+      font-size: 13px;
+      color: var(--cream);
+    }
+
+    .hub-header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--px-font);
+      font-size: 8px;
+      color: rgba(176, 192, 235, 0.82);
+    }
+
+    .hub-close-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(13, 18, 38, 0.85);
+      border: 1px solid rgba(168, 190, 245, 0.28);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      color: rgba(255,255,255,0.7);
+    }
+
+    /* Z1 Outer Module Card */
+    .z1-card {
+      border-radius: 8px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      border: 1px solid rgba(176, 192, 235, 0.24);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .card-head-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--px-font);
+      font-size: 9.5px;
+      color: var(--gold);
+    }
+
+    .card-head-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .chip {
+      font-family: var(--px-font);
+      font-size: 6.5px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 5px;
+      height: 5px;
+      display: inline-block;
+      border: 0.6px solid var(--ink);
+    }
+
+    /* Z2 Inner Sub-card */
+    .z2-box {
+      border-radius: 6px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border: 1px solid rgba(176, 192, 235, 0.20);
+    }
+
+    .room-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .room-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--cream);
+    }
+
+    .room-status {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-left: 6px;
+      font-weight: 500;
+    }
+
+    .pwr-btn {
+      width: 34px;
+      height: 22px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      color: rgba(244, 236, 216, 0.85);
+      border: 1px solid rgba(168, 190, 245, 0.30);
+    }
+
+    .slider-track {
+      height: 8px;
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      padding: 1px;
+      gap: 2px;
+      position: relative;
+      border: 1px solid rgba(168, 190, 245, 0.16);
+    }
+
+    .seg { flex: 1; height: 100%; border-radius: 1px; }
+    .seg.on { background: #6d85b8; }
+    .seg.off { background: rgba(154, 168, 204, 0.14); }
+    .thumb {
+      position: absolute;
+      left: 52%;
+      width: 7px;
+      height: 15px;
+      background: var(--cream);
+      border: 1px solid var(--ink);
+      border-radius: 1px;
+    }
+
+    .pill-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .seg-well {
+      border-radius: 5px;
+      padding: 5px 6px;
+      display: flex;
+      justify-content: space-around;
+      font-size: 9.5px;
+      color: var(--muted);
+      border: 1px solid rgba(168, 190, 245, 0.16);
+    }
+
+    /* Routines */
+    .day-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .day-cap {
+      height: 28px;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-family: var(--px-font);
+      font-size: 7.5px;
+      border: 1px solid rgba(71, 90, 138, 0.45);
+      color: var(--cream);
+    }
+
+    .day-cap.selected {
+      color: var(--gold-hi);
+      border-color: var(--gold);
+    }
+
+    .day-dot {
+      width: 3px;
+      height: 3px;
+      background: var(--emerald);
+    }
+
+    .slot-label {
+      font-family: var(--px-font);
+      font-size: 6.5px;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    .bullet-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      color: #dfe7fa;
+      margin-bottom: 2px;
+    }
+
+    .bullet-sq {
+      width: 4px;
+      height: 4px;
+      background: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .footer-btn {
+      height: 28px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font-family: var(--px-font);
+      font-size: 7px;
+      color: var(--cyan-soft);
+      border: 1px solid rgba(140, 226, 255, 0.48);
+    }
+
+    /* TV Remote */
+    .remote-deck {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(79, 100, 150, 0.38);
+    }
+
+    .rocker-col {
+      width: 50px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rocker {
+      border-radius: 5px;
+      background: linear-gradient(180deg, #1d2847, #12192e);
+      border: 1px solid rgba(79, 100, 150, 0.65);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: var(--px-font);
+      font-size: 8px;
+      color: var(--cream);
+    }
+
+    .rocker div { padding: 7px 0; width: 100%; text-align: center; }
+    .rocker .mid { padding: 3px 0; font-size: 6px; color: var(--muted); background: rgba(6,9,18,0.45); }
+
+    .dpad {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .dpad-row { display: flex; gap: 3px; }
+    .keycap {
+      width: 30px;
+      height: 30px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #1d2847, #12192e);
+      border: 1px solid rgba(79, 100, 150, 0.62);
+      display: grid;
+      place-items: center;
+      font-family: var(--px-font);
+      font-size: 7.5px;
+      color: var(--cream);
+    }
+    .keycap.ok {
+      background: linear-gradient(180deg, #2d2719, #1a160e);
+      border-color: rgba(242, 186, 90, 0.85);
+      color: var(--gold-hi);
+    }
+    .keycap.wide {
+      width: 100%;
+      height: 22px;
+      font-size: 6.5px;
+    }
+    .keycap.tv-pwr {
+      width: 30px;
+      height: 22px;
+      border-color: rgba(232, 75, 89, 0.85);
+      color: var(--crimson-soft);
+    }
+
+    /* =====================================================================
+       MODE A: BEFORE (CURRENT) — Unblurred sky + milky sheen + Z2/Z3 leak
+       ===================================================================== */
+    .mode-before .hub-backdrop-blur canvas { filter: none; }
+    .mode-before .hub-tint {
+      background: linear-gradient(180deg, rgba(9,13,30,0.72) 0%, rgba(13,19,40,0.68) 50%, rgba(6,8,18,0.78) 100%);
+    }
+    .mode-before .hub-sheen {
+      background: linear-gradient(135deg, rgba(255,255,255,0.086) 0%, rgba(255,255,255,0.02) 45%, transparent 75%);
+    }
+    .mode-before .hub-top-scrim {
+      background: linear-gradient(180deg, rgba(9,13,30,0.92) 0%, rgba(9,13,30,0.65) 62%, transparent 100%);
+    }
+    .mode-before .z1-card {
+      background: linear-gradient(180deg, rgba(10,13,24,0.65), rgba(8,10,20,0.72));
+    }
+    .mode-before .z2-box {
+      background: rgba(13,18,38,0.72); /* LIGHTER RGB than Z1! */
+    }
+    .mode-before .skincare-box {
+      background: rgba(8,12,27,0.72);
+    }
+    .mode-before .remote-deck {
+      background: rgba(10,15,31,0.78);
+    }
+    .mode-before .slider-track,
+    .mode-before .seg-well {
+      background: rgba(6,9,20,0.80);
+    }
+    .mode-before .pwr-btn { background: rgba(11,16,34,0.72); }
+    .mode-before .chip-wifi { background: rgba(13,18,38,0.72); border: 1px solid rgba(95,209,150,0.45); color: var(--cream); }
+    .mode-before .chip-wiz { background: rgba(13,18,38,0.72); border: 1px solid rgba(168,190,245,0.34); color: var(--cream); }
+    .mode-before .chip-today { background: rgba(95,209,150,0.14); border: 1px solid rgba(95,209,150,0.55); color: var(--emerald-soft); }
+    .mode-before .chip-tv-on { background: rgba(95,209,150,0.14); border: 1px solid rgba(95,209,150,0.58); color: var(--emerald-soft); }
+    .mode-before .day-cap { background: rgba(7,11,24,0.78); }
+    .mode-before .day-cap.selected { background: rgba(242,186,90,0.22); }
+    .mode-before .footer-btn { background: rgba(140,226,255,0.10); }
+    .mode-before .tv-pwr { background: rgba(232,75,89,0.18); }
+
+    /* =====================================================================
+       MODE B: OPTION 1 (RECOMMENDED) — 10dp Soft Bokeh + Monotonic Z-Depth
+       ===================================================================== */
+    .mode-bokeh .hub-backdrop-blur canvas {
+      filter: blur(10px);
+      transform: scale(1.06);
+    }
+    .mode-bokeh .hub-tint,
+    .mode-crisp .hub-tint {
+      background: linear-gradient(180deg, rgba(8,11,25,0.77) 0%, rgba(10,15,32,0.74) 50%, rgba(6,8,18,0.82) 100%);
+    }
+    .mode-bokeh .hub-sheen,
+    .mode-crisp .hub-sheen {
+      background: none; /* Zero milky white wash! */
+    }
+    .mode-bokeh .hub-top-scrim,
+    .mode-crisp .hub-top-scrim {
+      background: linear-gradient(180deg, rgba(8,11,25,0.95) 0%, rgba(8,11,25,0.74) 64%, transparent 100%);
+    }
+    .mode-bokeh .z1-card,
+    .mode-crisp .z1-card {
+      background: linear-gradient(180deg, rgba(10,14,29,0.85), rgba(7,10,22,0.89));
+      border-color: rgba(176, 192, 235, 0.26);
+    }
+    .mode-bokeh .z2-box,
+    .mode-crisp .z2-box,
+    .mode-bokeh .skincare-box,
+    .mode-crisp .skincare-box,
+    .mode-bokeh .remote-deck,
+    .mode-crisp .remote-deck {
+      background: rgba(6,9,20,0.92); /* Deeper & darker than Z1 -> 0.27% moon bleed */
+      border-color: rgba(176, 192, 235, 0.21);
+    }
+    .mode-bokeh .slider-track,
+    .mode-crisp .slider-track,
+    .mode-bokeh .seg-well,
+    .mode-crisp .seg-well {
+      background: rgba(4,6,14,0.98);
+    }
+    .mode-bokeh .pwr-btn,
+    .mode-crisp .pwr-btn { background: #0b1022; }
+    .mode-bokeh .chip-wifi,
+    .mode-crisp .chip-wifi { background: #0b1022; border: 1px solid rgba(95,209,150,0.52); color: var(--cream); }
+    .mode-bokeh .chip-wiz,
+    .mode-crisp .chip-wiz { background: #0b1022; border: 1px solid rgba(168,190,245,0.34); color: var(--cream); }
+    .mode-bokeh .chip-today,
+    .mode-crisp .chip-today { background: #0d211d; border: 1px solid rgba(95,209,150,0.58); color: var(--emerald-soft); }
+    .mode-bokeh .chip-tv-on,
+    .mode-crisp .chip-tv-on { background: #142a27; border: 1px solid rgba(95,209,150,0.62); color: var(--emerald-soft); }
+    .mode-bokeh .day-cap,
+    .mode-crisp .day-cap { background: #0c1224; }
+    .mode-bokeh .day-cap.selected,
+    .mode-crisp .day-cap.selected { background: #2b2316; }
+    .mode-bokeh .footer-btn,
+    .mode-crisp .footer-btn { background: #0d1d2b; }
+    .mode-bokeh .tv-pwr,
+    .mode-crisp .tv-pwr { background: #33161f; }
+
+    /* =====================================================================
+       MODE C: OPTION 2 — Crisp Pixel Gutters + Monotonic Z-Depth
+       ===================================================================== */
+    .mode-crisp .hub-backdrop-blur canvas { filter: none; }
+
+    .metrics {
+      width: 100%;
+      max-width: 344px;
+      background: rgba(11, 16, 31, 0.85);
+      border: 1px solid rgba(168, 190, 245, 0.16);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 10.5px;
+      color: var(--muted);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      text-align: center;
+      gap: 4px;
+    }
+
+    .metrics span strong {
+      display: block;
+      font-family: var(--px-font);
+      font-size: 8.5px;
+      color: var(--cream);
+      margin-top: 2px;
+    }
+    .metrics .bad strong { color: var(--crimson-soft); }
+    .metrics .good strong { color: var(--emerald-soft); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title-block">
+      <h1>HUB Z-DEPTH OPTICAL COMPARISON</h1>
+      <p>Drag the scroll slider to move <strong>Living room</strong> &amp; <strong>Game Room</strong> straight across the bright moon &amp; lit skyline windows. Watch the <strong>8% right peek-strip</strong> stay crisp on all 3.</p>
+    </div>
+    <div class="controls">
+      <div class="slider-wrap">
+        <span>Scroll</span>
+        <input id="scrollRange" type="range" min="0" max="240" value="110" />
+      </div>
+      <button class="preset-btn" data-scroll="0">Top</button>
+      <button class="preset-btn active" data-scroll="110">Moon on Game Room</button>
+      <button class="preset-btn" data-scroll="210">TV Remote</button>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <script>
+    const modes = [
+      {
+        id: 'mode-before',
+        title: 'A · CURRENT',
+        badge: 'BEFORE',
+        badgeClass: 'badge-before',
+        rec: false,
+        desc: 'Unblurred skyline + milky <strong>8.6% white wash</strong> on Z0. <strong>Game Room</strong> is lighter RGB than <strong>LIGHTS</strong>, leaking the moon right inside it. Active pills spike to <strong>10% bleed</strong>.',
+        metrics: [
+          { lbl: 'Z0', val: '28–32%', cls: 'bad' },
+          { lbl: 'Z1', val: '9–11%', cls: 'bad' },
+          { lbl: 'Z2', val: '3.1%', cls: 'bad' },
+          { lbl: 'Z3 Pill', val: '9–10%', cls: 'bad' }
+        ]
+      },
+      {
+        id: 'mode-bokeh',
+        title: 'B · 10DP BOKEH',
+        badge: 'RECOMMENDED',
+        badgeClass: 'badge-rec',
+        rec: true,
+        desc: '<strong>Soft nocturnal blur</strong> in the Z0 gutters melts pixel noise behind <strong>HUB</strong>. Zero milky sheen, <strong>92% deep Z2 bays</strong> (moon gone!), and <strong>100% opaque</strong> active keycaps.',
+        metrics: [
+          { lbl: 'Z0', val: '23% blur', cls: 'good' },
+          { lbl: 'Z1', val: '3.4%', cls: 'good' },
+          { lbl: 'Z2', val: '0.27%', cls: 'good' },
+          { lbl: 'Z3 Pill', val: '0.0%', cls: 'good' }
+        ]
+      },
+      {
+        id: 'mode-crisp',
+        title: 'C · CRISP GUTTERS',
+        badge: 'OPTION 2',
+        badgeClass: 'badge-alt',
+        rec: false,
+        desc: 'Same monotonic <strong>Z0 → Z1 → Z2 → Z3</strong> dark stack (moon completely gone inside every card!), but keeps the <strong>8-bit skyline razor-sharp</strong> in the narrow gaps between cards.',
+        metrics: [
+          { lbl: 'Z0', val: '23% crisp', cls: '' },
+          { lbl: 'Z1', val: '3.4%', cls: 'good' },
+          { lbl: 'Z2', val: '0.27%', cls: 'good' },
+          { lbl: 'Z3 Pill', val: '0.0%', cls: 'good' }
+        ]
+      }
+    ];
+
+    function buildHubMarkup() {
+      return `
+        <div class="hub-header">
+          <div class="hub-header-left">
+            <div class="hub-icon-box">⊞</div>
+            <div class="hub-title">HUB</div>
+          </div>
+          <div class="hub-header-right">
+            <span>SAT, 26 DEC</span>
+            <div class="hub-close-box">‹</div>
+          </div>
+        </div>
+
+        <div class="z1-card">
+          <div class="card-head">
+            <div class="card-head-left">💡 LIGHTS</div>
+            <div class="card-head-right">
+              <div class="chip chip-wifi"><span class="dot" style="background:#5fd196"></span>Home Wi-Fi</div>
+              <div class="chip chip-wiz">WiZ ↗</div>
+            </div>
+          </div>
+
+          <div class="z2-box">
+            <div class="room-top">
+              <div><span class="room-name">Living room</span><span class="room-status">Off</span></div>
+              <div class="pwr-btn">⏻</div>
+            </div>
+            <div class="slider-track">
+              ${Array.from({length:10}, (_,i) => `<div class="seg ${i<5?'on':'off'}"></div>`).join('')}
+              <div class="thumb"></div>
+            </div>
+            <div class="pill-row">
+              <div class="seg-well"><span>▪ Cozy</span><span>▪ Daylight</span></div>
+              <div class="seg-well"><span>Front</span><span>Back</span></div>
+            </div>
+          </div>
+
+          <div class="z2-box">
+            <div class="room-top">
+              <div><span class="room-name">Game Room</span><span class="room-status">Off</span></div>
+              <div class="pwr-btn">⏻</div>
+            </div>
+            <div class="slider-track">
+              ${Array.from({length:10}, (_,i) => `<div class="seg ${i<5?'on':'off'}"></div>`).join('')}
+              <div class="thumb"></div>
+            </div>
+            <div class="pill-row">
+              <div class="seg-well"><span>▪ Cozy</span><span>▪ Daylight</span></div>
+              <div class="seg-well"><span>Night</span><span>Movies</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="z1-card">
+          <div class="card-head">
+            <div class="card-head-left">ROUTINES</div>
+            <div class="card-head-right">
+              <div class="chip chip-today">SAT · TODAY</div>
+            </div>
+          </div>
+          <div class="day-row">
+            ${['M','T','W','T','F','S','S'].map((d, i) => `
+              <div class="day-cap ${i===5?'selected':''}">
+                <span>${d}</span>
+                ${i===5 ? '<span class="day-dot"></span>' : ''}
+              </div>
+            `).join('')}
+          </div>
+          <div class="z2-box skincare-box">
+            <div class="room-top" style="margin-bottom:2px">
+              <span class="room-name" style="font-size:11.5px">Skincare</span>
+              <span style="font-family:var(--px-font);font-size:6px;color:var(--muted)">DAILY PLAN</span>
+            </div>
+            <div>
+              <div class="slot-label">EVENING</div>
+              <div class="bullet-line"><span class="bullet-sq"></span>Azelaic Acid</div>
+            </div>
+            <div style="border-top:1px solid rgba(154,168,204,0.16);padding-top:6px">
+              <div class="slot-label">NIGHT</div>
+              <div class="bullet-line"><span class="bullet-sq"></span>Peptides</div>
+              <div class="bullet-line"><span class="bullet-sq"></span>Ceramide Moisturizer</div>
+            </div>
+          </div>
+          <div class="footer-btn">FULL SCHEDULE (MON–SUN) ↗</div>
+        </div>
+
+        <div class="z1-card">
+          <div class="card-head">
+            <div class="card-head-left">📺 65" OLED</div>
+            <div class="card-head-right">
+              <div class="chip chip-tv-on"><span class="dot" style="background:#5fd196"></span>ON</div>
+              <div class="keycap tv-pwr">⏻</div>
+            </div>
+          </div>
+          <div class="remote-deck">
+            <div class="rocker-col">
+              <div class="rocker"><div>+</div><div class="mid">VOL</div><div>−</div></div>
+              <div class="keycap wide">MUTE</div>
+            </div>
+            <div class="dpad">
+              <div class="keycap">▲</div>
+              <div class="dpad-row">
+                <div class="keycap">◀</div>
+                <div class="keycap ok">OK</div>
+                <div class="keycap">▶</div>
+              </div>
+              <div class="keycap">▼</div>
+            </div>
+            <div class="rocker-col">
+              <div class="rocker"><div>▲</div><div class="mid">CH</div><div>▼</div></div>
+              <div class="keycap wide" style="border-color:rgba(140,226,255,0.62)">SRC</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Crisp procedural 8-bit Nocturne skyline + bright moon positioned right behind Game Room/LIGHTS
+    function drawPixelSkyline(canvas) {
+      const w = 172, h = 353; // 2x crisp pixel upscale -> 344x706
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      // Deep indigo night sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0.0, '#070b1a');
+      sky.addColorStop(0.35, '#121b38');
+      sky.addColorStop(0.62, '#1d2952');
+      sky.addColorStop(0.68, '#101b36');
+      sky.addColorStop(1.0, '#050812');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Stars
+      const stars = [[14,18],[42,10],[74,24],[112,14],[144,28],[160,12],[28,44],[96,42],[134,50],[158,64],[18,76],[58,68]];
+      ctx.fillStyle = '#e7eefc';
+      stars.forEach(([sx, sy], i) => {
+        ctx.globalAlpha = i % 3 === 0 ? 0.95 : 0.6;
+        ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
+      });
+      ctx.globalAlpha = 1;
+
+      // Bright full moon right behind LIGHTS / Game Room so optical bleed is unmistakable!
+      const mx = 79, my = 104, mr = 14;
+      const halo = ctx.createRadialGradient(mx, my, 4, mx, my, 38);
+      halo.addColorStop(0, 'rgba(255, 244, 210, 0.50)');
+      halo.addColorStop(0.5, 'rgba(182, 204, 255, 0.16)');
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(mx, my, 38, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let y = -mr; y <= mr; y++) {
+        for (let x = -mr; x <= mr; x++) {
+          if (x * x + y * y <= mr * mr) {
+            const crater = ((x - 4) ** 2 + (y + 3) ** 2 < 10) || ((x + 5) ** 2 + (y - 4) ** 2 < 7);
+            ctx.fillStyle = crater ? '#cdd6e8' : '#f4ecd8';
+            ctx.fillRect(mx + x, my + y, 1, 1);
+          }
+        }
+      }
+
+      // Far skyline silhouettes
+      const buildings = [
+        { x: 0, w: 22, h: 112, c: '#11182e' },
+        { x: 20, w: 18, h: 148, c: '#161f3d' },
+        { x: 36, w: 24, h: 102, c: '#0f162b' },
+        { x: 58, w: 16, h: 128, c: '#182242' },
+        { x: 74, w: 20, h: 92, c: '#10172d' },
+        { x: 92, w: 22, h: 138, c: '#172040' },
+        { x: 112, w: 18, h: 106, c: '#10172c' },
+        { x: 128, w: 24, h: 154, c: '#1b264a' },
+        { x: 150, w: 24, h: 126, c: '#141c36' }
+      ];
+      const horizonY = 230;
+      buildings.forEach((b, bi) => {
+        ctx.fillStyle = b.c;
+        ctx.fillRect(b.x, horizonY - b.h, b.w, b.h);
+        // Roof rim light
+        ctx.fillStyle = '#31426e';
+        ctx.fillRect(b.x, horizonY - b.h, b.w, 1);
+        // Warm & cyan lit windows (high contrast!)
+        for (let wy = horizonY - b.h + 6; wy < horizonY - 8; wy += 6) {
+          for (let wx = b.x + 3; wx < b.x + b.w - 3; wx += 4) {
+            const hash = (wx * 31 + wy * 17 + bi * 13) % 11;
+            if (hash === 0 || hash === 2) {
+              ctx.fillStyle = hash === 0 ? '#ffd27a' : '#f2ba5a';
+              ctx.fillRect(wx, wy, 2, 3);
+            } else if (hash === 5) {
+              ctx.fillStyle = '#8ce2ff';
+              ctx.fillRect(wx, wy, 2, 3);
+            }
+          }
+        }
+      });
+
+      // Bay water & shimmering reflections
+      ctx.fillStyle = '#0c1328';
+      ctx.fillRect(0, horizonY, w, 46);
+      // Horizontal fairy lights strip along bridge/shore
+      for (let x = 2; x < w; x += 5) {
+        const col = ['#f2ba5a', '#e84b59', '#5fd196', '#8ce2ff'][((x / 5) | 0) % 4];
+        ctx.fillStyle = col;
+        ctx.fillRect(x, horizonY - 1, 2, 2);
+        // Reflection ripple in water
+        ctx.globalAlpha = 0.55;
+        ctx.fillRect(x, horizonY + 4 + ((x * 7) % 16), 2, 1);
+      }
+      ctx.globalAlpha = 1;
+
+      // Moon reflection streaks in bay water
+      for (let ry = horizonY + 3; ry < horizonY + 36; ry += 3) {
+        const rw = Math.max(4, 18 - (ry - horizonY) * 0.35);
+        ctx.fillStyle = ry % 6 === 0 ? 'rgba(244,236,216,0.68)' : 'rgba(242,186,90,0.42)';
+        ctx.fillRect(mx - rw / 2 + ((ry % 5) - 2), ry, rw, 1);
+      }
+
+      // Dark foreground cliff/harbor
+      ctx.fillStyle = '#060914';
+      ctx.fillRect(0, horizonY + 42, w, h - horizonY - 42);
+    }
+
+    const grid = document.getElementById('grid');
+    grid.innerHTML = modes.map(m => `
+      <div class="col">
+        <div class="col-header ${m.rec ? 'recommended' : ''}">
+          <div class="col-tag-row">
+            <span class="col-title">${m.title}</span>
+            <span class="col-badge ${m.badgeClass}">${m.badge}</span>
+          </div>
+          <div class="col-desc">${m.desc}</div>
+        </div>
+
+        <div class="phone ${m.id}">
+          <canvas class="sky-canvas js-sky"></canvas>
+          <div class="home-dock-peek"></div>
+          <div class="status-bar">
+            <span>12:16</span>
+            <span>5G · 26%</span>
+          </div>
+          <div class="hub-panel">
+            <div class="hub-backdrop-blur"><canvas class="js-sky"></canvas></div>
+            <div class="hub-tint"></div>
+            <div class="hub-sheen"></div>
+            <div class="hub-top-scrim"></div>
+            <div class="hub-scroll-viewport">
+              <div class="hub-scroll-inner js-scroll">
+                ${buildHubMarkup()}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics">
+          ${m.metrics.map(x => `<span class="${x.cls}">${x.lbl}<strong>${x.val}</strong></span>`).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    document.querySelectorAll('.js-sky').forEach(drawPixelSkyline);
+
+    const scrollRange = document.getElementById('scrollRange');
+    const scrollers = document.querySelectorAll('.js-scroll');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+
+    function applyScroll(val) {
+      scrollRange.value = val;
+      scrollers.forEach(el => {
+        el.style.transform = `translateY(${-val}px)`;
+      });
+      presetBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.scroll) === Number(val)));
+    }
+
+    scrollRange.addEventListener('input', e => applyScroll(e.target.value));
+    presetBtns.forEach(b => b.addEventListener('click', () => applyScroll(b.dataset.scroll)));
+    applyScroll(110);
+  </script>
+</body>
+</html>

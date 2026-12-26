@@ -22,8 +22,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.obsidian.launcher.ui.glass.GlassColors
 import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityFontFamily
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,13 +86,29 @@ fun AlphabetFastScroller(
     val currentActiveLetter by rememberUpdatedState(activeLetter)
     val currentOnScrubLetter by rememberUpdatedState(onScrubLetter)
 
-    // Measure every letter once at 26.sp Bold so upscaling along the wave stays razor-sharp.
-    val letterLayouts = remember(sections, textMeasurer) {
-        val style = TextStyle(
-            color = Color.White,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold
-        )
+    val theme = LocalLauncherTheme.current
+    val surfaces = theme.surfaces
+    val palette = theme.palette
+    val useThickGlass = surfaces.useThickMoldedGlass
+    val usePixelChrome = surfaces.usePixelChrome
+    val isLightGlass = surfaces.isLightGlass
+
+    // Measure every letter once so upscaling along the wave stays razor-sharp.
+    val letterLayouts = remember(sections, textMeasurer, usePixelChrome) {
+        val style = if (usePixelChrome) {
+            TextStyle(
+                color = Color.White,
+                fontFamily = PixelCityFontFamily,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Normal
+            )
+        } else {
+            TextStyle(
+                color = Color.White,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
         sections.map { ch ->
             textMeasurer.measure(text = ch.toString(), style = style)
         }
@@ -113,11 +132,21 @@ fun AlphabetFastScroller(
             join = StrokeJoin.Round
         )
     }
-    val theme = LocalLauncherTheme.current
-    val surfaces = theme.surfaces
-    val palette = theme.palette
-    val useThickGlass = surfaces.useThickMoldedGlass
-    val isLightGlass = surfaces.isLightGlass
+    val pixelOuterInkStroke = remember(density) {
+        Stroke(
+            width = with(density) { 3.dp.toPx() },
+            cap = StrokeCap.Square,
+            join = StrokeJoin.Miter
+        )
+    }
+    val pixelGoldRimStroke = remember(density) {
+        Stroke(
+            width = with(density) { 1.4.dp.toPx() },
+            cap = StrokeCap.Square,
+            join = StrokeJoin.Miter
+        )
+    }
+    val calloutPointerPath = remember { Path() }
 
     val cavityGlowColors = remember(useThickGlass, isLightGlass) {
         when {
@@ -300,114 +329,186 @@ fun AlphabetFastScroller(
                 return railRightX - totalLensWidthPx * p * g * envelope
             }
 
-            // Grow frosted-glass lens cleanly out of the right edge while scrubbing; draw nothing at rest.
+            // Grow frosted-glass lens (or stepped 8-bit staircase wave) cleanly out of the right edge while scrubbing; draw nothing at rest.
             if (p > 0.002f) {
                 val waveTop = (focusY - 3.6f * contourSigma).coerceAtLeast(0f)
                 val waveBottom = (focusY + 3.6f * contourSigma).coerceAtMost(h)
-                val sampleStep = 2.dp.toPx().coerceAtLeast(2f)
+                if (usePixelChrome) {
+                    val quantStep = 4.dp.toPx().coerceAtLeast(4f)
+                    val firstX = kotlin.math.round(xLeft(waveTop) / quantStep) * quantStep
+                    edgePath.reset()
+                    edgePath.moveTo(firstX, waveTop)
+                    var prevX = firstX
+                    var sy = waveTop + quantStep
+                    while (sy < waveBottom) {
+                        val qx = kotlin.math.round(xLeft(sy) / quantStep) * quantStep
+                        edgePath.lineTo(prevX, sy)
+                        edgePath.lineTo(qx, sy)
+                        prevX = qx
+                        sy += quantStep
+                    }
+                    edgePath.lineTo(prevX, waveBottom)
 
-                edgePath.reset()
-                edgePath.moveTo(xLeft(waveTop), waveTop)
-                var sy = waveTop + sampleStep
-                while (sy < waveBottom) {
-                    edgePath.lineTo(xLeft(sy), sy)
-                    sy += sampleStep
-                }
-                edgePath.lineTo(xLeft(waveBottom), waveBottom)
+                    fillPath.reset()
+                    fillPath.addPath(edgePath)
+                    fillPath.lineTo(railRightX, waveBottom)
+                    fillPath.lineTo(railRightX, waveTop)
+                    fillPath.close()
 
-                fillPath.reset()
-                fillPath.addPath(edgePath)
-                fillPath.lineTo(railRightX, waveBottom)
-                fillPath.lineTo(railRightX, waveTop)
-                fillPath.close()
-
-                val fillTop = (focusY - contourSigma * 3.1f).coerceAtLeast(0f)
-                val fillBottom = (focusY + contourSigma * 3.1f).coerceAtMost(h)
-                val fillSpan = (fillBottom - fillTop).coerceAtLeast(1f)
-                val fillApex = ((focusY - fillTop) / fillSpan).coerceIn(0.15f, 0.85f)
-                val shoulderColor = when {
-                    useThickGlass && isLightGlass -> Color(0xFFF6F3EB).copy(alpha = 0.76f * p)
-                    useThickGlass -> Color(0xFF121620).copy(alpha = 0.58f * p)
-                    else -> Color(0xFF131315).copy(alpha = 0.76f * p)
-                }
-                val apexFillColor = when {
-                    useThickGlass && isLightGlass -> Color(0xFFFFFFFF).copy(alpha = 0.88f * p)
-                    useThickGlass -> Color(0xFF1A202E).copy(alpha = 0.74f * p)
-                    else -> Color(0xFF18181B).copy(alpha = 0.92f * p)
-                }
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(
-                        0.00f to Color.Transparent,
-                        (fillApex * 0.45f) to shoulderColor,
-                        fillApex to apexFillColor,
-                        (fillApex + (1f - fillApex) * 0.55f) to shoulderColor,
-                        1.00f to Color.Transparent,
-                        startY = fillTop,
-                        endY = fillBottom
+                    val fillTop = (focusY - contourSigma * 3.1f).coerceAtLeast(0f)
+                    val fillBottom = (focusY + contourSigma * 3.1f).coerceAtMost(h)
+                    val fillSpan = (fillBottom - fillTop).coerceAtLeast(1f)
+                    val fillApex = ((focusY - fillTop) / fillSpan).coerceIn(0.15f, 0.85f)
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            0.00f to Color.Transparent,
+                            (fillApex * 0.40f) to Color(0xFF0E152B).copy(alpha = 0.84f * p),
+                            fillApex to Color(0xFF1A2648).copy(alpha = 0.94f * p),
+                            (fillApex + (1f - fillApex) * 0.60f) to Color(0xFF0E152B).copy(alpha = 0.84f * p),
+                            1.00f to Color.Transparent,
+                            startY = fillTop,
+                            endY = fillBottom
+                        )
                     )
-                )
+                    // Outer dark pixel ink outline + crisp warm-gold stepped pixel rim
+                    val strokeHalfSpan = contourSigma * 2.5f
+                    val strokeTop = (focusY - strokeHalfSpan).coerceAtLeast(4.dp.toPx())
+                    val strokeBottom = (focusY + strokeHalfSpan).coerceAtMost(h - 4.dp.toPx())
+                    val strokeSpan = (strokeBottom - strokeTop).coerceAtLeast(1f)
+                    val apexFrac = ((focusY - strokeTop) / strokeSpan).coerceIn(0.18f, 0.82f)
+                    drawPath(
+                        path = edgePath,
+                        brush = Brush.verticalGradient(
+                            0.00f to Color.Transparent,
+                            (apexFrac * 0.45f) to Color(0xFF070A14).copy(alpha = 0.72f * p),
+                            apexFrac to Color(0xFF070A14).copy(alpha = 0.96f * p),
+                            (apexFrac + (1f - apexFrac) * 0.55f) to Color(0xFF070A14).copy(alpha = 0.72f * p),
+                            1.00f to Color.Transparent,
+                            startY = strokeTop,
+                            endY = strokeBottom
+                        ),
+                        style = pixelOuterInkStroke
+                    )
+                    drawPath(
+                        path = edgePath,
+                        brush = Brush.verticalGradient(
+                            0.00f to Color.Transparent,
+                            (apexFrac * 0.42f) to Color(0xFFF2BA5A).copy(alpha = 0.25f * p),
+                            apexFrac to Color(0xFFF2BA5A).copy(alpha = 0.95f * p),
+                            (apexFrac + (1f - apexFrac) * 0.58f) to Color(0xFFF2BA5A).copy(alpha = 0.25f * p),
+                            1.00f to Color.Transparent,
+                            startY = strokeTop,
+                            endY = strokeBottom
+                        ),
+                        style = pixelGoldRimStroke
+                    )
+                } else {
+                    val sampleStep = 2.dp.toPx().coerceAtLeast(2f)
 
-                val glowCenterX = xLeft(focusY) + 20.dp.toPx()
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.radialGradient(
-                        colors = cavityGlowColors,
-                        center = Offset(glowCenterX, focusY),
-                        radius = contourSigma * 1.15f
-                    ),
-                    alpha = p
-                )
+                    edgePath.reset()
+                    edgePath.moveTo(xLeft(waveTop), waveTop)
+                    var sy = waveTop + sampleStep
+                    while (sy < waveBottom) {
+                        edgePath.lineTo(xLeft(sy), sy)
+                        sy += sampleStep
+                    }
+                    edgePath.lineTo(xLeft(waveBottom), waveBottom)
 
-                // Focal-centered vertical fade along the outline so both tails dissolve to 0f alpha smoothly
-                val strokeHalfSpan = contourSigma * 2.35f
-                val strokeTop = (focusY - strokeHalfSpan).coerceAtLeast(4.dp.toPx())
-                val strokeBottom = (focusY + strokeHalfSpan).coerceAtMost(h - 4.dp.toPx())
-                val strokeSpan = (strokeBottom - strokeTop).coerceAtLeast(1f)
-                val apexFrac = ((focusY - strokeTop) / strokeSpan).coerceIn(0.18f, 0.82f)
-                val edgeBaseColor = when {
-                    useThickGlass && isLightGlass -> Color(0xFF18181B)
-                    useThickGlass -> Color.White
-                    else -> Color.White
+                    fillPath.reset()
+                    fillPath.addPath(edgePath)
+                    fillPath.lineTo(railRightX, waveBottom)
+                    fillPath.lineTo(railRightX, waveTop)
+                    fillPath.close()
+
+                    val fillTop = (focusY - contourSigma * 3.1f).coerceAtLeast(0f)
+                    val fillBottom = (focusY + contourSigma * 3.1f).coerceAtMost(h)
+                    val fillSpan = (fillBottom - fillTop).coerceAtLeast(1f)
+                    val fillApex = ((focusY - fillTop) / fillSpan).coerceIn(0.15f, 0.85f)
+                    val shoulderColor = when {
+                        useThickGlass && isLightGlass -> Color(0xFFF6F3EB).copy(alpha = 0.76f * p)
+                        useThickGlass -> Color(0xFF121620).copy(alpha = 0.58f * p)
+                        else -> Color(0xFF131315).copy(alpha = 0.76f * p)
+                    }
+                    val apexFillColor = when {
+                        useThickGlass && isLightGlass -> Color(0xFFFFFFFF).copy(alpha = 0.88f * p)
+                        useThickGlass -> Color(0xFF1A202E).copy(alpha = 0.74f * p)
+                        else -> Color(0xFF18181B).copy(alpha = 0.92f * p)
+                    }
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            0.00f to Color.Transparent,
+                            (fillApex * 0.45f) to shoulderColor,
+                            fillApex to apexFillColor,
+                            (fillApex + (1f - fillApex) * 0.55f) to shoulderColor,
+                            1.00f to Color.Transparent,
+                            startY = fillTop,
+                            endY = fillBottom
+                        )
+                    )
+
+                    val glowCenterX = xLeft(focusY) + 20.dp.toPx()
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.radialGradient(
+                            colors = cavityGlowColors,
+                            center = Offset(glowCenterX, focusY),
+                            radius = contourSigma * 1.15f
+                        ),
+                        alpha = p
+                    )
+
+                    // Focal-centered vertical fade along the outline so both tails dissolve to 0f alpha smoothly
+                    val strokeHalfSpan = contourSigma * 2.35f
+                    val strokeTop = (focusY - strokeHalfSpan).coerceAtLeast(4.dp.toPx())
+                    val strokeBottom = (focusY + strokeHalfSpan).coerceAtMost(h - 4.dp.toPx())
+                    val strokeSpan = (strokeBottom - strokeTop).coerceAtLeast(1f)
+                    val apexFrac = ((focusY - strokeTop) / strokeSpan).coerceIn(0.18f, 0.82f)
+                    val edgeBaseColor = when {
+                        useThickGlass && isLightGlass -> Color(0xFF18181B)
+                        useThickGlass -> Color.White
+                        else -> Color.White
+                    }
+                    val edgeApexColor = when {
+                        useThickGlass && isLightGlass -> Color(0xFF18181B)
+                        useThickGlass -> Color.White
+                        else -> Color(0xFFF2F2F5)
+                    }
+                    val edgeLowA = when {
+                        useThickGlass && isLightGlass -> 0.10f
+                        useThickGlass -> 0.16f
+                        else -> 0.08f
+                    }
+                    val edgeMidA = when {
+                        useThickGlass && isLightGlass -> 0.34f
+                        useThickGlass -> 0.48f
+                        else -> 0.28f
+                    }
+                    val edgePeakA = when {
+                        useThickGlass && isLightGlass -> 0.56f
+                        useThickGlass -> 0.76f
+                        else -> 0.52f
+                    }
+                    drawPath(
+                        path = edgePath,
+                        brush = Brush.verticalGradient(
+                            0.00f to Color.Transparent,
+                            (apexFrac * 0.40f) to edgeBaseColor.copy(alpha = edgeLowA * p),
+                            (apexFrac * 0.78f) to edgeBaseColor.copy(alpha = edgeMidA * p),
+                            apexFrac to edgeApexColor.copy(alpha = edgePeakA * p),
+                            (apexFrac + (1f - apexFrac) * 0.22f) to edgeBaseColor.copy(alpha = edgeMidA * p),
+                            (apexFrac + (1f - apexFrac) * 0.60f) to edgeBaseColor.copy(alpha = edgeLowA * p),
+                            1.00f to Color.Transparent,
+                            startY = strokeTop,
+                            endY = strokeBottom
+                        ),
+                        style = hairlineStroke
+                    )
                 }
-                val edgeApexColor = when {
-                    useThickGlass && isLightGlass -> Color(0xFF18181B)
-                    useThickGlass -> Color.White
-                    else -> Color(0xFFF2F2F5)
-                }
-                val edgeLowA = when {
-                    useThickGlass && isLightGlass -> 0.10f
-                    useThickGlass -> 0.16f
-                    else -> 0.08f
-                }
-                val edgeMidA = when {
-                    useThickGlass && isLightGlass -> 0.34f
-                    useThickGlass -> 0.48f
-                    else -> 0.28f
-                }
-                val edgePeakA = when {
-                    useThickGlass && isLightGlass -> 0.56f
-                    useThickGlass -> 0.76f
-                    else -> 0.52f
-                }
-                drawPath(
-                    path = edgePath,
-                    brush = Brush.verticalGradient(
-                        0.00f to Color.Transparent,
-                        (apexFrac * 0.40f) to edgeBaseColor.copy(alpha = edgeLowA * p),
-                        (apexFrac * 0.78f) to edgeBaseColor.copy(alpha = edgeMidA * p),
-                        apexFrac to edgeApexColor.copy(alpha = edgePeakA * p),
-                        (apexFrac + (1f - apexFrac) * 0.22f) to edgeBaseColor.copy(alpha = edgeMidA * p),
-                        (apexFrac + (1f - apexFrac) * 0.60f) to edgeBaseColor.copy(alpha = edgeLowA * p),
-                        1.00f to Color.Transparent,
-                        startY = strokeTop,
-                        endY = strokeBottom
-                    ),
-                    style = hairlineStroke
-                )
             }
 
-            // Single-pass letters: follow the wide Gaussian wave; active selection signaled purely by brightness
+            // Single-pass letters: follow the wide Gaussian wave; active selection signaled purely by brightness (or gold RPG callout)
             val restCenterX = railRightX - restGutterPx * 0.5f
             for (i in sections.indices) {
                 val layout = letterLayouts[i]
@@ -420,11 +521,17 @@ fun AlphabetFastScroller(
                 }
 
                 val letterX = restCenterX - (totalLensWidthPx * 0.68f) * waveWeight
-                val visualScale = lerp(1.0f, 2.35f, waveWeight)
-                val drawScale = visualScale * (11f / 26f) // measured at 26.sp -> 11.sp rest, 25.85.sp apex
+                val visualScale = if (usePixelChrome) lerp(1.0f, 1.95f, waveWeight) else lerp(1.0f, 2.35f, waveWeight)
+                val drawScale = if (usePixelChrome) {
+                    visualScale * (9.5f / 22f) // Silkscreen measured at 22.sp -> ~9.5.sp rest, ~18.5.sp apex
+                } else {
+                    visualScale * (11f / 26f) // measured at 26.sp -> 11.sp rest, 25.85.sp apex
+                }
 
                 val isSelected = i == activeIdx
                 val letterColor = when {
+                    usePixelChrome && isSelected -> Color(0xFFFFD98A).copy(alpha = lerp(0.85f, 1.0f, p))
+                    usePixelChrome -> Color(0xFF9AA8CC).copy(alpha = lerp(0.65f, 0.42f, p))
                     useThickGlass && isLightGlass -> if (isSelected) {
                         lerp(Color(0xFF52525B), palette.accent, p).copy(alpha = lerp(0.65f, 1.0f, p))
                     } else {
@@ -437,6 +544,57 @@ fun AlphabetFastScroller(
                     }
                     isSelected -> lerp(GlassColors.TextSecondary, Color.White, p).copy(alpha = lerp(0.46f, 1.0f, p))
                     else -> GlassColors.TextSecondary.copy(alpha = lerp(0.48f, 0.34f, p))
+                }
+
+                // Golden RPG callout tag anchored to the left of the active apex letter while scrubbing
+                if (usePixelChrome && isSelected && p > 0.08f) {
+                    val boxW = 32.dp.toPx()
+                    val boxH = 28.dp.toPx()
+                    val tagLeft = letterX - boxW * 0.5f - 10.dp.toPx()
+                    val tagTop = letterY - boxH * 0.5f
+                    val tagCorner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                    // Small gold triangle pointer on right edge pointing toward the rail
+                    val ptrX = tagLeft + boxW
+                    val ptrH = 5.dp.toPx()
+                    val ptrW = 5.dp.toPx()
+                    calloutPointerPath.reset()
+                    calloutPointerPath.moveTo(ptrX, letterY - ptrH)
+                    calloutPointerPath.lineTo(ptrX + ptrW, letterY)
+                    calloutPointerPath.lineTo(ptrX, letterY + ptrH)
+                    calloutPointerPath.close()
+                    drawRoundRect(
+                        color = Color(0xFF0A0F20).copy(alpha = p),
+                        topLeft = Offset(tagLeft, tagTop),
+                        size = Size(boxW, boxH),
+                        cornerRadius = tagCorner
+                    )
+                    drawPath(calloutPointerPath, color = Color(0xFFF2BA5A).copy(alpha = p))
+                    drawRoundRect(
+                        color = Color(0xFF070A14).copy(alpha = p),
+                        topLeft = Offset(tagLeft - 1.dp.toPx(), tagTop - 1.dp.toPx()),
+                        size = Size(boxW + 2.dp.toPx(), boxH + 2.dp.toPx()),
+                        cornerRadius = tagCorner,
+                        style = Stroke(width = 1.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFF2BA5A).copy(alpha = p),
+                        topLeft = Offset(tagLeft, tagTop),
+                        size = Size(boxW, boxH),
+                        cornerRadius = tagCorner,
+                        style = Stroke(width = 1.2.dp.toPx())
+                    )
+                    val cx = tagLeft + boxW * 0.5f
+                    val callScale = 15f / 22f
+                    withTransform({
+                        scale(scaleX = callScale, scaleY = callScale, pivot = Offset(cx, letterY))
+                    }) {
+                        drawText(
+                            textLayoutResult = layout,
+                            color = Color(0xFFFFD98A).copy(alpha = p),
+                            topLeft = Offset(cx - layout.size.width * 0.5f, letterY - layout.size.height * 0.5f)
+                        )
+                    }
+                    continue
                 }
 
                 val topLeftX = letterX - layout.size.width * 0.5f

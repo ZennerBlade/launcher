@@ -14,6 +14,9 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.obsidian.launcher.ui.theme.ThemeRegistry
+import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityIconCatalog
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityProceduralIcon
 import com.obsidian.launcher.ui.theme.thickglass.ThickGlassIconCatalog
 import com.obsidian.launcher.ui.theme.thickglass.ThickGlassProceduralIcon
 import kotlinx.coroutines.Dispatchers
@@ -155,15 +158,16 @@ class AppShortcutRepository(context: Context) {
         pinnedIconCache.get(cacheKey)?.let { return@withContext it }
 
         val resolved = try {
-            if (activeThemeId == THICK_GLASS_THEME_ID) {
-                val entry = ThickGlassIconCatalog.entryForShortcut(packageName, shortcutId, label)
-                if (entry != null) {
-                    loadThickGlassAsset(entry.assetId, safeSize)
-                } else {
-                    null
+            when (activeThemeId) {
+                PIXEL_CITY_THEME_ID -> {
+                    val assetId = PixelCityIconCatalog.assetForShortcut(packageName, shortcutId, label)
+                    if (assetId != null) loadPixelCityAsset(assetId, safeSize) else null
                 }
-            } else {
-                null
+                THICK_GLASS_THEME_ID -> {
+                    val entry = ThickGlassIconCatalog.entryForShortcut(packageName, shortcutId, label)
+                    if (entry != null) loadThickGlassAsset(entry.assetId, safeSize) else null
+                }
+                else -> null
             } ?: decodeShortcutDrawableById(
                 packageName = packageName,
                 shortcutId = shortcutId,
@@ -199,6 +203,12 @@ class AppShortcutRepository(context: Context) {
         densityDpi: Int,
         sizePx: Int
     ): ImageBitmap? {
+        if (activeThemeId == PIXEL_CITY_THEME_ID) {
+            val pixelAsset = PixelCityIconCatalog.assetForShortcut(packageName, shortcutId, label)
+            if (pixelAsset != null) {
+                loadPixelCityAsset(pixelAsset, sizePx)?.let { return it }
+            }
+        }
         if (activeThemeId == THICK_GLASS_THEME_ID) {
             val entry = ThickGlassIconCatalog.entryForShortcut(packageName, shortcutId, label)
             if (entry != null) {
@@ -238,19 +248,51 @@ class AppShortcutRepository(context: Context) {
         sizePx: Int
     ): ImageBitmap? {
         val raw = drawableToBitmap(drawable, sizePx) ?: return null
-        return if (activeThemeId == THICK_GLASS_THEME_ID) {
-            val wrapped = runCatching {
-                ThickGlassProceduralIcon.wrap(raw, sizePx)
-            }.getOrNull()
-            if (wrapped != null) {
-                if (wrapped !== raw) raw.recycle()
-                wrapped.asImageBitmap()
-            } else {
-                raw.asImageBitmap()
+        return when (activeThemeId) {
+            THICK_GLASS_THEME_ID -> {
+                val wrapped = runCatching {
+                    ThickGlassProceduralIcon.wrap(raw, sizePx)
+                }.getOrNull()
+                if (wrapped != null) {
+                    if (wrapped !== raw) raw.recycle()
+                    wrapped.asImageBitmap()
+                } else {
+                    raw.asImageBitmap()
+                }
             }
-        } else {
-            raw.asImageBitmap()
+            PIXEL_CITY_THEME_ID -> {
+                val wrapped = runCatching {
+                    PixelCityProceduralIcon.wrap(raw, sizePx)
+                }.getOrNull()
+                if (wrapped != null) {
+                    if (wrapped !== raw) raw.recycle()
+                    wrapped.asImageBitmap()
+                } else {
+                    raw.asImageBitmap()
+                }
+            }
+            else -> raw.asImageBitmap()
         }
+    }
+
+    private fun loadPixelCityAsset(assetId: String, sizePx: Int): ImageBitmap? {
+        val path = "themes/pixel_city/icons/$assetId.png"
+        return runCatching {
+            appContext.assets.open(path).use { input ->
+                val opts = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inScaled = false
+                }
+                val decoded = BitmapFactory.decodeStream(input, null, opts) ?: return@use null
+                if (decoded.width == sizePx && decoded.height == sizePx) {
+                    decoded.asImageBitmap()
+                } else {
+                    val scaled = Bitmap.createScaledBitmap(decoded, sizePx, sizePx, false)
+                    if (scaled !== decoded) decoded.recycle()
+                    scaled.asImageBitmap()
+                }
+            }
+        }.getOrNull()
     }
 
     private fun loadThickGlassAsset(assetId: String, sizePx: Int): ImageBitmap? {

@@ -6,6 +6,10 @@
     <item component="ComponentInfo{cn.fitdays.fitdays/com.welland.fitdays.MainActivity}" drawable="ic_tg_fitdays" />
     <item component="ComponentInfo{co.shopney.snitch/co.shopney.snitch.MainActivity}" drawable="ic_tg_snitch" />
     <item component="ComponentInfo{com.Dominos/com.Dominos.activity.alias.LauncherDefaultAlias}" drawable="ic_tg_dominos" />
+    <item component="ComponentInfo{com.Dominos/com.Dominos.activity.alias.LauncherChristmasAlias}" drawable="ic_tg_dominos" />
+    <item component="ComponentInfo{com.Dominos/com.Dominos.activity.alias.LauncherDiwaliAlias}" drawable="ic_tg_dominos" />
+    <item component="ComponentInfo{com.Dominos/com.Dominos.activity.alias.LauncherNewYearAlias}" drawable="ic_tg_dominos" />
+    <item component="ComponentInfo{com.Dominos}" drawable="ic_tg_dominos" />
     <item component="ComponentInfo{com.Splitwise.SplitwiseMobile/com.Splitwise.SplitwiseMobile.views.SplitwiseSplashScreen}" drawable="ic_tg_splitwise" />
     <item component="ComponentInfo{com.adobe.lrmobile}" drawable="ic_tg_lightroom" />
     <item component="ComponentInfo{com.airbnb.android/com.airbnb.android.feat.splashscreen.SplashScreenActivity}" drawable="ic_tg_airbnb" />
@@ -200,4 +204,79 @@
     <item component="ComponentInfo{todolist.scheduleplanner.dailyplanner.todo.reminders/com.todolist.activity.SplashActivity}" drawable="ic_tg_todoery" />
     <item component="ComponentInfo{us.zoom.videomeetings/com.zipow.videobox.LauncherActivity}" drawable="ic_tg_zoom" />
     <item component="ComponentInfo{wipro.com/com.smart.ThingSplashActivity}" drawable="ic_tg_wipro_next" />
+    <item component="ComponentInfo{com.obsidian.iconpack.thickglass/com.obsidian.iconpack.thickglass.MainActivity}" drawable="ic_tg_iconpack_thickglass" />
+    <item component="ComponentInfo{com.obsidian.iconpack.pixelcity/com.obsidian.iconpack.pixelcity.MainActivity}" drawable="ic_tg_iconpack_pixelcity" />
+
+    <!-- Quick Share (Google GMS Nearby Sharing) -->
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.nearby.sharing.main.MainActivity}" drawable="ic_tg_quick_share" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.nearby.sharing.ShareSheetActivity}" drawable="ic_tg_quick_share" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.nearby.sharing.ShareSheetActivityV2}" drawable="ic_tg_quick_share" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.nearby.sharing.SendActivity}" drawable="ic_tg_quick_share" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.nearby.sharing.ReceiveSurfaceActivity}" drawable="ic_tg_quick_share" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.nearby.sharing.MainActivity}" drawable="ic_tg_quick_share" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.nearby.sharing.SettingsActivity}" drawable="ic_tg_quick_share" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.nearby.sharing.InternalShareSheetActivity}" drawable="ic_tg_quick_share" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.nearby.sharing.ShareSheetProxyActivity}" drawable="ic_tg_quick_share" />
+
+    <!-- Bluetooth -->
+    <item component="ComponentInfo{com.android.bluetooth/com.android.bluetooth.opp.BluetoothOppLauncherActivity}" drawable="ic_tg_bluetooth" />
+    <item component="ComponentInfo{com.android.bluetooth}" drawable="ic_tg_bluetooth" />
+    <item component="ComponentInfo{com.google.android.bluetooth/com.android.bluetooth.opp.BluetoothOppLauncherActivity}" drawable="ic_tg_bluetooth" />
+    <item component="ComponentInfo{com.google.android.bluetooth}" drawable="ic_tg_bluetooth" />
+    <item component="ComponentInfo{com.oplus.bluetooth}" drawable="ic_tg_bluetooth" />
+
+    <!-- Print Service -->
+    <item component="ComponentInfo{com.android.bips/com.android.bips.ImagePrintActivity}" drawable="ic_tg_print_service" />
+    <item component="ComponentInfo{com.android.bips/com.android.bips.PdfPrintActivity}" drawable="ic_tg_print_service" />
+    <item component="ComponentInfo{com.android.bips/com.android.bips.BuiltInPrintService}" drawable="ic_tg_print_service" />
+    <item component="ComponentInfo{com.android.bips}" drawable="ic_tg_print_service" />
+    <item component="ComponentInfo{com.android.printspooler/com.android.printspooler.ui.PrintActivity}" drawable="ic_tg_print_service" />
+    <item component="ComponentInfo{com.android.printspooler}" drawable="ic_tg_print_service" />
+    <item component="ComponentInfo{com.oplus.print}" drawable="ic_tg_print_service" />
+    <item component="ComponentInfo{com.coloros.print}" drawable="ic_tg_print_service" />
+    <item component="ComponentInfo{com.heytap.print}" drawable="ic_tg_print_service" />
+
+    <!-- Oppo Share / O+ Share -->
+    <item component="ComponentInfo{com.coloros.oshare/com.oplus.oshare.ui.ShareActivity}" drawable="ic_tg_oppo_share" />
+    <item component="ComponentInfo{com.coloros.oshare/com.oplus.oshare.ui.IOSShareActivity}" drawable="ic_tg_oppo_share" />
+    <item component="ComponentInfo{com.coloros.oshare/com.coloros.oshare.OShareActivity}" drawable="ic_tg_oppo_share" />
+    <item component="ComponentInfo{com.coloros.oshare/com.coloros.oshare.ui.OShareActivity}" drawable="ic_tg_oppo_share" />
+    <item component="ComponentInfo{com.coloros.oshare}" drawable="ic_tg_oppo_share" />
+    <item component="ComponentInfo{com.oplus.oshare/com.oplus.oshare.OShareActivity}" drawable="ic_tg_oppo_share" />
+    <item component="ComponentInfo{com.oplus.oshare/com.oplus.oshare.ui.OShareActivity}" drawable="ic_tg_oppo_share" />
+    <item component="ComponentInfo{com.oplus.oshare}" drawable="ic_tg_oppo_share" />
+    <item component="ComponentInfo{com.heytap.oshare}" drawable="ic_tg_oppo_share" />
+    <item component="ComponentInfo{com.oplus.instantshare}" drawable="ic_tg_oppo_share" />
+
+    <!-- Link to Windows / Send to PC -->
+    <item component="ComponentInfo{com.microsoft.appmanager/com.microsoft.appmanager.filetransfer.ui.FileTransferActivity}" drawable="ic_tg_link_to_windows" />
+    <item component="ComponentInfo{com.microsoft.appmanager/com.microsoft.appmanager.StartUpActivity}" drawable="ic_tg_link_to_windows" />
+    <item component="ComponentInfo{com.microsoft.appmanager/com.microsoft.appmanager.MainActivity}" drawable="ic_tg_link_to_windows" />
+    <item component="ComponentInfo{com.microsoft.appmanager/com.microsoft.appmanager.share.ShareActivity}" drawable="ic_tg_link_to_windows" />
+    <item component="ComponentInfo{com.microsoft.appmanager}" drawable="ic_tg_link_to_windows" />
+    <item component="ComponentInfo{com.oplus.synergy}" drawable="ic_tg_link_to_windows" />
+    <item component="ComponentInfo{com.oplus.linker}" drawable="ic_tg_link_to_windows" />
+    <item component="ComponentInfo{com.heytap.linker}" drawable="ic_tg_link_to_windows" />
+    <item component="ComponentInfo{com.heytap.synergy}" drawable="ic_tg_link_to_windows" />
+
+    <!-- Expanded Google Wallet & GMS Pay Share/Pass Aliases -->
+    <item component="ComponentInfo{com.google.android.apps.walletnfcrel}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.apps.walletnfcrel/com.google.android.apps.wallet.main.WalletActivity}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.apps.walletnfcrel/com.google.commerce.tapandpay.android.wallet.MainActivity}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.apps.walletnfcrel/com.google.commerce.tapandpay.android.wallet.PassImportActivity}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.apps.walletnfcrel/com.google.commerce.tapandpay.android.wallet.AddPassActivity}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.apps.walletnfcrel/com.google.commerce.tapandpay.android.wallet.ShareToWalletActivity}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.pay.deeplink.AliasProcessImageResourceActivity}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.pay.deeplink.AliasProcessAdditionalMimeTypesActivity}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.pay.main.PayActivity}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.pay.pass.PassImportActivity}" drawable="ic_tg_google_wallet" />
+    <item component="ComponentInfo{com.google.android.gms/com.google.android.gms.tapandpay.TapAndPayActivity}" drawable="ic_tg_google_wallet" />
+
+    <!-- ColorOS App / Package Installer (stdsp_core) -->
+    <item component="ComponentInfo{com.oplus.stdsp/com.oplus.stdsp.extappdetail.model.entrance.HostCompatibleActivity}" drawable="ic_tg_package_installer" />
+    <item component="ComponentInfo{com.oplus.stdsp}" drawable="ic_tg_package_installer" />
+    <item component="ComponentInfo{com.google.android.packageinstaller/com.android.packageinstaller.PackageInstallerActivity}" drawable="ic_tg_package_installer" />
+    <item component="ComponentInfo{com.google.android.packageinstaller/com.android.packageinstaller.InstallStart}" drawable="ic_tg_package_installer" />
+    <item component="ComponentInfo{com.google.android.packageinstaller}" drawable="ic_tg_package_installer" />
+    <item component="ComponentInfo{com.android.packageinstaller}" drawable="ic_tg_package_installer" />
 </resources>

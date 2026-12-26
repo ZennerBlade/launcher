@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.obsidian.launcher.core.model.LauncherSettings
 import com.obsidian.launcher.ui.theme.ThemeRegistry
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTodoMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,28 @@ class SettingsRepository(context: Context) {
         },
         themeGlassPolarity = prefs.getString("theme_glass_polarity", null)?.takeIf { it.isNotBlank() }
             ?: "auto",
+        themePixelTime = prefs.getString("theme_pixel_time", null)?.takeIf { it.isNotBlank() }
+            ?: "auto",
+        themePixelWeather = run {
+            val raw = prefs.getString("theme_pixel_weather", null)?.takeIf { it.isNotBlank() }
+            if (!prefs.getBoolean("pixel_weather_auto_v1", false)) {
+                prefs.edit().putBoolean("pixel_weather_auto_v1", true).apply()
+                if (raw == null || raw == "clear") {
+                    prefs.edit().putString("theme_pixel_weather", "auto").apply()
+                    "auto"
+                } else {
+                    raw
+                }
+            } else {
+                raw ?: "auto"
+            }
+        },
+        themePixelChrome = prefs.getString("theme_pixel_chrome", null)?.takeIf { it.isNotBlank() }
+            ?: "clean",
+        themePixelHoliday = prefs.getString("theme_pixel_holiday", null)?.takeIf { it.isNotBlank() }
+            ?: "auto",
+        themePixelTodoMode = PixelCityTodoMode.fromId(prefs.getString("theme_pixel_todo_mode", null)).id,
+        themePixelQuestOpacity = prefs.getFloat("theme_pixel_quest_opacity", 0.85f).coerceIn(0f, 1f),
         badgeStyle = prefs.getString("badge_style", null)?.takeIf { it.isNotBlank() }
             ?: "count"
     )
@@ -51,7 +74,9 @@ class SettingsRepository(context: Context) {
                 dockCount = raw.dockCount.coerceIn(3, 5),
                 iconScale = raw.iconScale.coerceIn(0.75f, 1.25f),
                 activeThemeId = ThemeRegistry.resolve(raw.activeThemeId).id,
-                themeGlassFrost = raw.themeGlassFrost.coerceIn(0f, 1f)
+                themeGlassFrost = raw.themeGlassFrost.coerceIn(0f, 1f),
+                themePixelTodoMode = PixelCityTodoMode.fromId(raw.themePixelTodoMode).id,
+                themePixelQuestOpacity = raw.themePixelQuestOpacity.coerceIn(0f, 1f)
             )
             _settings.value = normalized
             normalized
@@ -74,6 +99,12 @@ class SettingsRepository(context: Context) {
             .putString("active_theme_id", clamped.activeThemeId)
             .putFloat("theme_glass_frost", clamped.themeGlassFrost)
             .putString("theme_glass_polarity", clamped.themeGlassPolarity)
+            .putString("theme_pixel_time", clamped.themePixelTime)
+            .putString("theme_pixel_weather", clamped.themePixelWeather)
+            .putString("theme_pixel_chrome", clamped.themePixelChrome)
+            .putString("theme_pixel_holiday", clamped.themePixelHoliday)
+            .putString("theme_pixel_todo_mode", clamped.themePixelTodoMode)
+            .putFloat("theme_pixel_quest_opacity", clamped.themePixelQuestOpacity)
             .putString("badge_style", clamped.badgeStyle)
             .apply()
     }

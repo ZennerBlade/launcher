@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Nocturne 8-Bit — Unlock Animation Concepts</title>
+<style>
+  :root {
+    --bg: #070A13;
+    --panel: #0E1424;
+    --card: #121A2E;
+    --border: #253152;
+    --gold: #F2BA5A;
+    --gold-hi: #FFE293;
+    --cyan: #8CE2FF;
+    --text: #F2ECDE;
+    --muted: #93A2C7;
+    --emerald: #34D399;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #131C36 0%, var(--bg) 56%);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    min-height: 100vh;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(7, 10, 19, 0.94);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+  }
+  .bar {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 16px;
+    color: var(--gold);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    font: inherit;
+    font-size: 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    transition: border-color .15s, background .15s, transform .1s;
+  }
+  button:hover { border-color: var(--gold); }
+  button:active { transform: scale(0.97); }
+  button.primary {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #070A13;
+    font-weight: 800;
+  }
+  button.toggle.on {
+    background: rgba(52, 211, 153, 0.18);
+    border-color: var(--emerald);
+    color: #A7F3D0;
+    font-weight: 700;
+  }
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 18px 20px 44px;
+  }
+  .lead {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0 0 18px;
+    text-align: center;
+  }
+  .stage-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(292px, 1fr));
+    gap: 20px;
+    align-items: start;
+    justify-items: center;
+  }
+  .concept {
+    width: 100%;
+    max-width: 312px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .phone {
+    position: relative;
+    width: 272px;
+    height: 584px;
+    border-radius: 30px;
+    overflow: hidden;
+    background: #04060D;
+    border: 3px solid #263150;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58), inset 0 0 0 1px rgba(255,255,255,0.08);
+    user-select: none;
+  }
+  .screen-content {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    will-change: transform, opacity, clip-path;
+  }
+  .bg-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .status-bar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 16px 0;
+    font-size: 9px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.92);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+  }
+  .hud {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 18px 16px 0;
+    will-change: transform, opacity;
+  }
+  .hud canvas {
+    width: 28px;
+    height: 28px;
+    image-rendering: pixelated;
+  }
+  .hud-date {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #FFFFFF;
+    letter-spacing: 0.4px;
+    text-shadow: 1px 1.5px 0 rgba(6,8,18,0.88);
+  }
+  .hud-sub {
+    font-size: 8.5px;
+    color: #FFE094;
+    letter-spacing: 0.35px;
+    margin-top: 2px;
+    text-shadow: 1px 1px 0 rgba(6,8,18,0.88);
+  }
+  .home-ui {
+    position: absolute;
+    left: 11px;
+    right: 11px;
+    bottom: 14px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .shelf {
+    background: rgba(10, 14, 28, 0.72);
+    border: 1px solid rgba(176, 192, 235, 0.25);
+    border-radius: 7px;
+    padding: 6px 7px 7px;
+    position: relative;
+    will-change: transform, opacity, border-color, box-shadow;
+  }
+  .shelf-pair {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 7px;
+  }
+  .shelf-title {
+    font-size: 8px;
+    color: rgba(158, 176, 216, 0.85);
+    margin: 0 0 5px 2px;
+    letter-spacing: 0.3px;
+  }
+  .icon-row {
+    display: grid;
+    gap: 4px;
+  }
+  .icon-row.c4 { grid-template-columns: repeat(4, 1fr); }
+  .icon-row.c3 { grid-template-columns: repeat(3, 1fr); }
+  .icon-row.c2 { grid-template-columns: repeat(2, 1fr); }
+  .icon-row.c5 { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .ic {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    will-change: transform, opacity;
+  }
+  .ic img {
+    width: 34px;
+    height: 34px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .ic span {
+    font-size: 6.5px;
+    color: #EDE6D6;
+    text-shadow: 0 1px 1px #04060E;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .pager-pill {
+    align-self: center;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(10, 14, 30, 0.82);
+    border: 1px solid rgba(168, 190, 245, 0.28);
+    will-change: opacity, transform;
+  }
+  .dot { width: 4px; height: 4px; background: rgba(142,157,199,0.55); border-radius: 1px; }
+  .dot.on { width: 6px; height: 6px; background: var(--gold); }
+  .dock {
+    background: rgba(11, 15, 28, 0.82);
+    border: 1px solid rgba(168, 190, 245, 0.30);
+    border-radius: 8px;
+    padding: 8px 9px;
+    will-change: transform, opacity, border-color, box-shadow;
+  }
+  .fx-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 6;
+    pointer-events: none;
+    image-rendering: pixelated;
+  }
+  .card-info {
+    width: 272px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 13px;
+  }
+  .card-info.rec { border-color: rgba(242, 186, 90, 0.60); }
+  .info-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .info-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--gold);
+  }
+  .badge-rec {
+    font-size: 9px;
+    background: var(--gold);
+    color: #070A13;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 800;
+  }
+  .info-desc {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.45;
+    margin-bottom: 9px;
+  }
+  .info-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .timing { font-size: 10px; color: #C9D4F0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Nocturne 8-Bit — Unlock Animation Concepts</h1>
+    <div class="controls">
+      <button class="primary" id="btn-replay-all" type="button">▶ Replay All 3</button>
+      <button class="toggle" id="btn-slow" type="button">0.5× Slow-Mo</button>
+      <button class="toggle" id="btn-loop" type="button">Auto-Loop</button>
+      <button class="toggle" id="btn-sky" type="button">Sky: Night</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <p class="lead">Compare 3 unlock reveals built for <strong>Nocturne 8-Bit</strong> — the pixelated counterpart to Encased Thick Glass's crystal shine. Use <strong>0.5× Slow-Mo</strong> to study the details, then pick your favorite (or mix elements).</p>
+
+  <div class="stage-grid">
+    <!-- Option A: CRT Power-On -->
+    <div class="concept">
+      <div class="phone" id="phone-crt">
+        <div class="screen-content" data-role="screen"></div>
+        <canvas class="fx-canvas" width="272" height="584" data-role="fx"></canvas>
+      </div>
+      <div class="card-info">
+        <div class="info-head">
+          <span class="info-title">A · CRT Power-On</span>
+        </div>
+        <div class="info-desc">Phosphor horizontal line snaps open vertically, followed by a crisp cyan-gold scanline beam locking each shelf &amp; dock row into focus.</div>
+        <div class="info-foot">
+          <span class="timing">~620 ms · Retro TV</span>
+          <button type="button" data-replay="crt">▶ Replay</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Option B: City Lights Wake-Up -->
+    <div class="concept">
+      <div class="phone" id="phone-city">
+        <div class="screen-content" data-role="screen"></div>
+        <canvas class="fx-canvas" width="272" height="584" data-role="fx"></canvas>
+      </div>
+      <div class="card-info rec">
+        <div class="info-head">
+          <span class="info-title">B · City Lights Wake-Up</span>
+          <span class="badge-rec">PICK</span>
+        </div>
+        <div class="info-desc">4×4 Bayer ordered-dither materialize opens the skyline, then golden horizon light surges as each shelf &amp; dock powers up with a gold pixel rim pulse.</div>
+        <div class="info-foot">
+          <span class="timing">~680 ms · Signature</span>
+          <button type="button" data-replay="city">▶ Replay</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Option C: Stepped Pixel Glint -->
+    <div class="concept">
+      <div class="phone" id="phone-glint">
+        <div class="screen-content" data-role="screen"></div>
+        <canvas class="fx-canvas" width="272" height="584" data-role="fx"></canvas>
+      </div>
+      <div class="card-info">
+        <div class="info-head">
+          <span class="info-title">C · Stepped Pixel Glint</span>
+        </div>
+        <div class="info-desc">8-bit counterpart to Thick Glass's shine: a diagonal stair-stepped beam sweeps across icons with crisp pop-ins and twinkling golden 4-point pixel sparkles.</div>
+        <div class="info-foot">
+          <span class="timing">~600 ms · Glass Echo</span>
+          <button type="button" data-replay="glint">▶ Replay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="/docs/prototype/pixel_city_engine.js"></script>
+<script>
+(function () {
+  const I = (id, label) => `<div class="ic"><img src="/app/src/main/assets/themes/pixel_city/icons/${id}.png" alt="${label}"/><span>${label}</span></div>`;
+
+  const BAYER4 = [
+     0,  8,  2, 10,
+    12,  4, 14,  6,
+     3, 11,  1,  9,
+    15,  7, 13,  5
+  ];
+
+  function buildScreenMarkup() {
+    return `
+      <canvas class="bg-canvas"></canvas>
+      <div class="status-bar"><span>19:56</span><span>5G · 82%</span></div>
+      <div class="hud" data-part="hud">
+        <canvas class="hud-wx" width="48" height="48"></canvas>
+        <div>
+          <div class="hud-date">FRI, 25 DEC</div>
+          <div class="hud-sub" data-part="hud-sub">18°C · MERRY CHRISTMAS</div>
+        </div>
+      </div>
+      <div class="home-ui">
+        <div class="shelf" data-part="s1">
+          <div class="shelf-title">Social</div>
+          <div class="icon-row c4">
+            ${I('whatsapp', 'WhatsApp')}
+            ${I('instagram', 'Instagram')}
+            ${I('youtube', 'YouTube')}
+            ${I('facebook', 'Facebook')}
+          </div>
+        </div>
+        <div class="shelf-pair" data-part="s2">
+          <div class="shelf" data-part="s2a">
+            <div class="shelf-title">On the Move</div>
+            <div class="icon-row c3">
+              ${I('maps', 'Maps')}
+              ${I('apple_music', 'Music')}
+              ${I('sound_connect', 'Sound')}
+            </div>
+          </div>
+          <div class="shelf" data-part="s2b">
+            <div class="shelf-title">Quick</div>
+            <div class="icon-row c2">
+              ${I('solid_explorer', 'Files')}
+              ${I('play_store', 'Play')}
+            </div>
+          </div>
+        </div>
+        <div class="pager-pill" data-part="pager">
+          <span class="dot on"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <div class="dock" data-part="dock">
+          <div class="icon-row c5">
+            ${I('phone', '')}
+            ${I('truecaller_messages', '')}
+            ${I('chrome', '')}
+            ${I('camera', '')}
+            ${I('settings', '')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function drawHudSprite(canvas, isDay) {
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const px = canvas.width / 16, py = canvas.height / 16, sy = px * 0.7;
+    const shadow = isDay ? 'rgba(18,42,74,0.65)' : 'rgba(6,8,18,0.75)';
+    const r = (x, y, w, h, c) => {
+      ctx.fillStyle = shadow; ctx.fillRect(x*px, y*py+sy, w*px, h*py);
+      ctx.fillStyle = c;      ctx.fillRect(x*px, y*py, w*px, h*py);
+    };
+    if (isDay) {
+      const core = '#FACC15', rim = '#FDE047', shine = '#FFFBEB';
+      r(7,1,2,2,rim); r(7,13,2,2,rim); r(1,7,2,2,rim); r(13,7,2,2,rim);
+      r(2,2,2,2,rim); r(12,2,2,2,rim); r(2,12,2,2,rim); r(12,12,2,2,rim);
+      r(5,5,6,6,core); r(4,6,8,4,core); r(6,4,4,8,core); r(6,6,4,4,rim); r(6,5,3,2,shine);
+    } else {
+      r(7,2,4,1,'#FFF'); r(5,3,5,1,'#EBF0FF'); r(4,4,4,1,'#EBF0FF'); r(3,5,3,5,'#EBF0FF');
+      r(4,10,4,1,'#EBF0FF'); r(5,11,5,1,'#C2CEE8'); r(7,12,4,1,'#C2CEE8'); r(10,11,2,1,'#C2CEE8');
+      r(10,3,2,1,'#FFF'); r(13,3,1,3,'#FFE293'); r(12,4,3,1,'#FFE293'); r(13,4,1,1,'#FFF'); r(11,8,1,1,'#FFE293');
+    }
+  }
+
+  let isDay = false;
+  let slowMo = false;
+  let autoLoop = false;
+  let loopTimer = null;
+
+  const modes = ['crt', 'city', 'glint'];
+  const instances = {};
+
+  modes.forEach((mode) => {
+    const phone = document.getElementById('phone-' + mode);
+    const screen = phone.querySelector('[data-role="screen"]');
+    const fx = phone.querySelector('[data-role="fx"]');
+    screen.innerHTML = buildScreenMarkup();
+    const bgCanvas = screen.querySelector('.bg-canvas');
+    const engine = window.PixelCityEngine.createEngine(bgCanvas, {
+      time: 'night',
+      weather: 'clear',
+      holiday: 'christmas',
+      minuteOfDay: 1196,
+      moonPhase: 0.53,
+      fps: 6
+    });
+    const hudWx = screen.querySelector('.hud-wx');
+    drawHudSprite(hudWx, false);
+    instances[mode] = {
+      phone, screen, fx, fxCtx: fx.getContext('2d'), engine, hudWx,
+      hudSub: screen.querySelector('[data-part="hud-sub"]'),
+      hud: screen.querySelector('[data-part="hud"]'),
+      s1: screen.querySelector('[data-part="s1"]'),
+      s2a: screen.querySelector('[data-part="s2a"]'),
+      s2b: screen.querySelector('[data-part="s2b"]'),
+      pager: screen.querySelector('[data-part="pager"]'),
+      dock: screen.querySelector('[data-part="dock"]'),
+      icons: Array.from(screen.querySelectorAll('.ic')),
+      raf: null
+    };
+  });
+
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  const easeOutBack = (t) => {
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+
+  function resetRest(inst) {
+    inst.screen.style.clipPath = 'none';
+    inst.screen.style.opacity = '1';
+    inst.screen.style.transform = 'none';
+    [inst.hud, inst.s1, inst.s2a, inst.s2b, inst.pager, inst.dock].forEach((el) => {
+      el.style.opacity = '1';
+      el.style.transform = 'none';
+      el.style.borderColor = '';
+      el.style.boxShadow = '';
+    });
+    inst.icons.forEach((ic) => { ic.style.opacity = '1'; ic.style.transform = 'none'; });
+    inst.fxCtx.clearRect(0, 0, inst.fx.width, inst.fx.height);
+  }
+
+  function drawSparkle(ctx, x, y, size, color, alpha) {
+    if (alpha <= 0.02 || size < 1) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    const s = Math.round(size);
+    ctx.fillRect(Math.round(x) - s, Math.round(y) - 1, s * 2 + 1, 2);
+    ctx.fillRect(Math.round(x) - 1, Math.round(y) - s, 2, s * 2 + 1);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+    ctx.restore();
+  }
+
+  function playMode(mode) {
+    const inst = instances[mode];
+    if (inst.raf) cancelAnimationFrame(inst.raf);
+    resetRest(inst);
+
+    const W = inst.fx.width, H = inst.fx.height;
+    const ctx = inst.fxCtx;
+    const baseDur = mode === 'city' ? 680 : mode === 'crt' ? 620 : 600;
+    const sleepMs = slowMo ? 220 : 120;
+    const dur = slowMo ? baseDur * 2 : baseDur;
+    const t0 = performance.now();
+
+    function frame(now) {
+      const elapsed = now - t0;
+      ctx.clearRect(0, 0, W, H);
+
+      if (elapsed < sleepMs) {
+        // Brief screen-off sleep state
+        ctx.fillStyle = mode === 'city' ? '#050814' : '#030408';
+        ctx.fillRect(0, 0, W, H);
+        inst.screen.style.opacity = '0';
+        inst.raf = requestAnimationFrame(frame);
+        return;
+      }
+
+      const raw = clamp01((elapsed - sleepMs) / dur);
+
+      if (mode === 'crt') {
+        inst.screen.style.opacity = '1';
+        if (raw < 0.24) {
+          const p = easeOutCubic(raw / 0.24);
+          const halfH = Math.max(0.5, p * 50);
+          inst.screen.style.clipPath = `inset(${50 - halfH}% 0% ${50 - halfH}% 0%)`;
+          // Horizontal bright phosphor line snapping open
+          const lineW = W * Math.min(1, p * 2.4);
+          ctx.fillStyle = '#030408';
+          ctx.fillRect(0, 0, W, H * (0.5 - p * 0.5));
+          ctx.fillRect(0, H * (0.5 + p * 0.5), W, H);
+          const lineAlpha = 1 - p * 0.65;
+          ctx.fillStyle = `rgba(140, 226, 255, ${lineAlpha * 0.7})`;
+          ctx.fillRect((W - lineW) / 2, H / 2 - 4, lineW, 8);
+          ctx.fillStyle = `rgba(255, 248, 220, ${lineAlpha})`;
+          ctx.fillRect((W - lineW) / 2, H / 2 - 1.5, lineW, 3);
+        } else {
+          inst.screen.style.clipPath = 'none';
+        }
+
+        // Golden-cyan scanline beam sweeping top -> bottom
+        if (raw >= 0.16 && raw < 0.88) {
+          const sp = clamp01((raw - 0.16) / 0.64);
+          const scanY = sp * H;
+          const beamFade = raw > 0.72 ? (1 - (raw - 0.72) / 0.16) : 1;
+          const grad = ctx.createLinearGradient(0, scanY - 46, 0, scanY + 6);
+          grad.addColorStop(0, 'rgba(140,226,255,0)');
+          grad.addColorStop(0.75, `rgba(140,226,255,${0.22 * beamFade})`);
+          grad.addColorStop(1, `rgba(255,244,210,${0.65 * beamFade})`);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, scanY - 46, W, 52);
+          ctx.fillStyle = `rgba(255,255,255,${0.95 * beamFade})`;
+          ctx.fillRect(0, Math.round(scanY), W, 2);
+          // Subtle scanline stripes behind beam
+          ctx.fillStyle = `rgba(6,10,20,${0.18 * beamFade})`;
+          for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
+          // Subtle RGB phosphor edge blink
+          if (sp > 0.05 && sp < 0.9) {
+            ctx.fillStyle = `rgba(242,186,90,${0.32 * beamFade})`;
+            ctx.fillRect(0, Math.round(scanY) + 2, W, 1);
+          }
+        }
+        // Shelves snap sharp as beam crosses them
+        const lockEl = (el, yFrac) => {
+          const p = clamp01((raw - (0.16 + yFrac * 0.56)) / 0.16);
+          const e = easeOutCubic(p);
+          el.style.opacity = String(0.15 + 0.85 * e);
+          el.style.transform = `translateY(${(1 - e) * 4}px)`;
+        };
+        lockEl(inst.hud, 0.06);
+        lockEl(inst.s1, 0.58);
+        lockEl(inst.s2a, 0.72);
+        lockEl(inst.s2b, 0.72);
+        lockEl(inst.pager, 0.80);
+        lockEl(inst.dock, 0.88);
+      }
+
+      if (mode === 'city') {
+        inst.screen.style.opacity = '1';
+        // Authentic 4x4 Bayer ordered-dither materialize across skyline (0..46%)
+        if (raw < 0.48) {
+          const dp = clamp01(raw / 0.48);
+          const cell = 8;
+          ctx.fillStyle = '#050814';
+          for (let y = 0; y < H; y += cell) {
+            const by = ((y / cell) | 0) & 3;
+            for (let x = 0; x < W; x += cell) {
+              const bx = ((x / cell) | 0) & 3;
+              const thr = (BAYER4[by * 4 + bx] + 0.5) / 16;
+              if (dp < thr) ctx.fillRect(x, y, cell, cell);
+            }
+          }
+        }
+        // Warm golden horizon power-up surge (22..70%)
+        if (raw >= 0.22 && raw <= 0.72) {
+          const hp = (raw - 0.22) / 0.50;
+          const surge = Math.sin(hp * Math.PI);
+          const grad = ctx.createRadialGradient(W * 0.5, H * 0.45, 6, W * 0.5, H * 0.45, W * 0.65);
+          grad.addColorStop(0, `rgba(255, 226, 147, ${surge * 0.26})`);
+          grad.addColorStop(0.55, `rgba(242, 186, 90, ${surge * 0.12})`);
+          grad.addColorStop(1, 'rgba(242, 186, 90, 0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+        }
+        // Top-to-bottom City Power-Up Cascade with gold pixel rim pulse
+        const wakeCard = (el, start, rimPulse = true) => {
+          const p = clamp01((raw - start) / 0.26);
+          const e = easeOutCubic(p);
+          el.style.opacity = String(e);
+          el.style.transform = `translateY(${(1 - e) * 7}px)`;
+          if (rimPulse && p > 0.05 && p < 0.99) {
+            const glow = Math.sin(p * Math.PI);
+            el.style.borderColor = `rgba(242, 186, 90, ${0.28 + glow * 0.72})`;
+            el.style.boxShadow = `0 0 ${10 * glow}px rgba(242, 186, 90, ${0.38 * glow}), inset 0 0 0 1px rgba(255, 244, 210, ${0.42 * glow})`;
+          } else {
+            el.style.borderColor = '';
+            el.style.boxShadow = '';
+          }
+        };
+        wakeCard(inst.hud, 0.22, false);
+        wakeCard(inst.s1, 0.34, true);
+        wakeCard(inst.s2a, 0.46, true);
+        wakeCard(inst.s2b, 0.50, true);
+        wakeCard(inst.pager, 0.56, false);
+        wakeCard(inst.dock, 0.62, true);
+      }
+
+      if (mode === 'glint') {
+        inst.screen.style.opacity = '1';
+        const fadeIn = easeOutCubic(clamp01(raw / 0.20));
+        inst.screen.style.opacity = String(fadeIn);
+
+        // Diagonal quantized 8px stair-stepped beam sweeping top-left -> bottom-right
+        if (raw >= 0.06 && raw <= 0.92) {
+          const bp = clamp01((raw - 0.06) / 0.80);
+          const sweep = -120 + bp * (W + H + 200);
+          const fade = Math.sin(bp * Math.PI);
+          const cell = 8;
+          for (let y = 0; y < H; y += cell) {
+            for (let x = 0; x < W; x += cell) {
+              const d = Math.abs((x + y * 0.72) - sweep);
+              if (d < 46) {
+                const a = (1 - d / 46) * fade;
+                if (d < 10) {
+                  ctx.fillStyle = `rgba(255, 248, 224, ${a * 0.58})`;
+                } else if (d < 26) {
+                  ctx.fillStyle = `rgba(242, 186, 90, ${a * 0.32})`;
+                } else {
+                  ctx.fillStyle = `rgba(140, 226, 255, ${a * 0.16})`;
+                }
+                ctx.fillRect(x, y, cell, cell);
+              }
+            }
+          }
+          // Twinkling 4-point golden pixel sparkles along card corners as beam crosses
+          const sparks = [
+            { x: 42,  y: 78,  at: 0.18 },
+            { x: 248, y: 312, at: 0.44 },
+            { x: 22,  y: 416, at: 0.50 },
+            { x: 252, y: 422, at: 0.62 },
+            { x: 248, y: 518, at: 0.74 }
+          ];
+          sparks.forEach((sp) => {
+            const local = (raw - sp.at) / 0.22;
+            if (local > 0 && local < 1) {
+              const k = Math.sin(local * Math.PI);
+              drawSparkle(ctx, sp.x, sp.y, 4 + k * 5, '#FFE293', k);
+            }
+          });
+        }
+
+        // Staggered diagonal icon pop-ins (0.86 -> 1.04 -> 1.0)
+        inst.icons.forEach((ic, idx) => {
+          const start = 0.08 + (idx / inst.icons.length) * 0.42;
+          const p = clamp01((raw - start) / 0.28);
+          const s = p === 0 ? 0.86 : 0.86 + 0.14 * easeOutBack(p);
+          ic.style.opacity = String(0.2 + 0.8 * easeOutCubic(p));
+          ic.style.transform = `scale(${s.toFixed(3)})`;
+        });
+      }
+
+      if (raw < 1) {
+        inst.raf = requestAnimationFrame(frame);
+      } else {
+        resetRest(inst);
+        inst.raf = null;
+      }
+    }
+    inst.raf = requestAnimationFrame(frame);
+  }
+
+  function playAll() { modes.forEach(playMode); }
+
+  document.getElementById('btn-replay-all').addEventListener('click', playAll);
+  document.querySelectorAll('[data-replay]').forEach((btn) => {
+    btn.addEventListener('click', () => playMode(btn.dataset.replay));
+  });
+
+  const btnSlow = document.getElementById('btn-slow');
+  btnSlow.addEventListener('click', () => {
+    slowMo = !slowMo;
+    btnSlow.classList.toggle('on', slowMo);
+    btnSlow.textContent = slowMo ? '0.5× Slow-Mo: ON' : '0.5× Slow-Mo';
+    playAll();
+  });
+
+  const btnLoop = document.getElementById('btn-loop');
+  btnLoop.addEventListener('click', () => {
+    autoLoop = !autoLoop;
+    btnLoop.classList.toggle('on', autoLoop);
+    btnLoop.textContent = autoLoop ? 'Auto-Loop: ON' : 'Auto-Loop';
+    if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+    if (autoLoop) {
+      playAll();
+      loopTimer = setInterval(playAll, slowMo ? 3100 : 2100);
+    }
+  });
+
+  const btnSky = document.getElementById('btn-sky');
+  btnSky.addEventListener('click', () => {
+    isDay = !isDay;
+    btnSky.classList.toggle('on', isDay);
+    btnSky.textContent = isDay ? 'Sky: Day' : 'Sky: Night';
+    modes.forEach((m) => {
+      const inst = instances[m];
+      inst.engine.setState({ time: isDay ? 'day' : 'night', minuteOfDay: isDay ? 664 : 1196 });
+      drawHudSprite(inst.hudWx, isDay);
+      inst.hudSub.textContent = isDay ? '24°C · MERRY CHRISTMAS' : '18°C · MERRY CHRISTMAS';
+    });
+    playAll();
+  });
+
+  // Play all 3 once on initial load so user sees motion immediately
+  setTimeout(playAll, 450);
+})();
+</script>
+</body>
+</html>

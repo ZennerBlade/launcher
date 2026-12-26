@@ -535,6 +535,16 @@ fun PersistentDock(
                 .clip(dockShape),
             content = dockContent
         )
+    } else if (surfaces.usePixelChrome && surfaces.pixelChromeStyle == "rpg") {
+        Box(
+            modifier = modifier
+                .clip(dockShape)
+                .background(surfaces.dockTopColor)
+                .border(width = 1.6.dp, color = Color(0xFFDCE4FA), shape = dockShape)
+                .border(width = 3.2.dp, color = Color(0xFF090C18), shape = dockShape)
+                .border(width = 4.2.dp, color = Color(0xFF566494), shape = dockShape),
+            content = dockContent
+        )
     } else {
         ObsidianGlassCard(
             shape = dockShape,

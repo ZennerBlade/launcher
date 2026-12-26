@@ -86,11 +86,12 @@ val LocalThickGlassBackdrop = staticCompositionLocalOf<ThickGlassBackdropState?>
 /**
  * Draw-phase-only motion state driving AGSL catchlight tilt during page swipes
  * and unified screen-space specular glint sweep on device unlock.
- * Both values remain strictly `0f` at rest (0 GPU work on 1 Hz LTPO).
+ * Both values remain inactive at rest (`pageScrollTilt = 0f`, `unlockShimmerProgress = 1f`;
+ * universal reveal contract: `1f` = IDLE, `0f` = ARMED, `0f->1f` = PLAYING).
  */
 class ThickGlassMotionState {
     val pageScrollTilt = mutableFloatStateOf(0f)
-    val unlockShimmerProgress = mutableFloatStateOf(0f)
+    val unlockShimmerProgress = mutableFloatStateOf(1f)
 }
 
 val LocalThickGlassMotion = staticCompositionLocalOf<ThickGlassMotionState?> { null }

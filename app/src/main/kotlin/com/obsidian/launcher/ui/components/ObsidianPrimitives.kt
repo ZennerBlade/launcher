@@ -62,6 +62,7 @@ import com.obsidian.launcher.ui.glass.GlassColors
 import com.obsidian.launcher.ui.glass.LauncherIcons
 import com.obsidian.launcher.ui.glass.LiquidGlassSurface
 import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityFontFamily
 
 /**
  * Non-snapshot bounds holder updated during positioning without triggering recomposition.
@@ -202,7 +203,7 @@ fun ObsidianCircleIconButton(
     Box(
         modifier = modifier
             .size(48.dp)
-            .clip(CircleShape)
+            .clip(if (surfaces.usePixelChrome) RoundedCornerShape(8.dp) else CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -212,7 +213,35 @@ fun ObsidianCircleIconButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (backdropLayer != null && surfaces.useThickMoldedGlass) {
+        if (surfaces.usePixelChrome) {
+            val keycapShape = remember { RoundedCornerShape(8.dp) }
+            val keycapFill = remember {
+                Brush.verticalGradient(listOf(Color(0xFF111932), Color(0xFF0B1022)))
+            }
+            val innerBorder = if (isPressed) Color(0xFFF2BA5A) else Color(0x4EA8BEF5)
+            val iconTint = if (isPressed) Color(0xFFF2BA5A) else tint
+            Box(
+                modifier = Modifier
+                    .size(visualSize)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(keycapShape)
+                    .background(keycapFill)
+                    .border(1.5.dp, Color(0xFF070A14), keycapShape)
+                    .padding(1.dp)
+                    .border(1.dp, innerBorder, keycapShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
+        } else if (backdropLayer != null && surfaces.useThickMoldedGlass) {
             Box(
                 modifier = Modifier
                     .size(visualSize)
@@ -309,6 +338,7 @@ fun ObsidianPillChip(
 ) {
     val theme = LocalLauncherTheme.current
     val palette = theme.palette
+    val usePixelChrome = theme.surfaces.usePixelChrome
     val bg = when {
         danger -> palette.danger.copy(alpha = 0.22f)
         accent -> palette.accentSoft
@@ -325,7 +355,7 @@ fun ObsidianPillChip(
         accent -> neutralFg ?: palette.textPrimary
         else -> neutralFg ?: palette.textPrimary
     }
-    val pillShape = RoundedCornerShape(999.dp)
+    val pillShape = remember(usePixelChrome) { RoundedCornerShape(if (usePixelChrome) 6.dp else 999.dp) }
     Box(
         modifier = modifier
             .clip(pillShape)
@@ -374,13 +404,22 @@ fun ObsidianSearchPill(
     var isFocused by remember { mutableStateOf(false) }
 
     val useThickGlass = surfaces.useThickMoldedGlass
+    val usePixelChrome = surfaces.usePixelChrome
     val searchIconTint = when {
         isFocused -> palette.accent
         useThickGlass -> surfaces.drawerTextSecondary
         else -> Color(0x99FFFFFF)
     }
-    val placeholderTint = if (useThickGlass) surfaces.drawerTextSecondary.copy(alpha = 0.78f) else Color(0x78FFFFFF)
-    val inputTextColor = if (useThickGlass) surfaces.drawerTextPrimary else palette.textPrimary
+    val placeholderTint = when {
+        usePixelChrome -> Color(0xFF7E8FB8)
+        useThickGlass -> surfaces.drawerTextSecondary.copy(alpha = 0.78f)
+        else -> Color(0x78FFFFFF)
+    }
+    val inputTextColor = when {
+        usePixelChrome -> Color(0xFFF4ECD8)
+        useThickGlass -> surfaces.drawerTextPrimary
+        else -> palette.textPrimary
+    }
     val clearChipBg = if (useThickGlass && surfaces.isLightGlass) Color(0x1E18181B) else Color(0x2EFFFFFF)
     val clearIconTint = if (useThickGlass) surfaces.drawerTextPrimary else Color(0xE6FFFFFF)
 
@@ -388,26 +427,37 @@ fun ObsidianSearchPill(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = if (usePixelChrome) 14.dp else 18.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = LauncherIcons.Search,
-                    contentDescription = null,
-                    tint = searchIconTint,
-                    modifier = Modifier.size(18.dp)
-                )
+                if (usePixelChrome) {
+                    Text(
+                        text = ">",
+                        color = Color(0xFFF2BA5A),
+                        fontFamily = PixelCityFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    Icon(
+                        imageVector = LauncherIcons.Search,
+                        contentDescription = null,
+                        tint = searchIconTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(10.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (query.isEmpty()) {
                         Text(
-                            text = placeholder,
+                            text = if (usePixelChrome) placeholder.uppercase() else placeholder,
                             color = placeholderTint,
-                            fontSize = 15.sp,
+                            fontFamily = if (usePixelChrome) PixelCityFontFamily else null,
+                            fontSize = if (usePixelChrome) 11.sp else 15.sp,
                             maxLines = 1
                         )
                     }
@@ -417,7 +467,7 @@ fun ObsidianSearchPill(
                         singleLine = true,
                         textStyle = TextStyle(
                             color = inputTextColor,
-                            fontSize = 15.sp,
+                            fontSize = if (usePixelChrome) 14.sp else 15.sp,
                             fontWeight = FontWeight.Normal
                         ),
                         cursorBrush = SolidColor(palette.accent),
@@ -429,10 +479,13 @@ fun ObsidianSearchPill(
                     )
                 }
                 if (query.isNotEmpty()) {
+                    val clearShape = remember(usePixelChrome) {
+                        if (usePixelChrome) RoundedCornerShape(4.dp) else CircleShape
+                    }
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(CircleShape)
+                            .clip(clearShape)
                             .clickable(role = Role.Button, onClickLabel = "Clear search") {
                                 onQueryChange("")
                             },
@@ -441,14 +494,17 @@ fun ObsidianSearchPill(
                         Box(
                             modifier = Modifier
                                 .size(22.dp)
-                                .clip(CircleShape)
-                                .background(clearChipBg),
+                                .clip(clearShape)
+                                .background(if (usePixelChrome) Color(0xFF1D294D) else clearChipBg)
+                                .then(
+                                    if (usePixelChrome) Modifier.border(1.dp, Color(0xFFF2BA5A), clearShape) else Modifier
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = LauncherIcons.Close,
                                 contentDescription = null,
-                                tint = clearIconTint,
+                                tint = if (usePixelChrome) Color(0xFFFFD98A) else clearIconTint,
                                 modifier = Modifier.size(12.dp)
                             )
                         }
@@ -458,7 +514,20 @@ fun ObsidianSearchPill(
         }
     }
 
-    if (backdropLayer != null && useThickGlass) {
+    if (usePixelChrome) {
+        val barShape = remember { RoundedCornerShape(8.dp) }
+        val innerBorderColor = if (isFocused) Color(0xFFF2BA5A) else Color(0x48A8BEF5)
+        Box(
+            modifier = modifier
+                .height(height)
+                .clip(barShape)
+                .background(Color(0xFF090E1E))
+                .border(1.5.dp, Color(0xFF070A14), barShape)
+                .padding(1.dp)
+                .border(1.2.dp, innerBorderColor, barShape),
+            content = innerContent
+        )
+    } else if (backdropLayer != null && useThickGlass) {
         Box(
             modifier = modifier
                 .height(height)

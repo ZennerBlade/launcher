@@ -144,6 +144,8 @@ fun StaticShelvesHomePage(
     cardTopPadding: Dp = 10.dp,
     headerHeightDp: Dp = 19.dp,
     headerGapDp: Dp = 6.dp,
+    wakeStartFraction: Float = 0.34f,
+    pageOffsetProvider: () -> Float = { 0f },
     activeDragSourceShelfId: Long? = null,
     activeDragTargetShelfId: Long? = null,
     activeDragTargetIndex: Int = -1,
@@ -167,6 +169,7 @@ fun StaticShelvesHomePage(
     onEmptyLongPress: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val usePixelChrome = LocalLauncherTheme.current.surfaces.usePixelChrome
     val itemsById = remember(allItems) { allItems.associateBy { it.id } }
     val rootBoundsHolder = remember { RectHolder() }
     val localCardBounds = remember { HashMap<Long, Rect>() }
@@ -241,7 +244,28 @@ fun StaticShelvesHomePage(
                 Arrangement.spacedBy(cardSpacingDp)
             }
         ) {
-            visualRows.forEach { row ->
+            visualRows.forEachIndexed { rowIndex, row ->
+                val baseWakeStart = when (rowIndex) {
+                    0 -> 0.34f
+                    1 -> 0.46f
+                    else -> (0.34f + rowIndex * 0.08f).coerceAtMost(0.54f)
+                }
+                val rowParallaxModifier = Modifier.graphicsLayer {
+                    if (usePixelChrome) {
+                        val off = pageOffsetProvider().coerceIn(-1f, 1f)
+                        val absOff = abs(off)
+                        if (absOff > 0.001f) {
+                            translationX = -off * (rowIndex * 24.dp.toPx())
+                            val rowScale = 1f - (rowIndex * 0.018f * absOff).coerceAtMost(0.06f)
+                            scaleX = rowScale
+                            scaleY = rowScale
+                        } else {
+                            translationX = 0f
+                            scaleX = 1f
+                            scaleY = 1f
+                        }
+                    }
+                }
                 when (row) {
                     is ShelfVisualRow.BentoPairRow -> {
                         val leftCols = row.left.items.size.coerceIn(1, 3)
@@ -249,6 +273,7 @@ fun StaticShelvesHomePage(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(rowParallaxModifier)
                                 .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -264,6 +289,7 @@ fun StaticShelvesHomePage(
                                 cardTopPadding = cardTopPadding,
                                 headerHeightDp = headerHeightDp,
                                 headerGapDp = headerGapDp,
+                                wakeStartFraction = baseWakeStart,
                                 activeDragSourceShelfId = activeDragSourceShelfId,
                                 activeDragTargetShelfId = activeDragTargetShelfId,
                                 activeDragTargetIndex = activeDragTargetIndex,
@@ -303,6 +329,7 @@ fun StaticShelvesHomePage(
                                 cardTopPadding = cardTopPadding,
                                 headerHeightDp = headerHeightDp,
                                 headerGapDp = headerGapDp,
+                                wakeStartFraction = (baseWakeStart + 0.04f).coerceAtMost(0.56f),
                                 activeDragSourceShelfId = activeDragSourceShelfId,
                                 activeDragTargetShelfId = activeDragTargetShelfId,
                                 activeDragTargetIndex = activeDragTargetIndex,
@@ -352,6 +379,7 @@ fun StaticShelvesHomePage(
                             cardTopPadding = cardTopPadding,
                             headerHeightDp = headerHeightDp,
                             headerGapDp = headerGapDp,
+                            wakeStartFraction = baseWakeStart,
                             activeDragSourceShelfId = activeDragSourceShelfId,
                             activeDragTargetShelfId = activeDragTargetShelfId,
                             activeDragTargetIndex = activeDragTargetIndex,
@@ -375,7 +403,9 @@ fun StaticShelvesHomePage(
                             onLongPressShortcut = onLongPressShortcut,
                             onLongPressFolder = onLongPressFolder,
                             onLongPressHeader = onLongPressShelfHeader,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(rowParallaxModifier)
                         )
                     }
                 }
@@ -398,6 +428,8 @@ private fun StaticShelfCard(
     cardTopPadding: Dp = 10.dp,
     headerHeightDp: Dp = 19.dp,
     headerGapDp: Dp = 6.dp,
+    wakeStartFraction: Float = 0.34f,
+    pageOffsetProvider: () -> Float = { 0f },
     activeDragSourceShelfId: Long? = null,
     activeDragTargetShelfId: Long? = null,
     activeDragTargetIndex: Int = -1,
@@ -446,6 +478,7 @@ private fun StaticShelfCard(
 
     ObsidianSpatialCard(
         cornerRadius = surfaces.shelfCornerRadius,
+        wakeStartFraction = wakeStartFraction,
         modifier = modifier
             .onGloballyPositioned { coords ->
                 onCardBoundsChanged(shelfId, coords.boundsInRoot())

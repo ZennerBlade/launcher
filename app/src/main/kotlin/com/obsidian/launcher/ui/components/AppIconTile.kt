@@ -162,12 +162,17 @@ fun AppIconImage(
     showPlaceholder: Boolean = true
 ) {
     val tileShape = RoundedCornerShape(cornerRadius)
+    val filterQuality = if (LocalLauncherTheme.current.icons.useNearestFilter) {
+        FilterQuality.None
+    } else {
+        FilterQuality.High
+    }
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
             contentDescription = label,
             contentScale = ContentScale.Fit,
-            filterQuality = FilterQuality.High,
+            filterQuality = filterQuality,
             modifier = modifier
                 .size(size)
                 .clip(tileShape)

@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Nocturne 8-Bit — Weather Sprites & Cross-Theme Icon Packs</title>
+<style>
+  :root {
+    --bg: #080B14;
+    --panel: #0E1424;
+    --card: #121A2E;
+    --border: #253152;
+    --gold: #F2BA5A;
+    --text: #F2ECDE;
+    --muted: #93A2C7;
+    --emerald: #34D399;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #131B33 0%, var(--bg) 52%);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    min-height: 100vh;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: rgba(8, 11, 20, 0.94);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 22px;
+  }
+  .header-row {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--gold);
+  }
+  .nav-link {
+    text-decoration: none;
+    color: #080B14;
+    background: var(--gold);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .nav-link:hover { filter: brightness(1.08); }
+  main {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 20px 22px 48px;
+  }
+  section {
+    margin-bottom: 30px;
+  }
+  h2 {
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: var(--gold);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 12px;
+    margin: -4px 0 14px;
+  }
+  .compare-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 14px;
+  }
+  .cmp-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .cmp-card.good { border-color: rgba(52, 211, 153, 0.55); }
+  .cmp-card.old { border-color: rgba(248, 113, 113, 0.42); }
+  .sky-box {
+    width: 96px;
+    height: 96px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  canvas.sprite {
+    width: 80px;
+    height: 80px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  canvas.sprite-sm {
+    width: 34px;
+    height: 34px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+    letter-spacing: 0.3px;
+  }
+  .tag-old { background: rgba(248,113,113,0.2); color: #FCA5A5; }
+  .tag-new { background: rgba(52,211,153,0.2); color: #A7F3D0; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .w-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .w-stage {
+    border-radius: 8px;
+    height: 112px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255,255,255,0.10);
+  }
+  .hud-strip {
+    border-radius: 6px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .hud-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hud-date {
+    font-size: 12px;
+    font-weight: 700;
+    color: #FFFFFF;
+    text-shadow: 1px 1.5px 0 rgba(6,8,18,0.85);
+  }
+  .hud-sub {
+    font-size: 9.5px;
+    color: #FFE094;
+    text-shadow: 1px 1px 0 rgba(6,8,18,0.85);
+  }
+  .w-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .w-meta {
+    font-size: 10.5px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .cross-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 12px;
+  }
+  .x-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .x-card img {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+  }
+  .x-card img.px {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .x-card img.fg-px {
+    image-rendering: pixelated;
+    background: linear-gradient(145deg, #080D1D, #121C3A);
+    border-radius: 22px;
+    padding: 4px;
+    border: 1px solid rgba(242,186,90,0.45);
+  }
+  .x-card img.fg-tg {
+    background: linear-gradient(145deg, #12263A, #0A1624);
+    border-radius: 22px;
+    padding: 4px;
+    border: 1px solid rgba(56,189,248,0.45);
+  }
+  .x-name {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .x-sub {
+    font-size: 10px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-row">
+    <h1>Nocturne 8-Bit — Weather Sprites (16×16) &amp; Cross-Theme Icon Packs</h1>
+    <a class="nav-link" href="/docs/prototype/pixel-city-icons-gallery.html">View All 201 App Icons →</a>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>1. Before vs After — Clear-Day Sun Icon Fix</h2>
+    <p class="sub">The old 12×12 sun had 4 cardinal rays touching a square core, making it look like a yellow "+" cross. The new 16×16 sun uses a full rounded disc with all 8 rays (cardinal + diagonal).</p>
+    <div class="compare-row">
+      <div class="cmp-card old">
+        <div class="sky-box" style="background:linear-gradient(180deg,#2B6CB0,#4D90CE)">
+          <canvas class="sprite" id="cmp-old-sun" width="96" height="96"></canvas>
+        </div>
+        <div>
+          <span class="tag tag-old">BEFORE · 12×12</span>
+          <div class="w-title">Old Clear-Day Sun</div>
+          <div class="w-meta">4 cardinal rays only around a tight 4×4 core — easy to mistake for a yellow "+" cross next to the temperature.</div>
+        </div>
+      </div>
+      <div class="cmp-card good">
+        <div class="sky-box" style="background:linear-gradient(180deg,#2B6CB0,#4D90CE)">
+          <canvas class="sprite" id="cmp-new-sun" width="96" height="96"></canvas>
+        </div>
+        <div>
+          <span class="tag tag-new">AFTER · 16×16</span>
+          <div class="w-title">New 8-Ray Clear-Day Sun</div>
+          <div class="w-meta">Full rounded golden disc, bright inner shine, and 8 crisp cardinal + diagonal rays matching live Open-Meteo sunny weather.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. All 7 Supported At a Glance Weather Sprites (16×16)</h2>
+    <p class="sub">Exact 1:1 port of PixelWeatherSpriteCanvas in PixelCityAtAGlanceHud.kt — synced to live Open-Meteo WMO codes. Real astronomical lunar phases live exclusively on the pixelated Moon in the city skyline backdrop.</p>
+    <div class="grid" id="weather-grid"></div>
+  </section>
+
+  <section>
+    <h2>3. Cross-Theme Companion Icon Pack App Icons</h2>
+    <p class="sub">Every companion Icon Pack APK uses the Obsidian gem in its own medium, and both themes include bespoke crossover icons for each other.</p>
+    <div class="cross-grid">
+      <div class="x-card">
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/iconpack_pixelcity.png" alt="Nocturne 8-Bit Icons (Pixel)"/>
+        <div class="x-name">Nocturne 8-Bit Icons</div>
+        <div class="x-sub">In Nocturne 8-Bit (.png) · Gold-rimmed 8-bit gem</div>
+      </div>
+      <div class="x-card">
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/iconpack_thickglass.png" alt="Obsidian Thick Glass (Pixel)"/>
+        <div class="x-name">Obsidian Thick Glass</div>
+        <div class="x-sub">In Nocturne 8-Bit (.png) · Thick Glass in pixels</div>
+      </div>
+      <div class="x-card">
+        <img src="/app/src/main/assets/themes/thick_glass/icons/iconpack_thickglass.webp" alt="Obsidian Thick Glass (Glass)"/>
+        <div class="x-name">Obsidian Thick Glass</div>
+        <div class="x-sub">In Thick Glass (.webp) · Crystal cyan-ice gem</div>
+      </div>
+      <div class="x-card">
+        <img src="/app/src/main/assets/themes/thick_glass/icons/iconpack_pixelcity.webp" alt="Nocturne 8-Bit Icons (Glass)"/>
+        <div class="x-name">Nocturne 8-Bit Icons</div>
+        <div class="x-sub">In Thick Glass (.webp) · Pixel gem inside glass</div>
+      </div>
+      <div class="x-card">
+        <img class="fg-px" src="/iconpack-pixelcity/src/main/res/drawable-nodpi/ic_launcher_foreground.png" alt="Nocturne 8-Bit APK Icon"/>
+        <div class="x-name">Nocturne 8-Bit APK</div>
+        <div class="x-sub">Adaptive foreground on midnight-gold backdrop</div>
+      </div>
+      <div class="x-card">
+        <img class="fg-tg" src="/iconpack-thickglass/src/main/res/drawable-nodpi/ic_launcher_foreground.png" alt="Thick Glass APK Icon"/>
+        <div class="x-name">Thick Glass APK</div>
+        <div class="x-sub">Adaptive foreground on frosted sapphire backdrop</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  function drawOldSun12(canvas) {
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const px = canvas.width / 12, py = canvas.height / 12, sy = px * 0.7;
+    const shadow = 'rgba(18,42,74,0.67)';
+    function r(x, y, w, h, col) {
+      ctx.fillStyle = shadow; ctx.fillRect(x*px, y*py+sy, w*px, h*py);
+      ctx.fillStyle = col;    ctx.fillRect(x*px, y*py, w*px, h*py);
+    }
+    const core = '#FACC15', ray = '#FEF08A';
+    r(4,4,4,4,core); r(3,5,6,2,core); r(5,3,2,6,core);
+    r(5,1,2,1,ray);  r(5,10,2,1,ray); r(1,5,1,2,ray); r(10,5,1,2,ray);
+  }
+
+  function drawSprite16(canvas, spec) {
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const px = canvas.width / 16, py = canvas.height / 16, sy = px * 0.7;
+    const shadow = spec.time === 'day' ? 'rgba(18,42,74,0.67)' : 'rgba(6,8,18,0.72)';
+    function r(x, y, w, h, col) {
+      ctx.fillStyle = shadow; ctx.fillRect(x*px, y*py+sy, w*px, h*py);
+      ctx.fillStyle = col;    ctx.fillRect(x*px, y*py, w*px, h*py);
+    }
+    const w = spec.weather, time = spec.time, p = spec.moonPhase ?? 0.25;
+    if (w === 'storm') {
+      r(5,2,6,1,'#E2E8F0'); r(3,3,10,2,'#CBD5E1'); r(2,5,12,3,'#94A3B8');
+      r(7,8,3,2,'#FACC15'); r(6,10,4,1,'#FEF08A'); r(7,11,2,2,'#FACC15'); r(6,13,2,1,'#FEF08A');
+    } else if (w === 'rain') {
+      r(5,2,6,1,'#F1F5F9'); r(3,3,10,2,'#E2E8F0'); r(2,5,12,3,'#94A3B8');
+      r(4,10,1,2,'#38BDF8'); r(7,11,1,2,'#7DD3FC'); r(10,10,1,2,'#38BDF8');
+      r(5,13,1,2,'#7DD3FC'); r(11,13,1,1,'#38BDF8');
+    } else if (w === 'snow') {
+      r(5,2,6,1,'#FFFFFF'); r(3,3,10,2,'#F1F5F9'); r(2,5,12,3,'#CBD5E1');
+      r(4,10,1,1,'#FFFFFF'); r(7,11,1,1,'#BFDBFE'); r(11,10,1,1,'#FFFFFF');
+      r(5,13,1,1,'#BFDBFE'); r(9,13,1,1,'#FFFFFF');
+    } else if (w === 'cloudy') {
+      r(6,4,5,1,'#FFFFFF'); r(4,5,8,2,'#F8FAFC'); r(2,7,12,3,'#E2E8F0'); r(3,10,10,1,'#CBD5E1');
+    } else if (time === 'day' || time === 'sunset') {
+      const core = time === 'sunset' ? '#FB923C' : '#FACC15';
+      const rim  = time === 'sunset' ? '#FDBA74' : '#FDE047';
+      const shine = '#FFFBEB';
+      r(7,1,2,2,rim); r(7,13,2,2,rim); r(1,7,2,2,rim); r(13,7,2,2,rim);
+      r(2,2,2,2,rim); r(12,2,2,2,rim); r(2,12,2,2,rim); r(12,12,2,2,rim);
+      r(5,5,6,6,core); r(4,6,8,4,core); r(6,4,4,8,core);
+      r(6,6,4,4,rim); r(6,5,3,2,shine);
+    } else {
+      // Classic 16x16 crescent moon + 4-point golden sparkle star + accent star dot
+      const lit = '#EBF0FF', rim = '#C2CEE8', hi = '#FFFFFF';
+      r(7,2,4,1,hi); r(5,3,5,1,lit); r(4,4,4,1,lit); r(3,5,3,5,lit);
+      r(4,10,4,1,lit); r(5,11,5,1,rim); r(7,12,4,1,rim); r(10,11,2,1,rim); r(10,3,2,1,hi);
+      r(13,3,1,3,'#FFE293'); r(12,4,3,1,'#FFE293'); r(13,4,1,1,'#FFFFFF');
+      r(11,8,1,1,'#FFE293');
+    }
+  }
+
+  drawOldSun12(document.getElementById('cmp-old-sun'));
+  drawSprite16(document.getElementById('cmp-new-sun'), { weather: 'clear', time: 'day' });
+
+  const dayBg = 'linear-gradient(180deg,#2B6CB0,#4D90CE)';
+  const setBg = 'linear-gradient(180deg,#3D2C5E,#9B4E52)';
+  const ngtBg = 'linear-gradient(180deg,#070B18,#142042)';
+
+  const items = [
+    { title: 'Clear Day', meta: 'WMO 0, 1 · Daytime 8-ray golden sun', sub: '24°C · CLEAR DAY', weather: 'clear', time: 'day', bg: dayBg },
+    { title: 'Clear Sunset', meta: 'WMO 0, 1 · Warm tangerine 8-ray sun', sub: '21°C · CLEAR SUNSET', weather: 'clear', time: 'sunset', bg: setBg },
+    { title: 'Clear Night', meta: 'WMO 0, 1 · Classic crescent moon + stars (real phases stay on the sky Moon!)', sub: '18°C · MERRY CHRISTMAS', weather: 'clear', time: 'night', bg: ngtBg },
+    { title: 'Cloudy / Fog / Haze', meta: 'WMO 2, 3, 45, 48 · All times of day', sub: '22°C · CLOUDY DAY', weather: 'cloudy', time: 'day', bg: dayBg },
+    { title: 'Rain / Showers', meta: 'WMO 51–67, 80–82 · All times of day', sub: '20°C · RAIN NIGHT', weather: 'rain', time: 'night', bg: ngtBg },
+    { title: 'Snow / Showers', meta: 'WMO 71–77, 85, 86 · All times of day', sub: '-1°C · SNOW NIGHT', weather: 'snow', time: 'night', bg: ngtBg },
+    { title: 'Thunderstorm', meta: 'WMO 95, 96, 99 · All times of day', sub: '19°C · STORM NIGHT', weather: 'storm', time: 'night', bg: ngtBg }
+  ];
+
+  const grid = document.getElementById('weather-grid');
+  items.forEach((it, idx) => {
+    const card = document.createElement('div');
+    card.className = 'w-card';
+    card.innerHTML = `
+      <div class="w-stage" style="background:${it.bg}"><canvas class="sprite" id="w-lg-${idx}" width="96" height="96"></canvas></div>
+      <div class="hud-strip" style="background:${it.bg}">
+        <canvas class="sprite-sm" id="w-sm-${idx}" width="48" height="48"></canvas>
+        <div class="hud-text">
+          <span class="hud-date">FRI, 25 DEC</span>
+          <span class="hud-sub">${it.sub}</span>
+        </div>
+      </div>
+      <div>
+        <div class="w-title">${it.title}</div>
+        <div class="w-meta">${it.meta}</div>
+      </div>
+    `;
+    grid.appendChild(card);
+    drawSprite16(document.getElementById('w-lg-' + idx), it);
+    drawSprite16(document.getElementById('w-sm-' + idx), it);
+  });
+</script>
+</body>
+</html>

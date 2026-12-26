@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 
 class ThickGlassIconProvider : ThemeIconProvider {
 
-    override val providerId: String = "thick_glass_v6"
+    override val providerId: String = "thick_glass_v10"
 
     override suspend fun resolveIcon(
         context: Context,

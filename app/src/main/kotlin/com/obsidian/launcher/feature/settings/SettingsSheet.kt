@@ -11,10 +11,13 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +54,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -88,6 +92,13 @@ import com.obsidian.launcher.core.smarthome.WizLightController
 import com.obsidian.launcher.core.system.HomeRoleHelper
 import com.obsidian.launcher.core.system.ScreenLockAccessibilityService
 import com.obsidian.launcher.ui.components.BadgeStyle
+import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityAtmosphereStore
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityChrome
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityHoliday
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTimeOfDay
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTodoMode
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityWeather
 import com.obsidian.launcher.ui.theme.thickglass.SystemWallpaperOpticalStore
 import com.obsidian.launcher.ui.theme.thickglass.THICK_GLASS_THEME_ID
 import com.obsidian.launcher.ui.theme.thickglass.ThickGlassPolarity
@@ -141,6 +152,27 @@ fun SettingsSheet(
     val isNotificationAccessEnabled = remember(refreshTick) { NotificationBadgeStore.isListenerEnabled(context) }
     val isIgnoringBattery = remember(refreshTick) { HomeRoleHelper.isIgnoringBatteryOptimizations(context) }
     val hasRefractionAccess = remember(refreshTick) { SystemWallpaperOpticalStore.hasDirectReadPermission(context) }
+    val hasLocationPermission = remember(refreshTick) { PixelCityAtmosphereStore.hasLocationPermission(context) }
+    LaunchedEffect(Unit) {
+        PixelCityAtmosphereStore.ensureLoaded(context)
+    }
+    val pixelAtmosphere by PixelCityAtmosphereStore.state.collectAsState()
+    var expandedThemeId by remember { mutableStateOf<String?>(null) }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        refreshTick++
+        if (granted) {
+            scope.launch {
+                val ok = PixelCityAtmosphereStore.refreshIfStale(context, force = true)
+                Toast.makeText(
+                    context,
+                    if (ok) "Location & weather synced" else "Location granted — waiting for fix",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { refreshTick++ }
@@ -375,171 +407,308 @@ fun SettingsSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 2.dp, bottom = 6.dp),
+                            .padding(top = 2.dp, bottom = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Launcher Theme",
+                            text = "Launcher Themes",
                             color = activeTheme.surfaces.settingsTextPrimary,
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Medium
                         )
                         ThemeRegistry.allThemes.forEach { themeSpec ->
-                            LauncherThemeOptionRow(
-                                themeSpec = themeSpec,
-                                selected = activeTheme.id == themeSpec.id,
-                                onClick = {
-                                    settingsRepository.update { it.copy(activeThemeId = themeSpec.id) }
-                                    iconResolver.invalidateMemoryCache()
+                            val isActive = activeTheme.id == themeSpec.id
+                            val isExpanded = expandedThemeId == themeSpec.id
+                            val summaryText = when (themeSpec.id) {
+                                THICK_GLASS_THEME_ID -> {
+                                    val frostLabel = when {
+                                        settings.themeGlassFrost <= 0.02f -> "Clear"
+                                        settings.themeGlassFrost >= 0.98f -> "Frosted"
+                                        else -> "${(settings.themeGlassFrost * 100f).roundToInt()}% Frost"
+                                    }
+                                    "$frostLabel · ${ThickGlassPolarity.fromId(settings.themeGlassPolarity).label} Tone"
                                 }
-                            )
-                        }
-                        if (activeTheme.id == THICK_GLASS_THEME_ID) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            SettingsSliderRow(
-                                title = "Glass Frost",
-                                value = settings.themeGlassFrost,
-                                valueRange = 0f..1f,
-                                valueLabel = when {
-                                    settings.themeGlassFrost <= 0.02f -> "Clear"
-                                    settings.themeGlassFrost >= 0.98f -> "Frosted"
-                                    else -> "${(settings.themeGlassFrost * 100f).roundToInt()}%"
-                                },
-                                onValueChange = { v ->
-                                    val snapped = ((v * 20f).roundToInt() / 20f).coerceIn(0f, 1f)
-                                    if (snapped != settings.themeGlassFrost) {
-                                        settingsRepository.update { it.copy(themeGlassFrost = snapped) }
+                                PIXEL_CITY_THEME_ID -> {
+                                    val timeLbl = PixelCityTimeOfDay.fromId(settings.themePixelTime).label
+                                    val wxLbl = PixelCityWeather.fromId(settings.themePixelWeather).label
+                                    val chLbl = PixelCityChrome.fromId(settings.themePixelChrome).label
+                                    "$timeLbl Sky · $wxLbl · $chLbl"
+                                }
+                                else -> {
+                                    val packLabel = effectiveActivePack?.let { pkg ->
+                                        iconPacks.firstOrNull { it.packageName == pkg }?.label ?: "Custom Pack"
+                                    } ?: "System Default"
+                                    if (effectiveActivePack == null && settings.materialYouMonochrome) {
+                                        "$packLabel · Mono"
+                                    } else {
+                                        packLabel
                                     }
                                 }
-                            )
-                            SettingsSegmentRow(
-                                title = "Glass Tone",
-                                options = ThickGlassPolarity.entries.toList(),
-                                selected = ThickGlassPolarity.fromId(settings.themeGlassPolarity),
-                                labelFor = { it.label },
-                                onSelect = { p -> settingsRepository.update { it.copy(themeGlassPolarity = p.id) } }
-                            )
-                            SetupChecklistRow(
-                                title = "Live Glass Refraction",
-                                subtitle = if (hasRefractionAccess) {
-                                    "Active — refracting & blurring your live ColorOS wallpaper"
-                                } else {
-                                    "Allow file & photo access once so Thick Glass refracts & blurs any ColorOS wallpaper automatically"
+                            }
+                            LauncherThemeConfigCard(
+                                themeSpec = themeSpec,
+                                summary = summaryText,
+                                selected = isActive,
+                                expanded = isExpanded,
+                                onActivate = {
+                                    settingsRepository.update { it.copy(activeThemeId = themeSpec.id) }
+                                    iconResolver.invalidateMemoryCache()
                                 },
-                                isComplete = hasRefractionAccess,
-                                actionLabel = if (hasRefractionAccess) "Active" else "Enable",
-                                onActionClick = {
-                                    val hasMedia = ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.READ_MEDIA_IMAGES
-                                    ) == PackageManager.PERMISSION_GRANTED
-                                    when {
-                                        hasRefractionAccess -> {
-                                            SystemWallpaperOpticalStore.syncRevision.intValue++
-                                            Toast.makeText(context, "Refraction synced", Toast.LENGTH_SHORT).show()
-                                        }
-                                        !hasMedia -> mediaPermissionLauncher.launch(Manifest.permission.READ_MEDIA_IMAGES)
-                                        !Environment.isExternalStorageManager() -> {
-                                            val appAllFiles = Intent(
-                                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                                Uri.parse("package:${context.packageName}")
-                                            )
-                                            runCatching { context.startActivity(appAllFiles) }.onFailure {
+                                onToggleExpand = {
+                                    expandedThemeId = if (isExpanded) null else themeSpec.id
+                                }
+                            ) {
+                                when (themeSpec.id) {
+                                    THICK_GLASS_THEME_ID -> {
+                                        SettingsSliderRow(
+                                            title = "Glass Frost",
+                                            value = settings.themeGlassFrost,
+                                            valueRange = 0f..1f,
+                                            valueLabel = when {
+                                                settings.themeGlassFrost <= 0.02f -> "Clear"
+                                                settings.themeGlassFrost >= 0.98f -> "Frosted"
+                                                else -> "${(settings.themeGlassFrost * 100f).roundToInt()}%"
+                                            },
+                                            onValueChange = { v ->
+                                                val snapped = ((v * 20f).roundToInt() / 20f).coerceIn(0f, 1f)
+                                                if (snapped != settings.themeGlassFrost) {
+                                                    settingsRepository.update { it.copy(themeGlassFrost = snapped) }
+                                                }
+                                            }
+                                        )
+                                        SettingsSegmentRow(
+                                            title = "Glass Tone",
+                                            options = ThickGlassPolarity.entries.toList(),
+                                            selected = ThickGlassPolarity.fromId(settings.themeGlassPolarity),
+                                            labelFor = { it.label },
+                                            onSelect = { p -> settingsRepository.update { it.copy(themeGlassPolarity = p.id) } }
+                                        )
+                                        SetupChecklistRow(
+                                            title = "Live Glass Refraction",
+                                            subtitle = if (hasRefractionAccess) {
+                                                "Active — refracting & blurring your live ColorOS wallpaper"
+                                            } else {
+                                                "Allow file & photo access once so Thick Glass refracts & blurs any ColorOS wallpaper automatically"
+                                            },
+                                            isComplete = hasRefractionAccess,
+                                            actionLabel = if (hasRefractionAccess) "Active" else "Enable",
+                                            onActionClick = {
+                                                val hasMedia = ContextCompat.checkSelfPermission(
+                                                    context,
+                                                    Manifest.permission.READ_MEDIA_IMAGES
+                                                ) == PackageManager.PERMISSION_GRANTED
+                                                when {
+                                                    hasRefractionAccess -> {
+                                                        SystemWallpaperOpticalStore.syncRevision.intValue++
+                                                        Toast.makeText(context, "Refraction synced", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    !hasMedia -> mediaPermissionLauncher.launch(Manifest.permission.READ_MEDIA_IMAGES)
+                                                    !Environment.isExternalStorageManager() -> {
+                                                        val appAllFiles = Intent(
+                                                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                                            Uri.parse("package:${context.packageName}")
+                                                        )
+                                                        runCatching { context.startActivity(appAllFiles) }.onFailure {
+                                                            runCatching {
+                                                                context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        )
+                                        SetupChecklistRow(
+                                            title = "System Wallpaper",
+                                            subtitle = "Set any 4K image as your ColorOS & Obsidian wallpaper",
+                                            isComplete = true,
+                                            actionLabel = "Set Image",
+                                            onActionClick = {
                                                 runCatching {
-                                                    context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                                                    systemWallpaperPickerLauncher.launch(arrayOf("image/*"))
+                                                }.onFailure {
+                                                    val chooser = Intent.createChooser(
+                                                        Intent(Intent.ACTION_SET_WALLPAPER),
+                                                        "Choose Wallpaper"
+                                                    )
+                                                    runCatching { context.startActivity(chooser) }
+                                                }
+                                            }
+                                        )
+                                        SetupChecklistRow(
+                                            title = "Recents Icon Sync",
+                                            subtitle = "Select 'Obsidian Thick Glass' in ColorOS Icon Settings to match Recents.",
+                                            isComplete = false,
+                                            actionLabel = "Icon Settings",
+                                            onActionClick = {
+                                                val intent = Intent(Settings.ACTION_DISPLAY_SETTINGS)
+                                                runCatching { context.startActivity(intent) }.onFailure {
+                                                    runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                                                }
+                                            }
+                                        )
+                                    }
+
+                                    PIXEL_CITY_THEME_ID -> {
+                                        val atm = pixelAtmosphere
+                                        val locSubtitle = when {
+                                            !hasLocationPermission ->
+                                                "Allow approximate location for real sunrise/sunset & live local weather"
+                                            atm != null -> {
+                                                val tempPart = atm.temperatureC?.let { "${it}°C · " } ?: ""
+                                                val rise = PixelCityAtmosphereStore.formatMinutes12h(atm.sunriseMin)
+                                                val set = PixelCityAtmosphereStore.formatMinutes12h(atm.sunsetMin)
+                                                "Live · $tempPart${atm.weather.label} · $rise–$set"
+                                            }
+                                            else -> "Waiting for location fix — tap Sync"
+                                        }
+                                        SetupChecklistRow(
+                                            title = "Location Sync",
+                                            subtitle = locSubtitle,
+                                            isComplete = hasLocationPermission && atm != null,
+                                            actionLabel = if (hasLocationPermission) "Sync" else "Enable",
+                                            onActionClick = {
+                                                if (!hasLocationPermission) {
+                                                    locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                                } else {
+                                                    scope.launch {
+                                                        val ok = PixelCityAtmosphereStore.refreshIfStale(context, force = true)
+                                                        Toast.makeText(
+                                                            context,
+                                                            if (ok) "Sky & weather updated" else "Could not refresh right now",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                }
+                                            }
+                                        )
+                                        SettingsChipGridRow(
+                                            title = "Time of Day",
+                                            options = PixelCityTimeOfDay.entries.toList(),
+                                            selected = PixelCityTimeOfDay.fromId(settings.themePixelTime),
+                                            labelFor = { it.label },
+                                            onSelect = { t -> settingsRepository.update { it.copy(themePixelTime = t.id) } }
+                                        )
+                                        SettingsChipGridRow(
+                                            title = "Weather",
+                                            options = PixelCityWeather.entries.toList(),
+                                            selected = PixelCityWeather.fromId(settings.themePixelWeather),
+                                            labelFor = { it.label },
+                                            onSelect = { w -> settingsRepository.update { it.copy(themePixelWeather = w.id) } }
+                                        )
+                                        val todayCal = remember { java.util.Calendar.getInstance() }
+                                        val activeHolidayToday = PixelCityHoliday.fromId(settings.themePixelHoliday)
+                                            .resolveEffective(
+                                                todayCal.get(java.util.Calendar.MONTH) + 1,
+                                                todayCal.get(java.util.Calendar.DAY_OF_MONTH)
+                                            )
+                                        if (activeHolidayToday == PixelCityHoliday.CHRISTMAS) {
+                                            Text(
+                                                text = "Christmas adds cozy snowfall on Clear & Cloudy days",
+                                                color = activeTheme.surfaces.settingsTextSecondary,
+                                                fontSize = 11.5.sp,
+                                                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        SettingsSegmentRow(
+                                            title = "Shelf Chrome",
+                                            options = PixelCityChrome.entries.toList(),
+                                            selected = PixelCityChrome.fromId(settings.themePixelChrome),
+                                            labelFor = { it.label },
+                                            onSelect = { c -> settingsRepository.update { it.copy(themePixelChrome = c.id) } }
+                                        )
+                                        val activeTodoMode = PixelCityTodoMode.fromId(settings.themePixelTodoMode)
+                                        SettingsSegmentRow(
+                                            title = "To-Do Display",
+                                            options = PixelCityTodoMode.entries.toList(),
+                                            selected = activeTodoMode,
+                                            labelFor = { it.label },
+                                            onSelect = { m -> settingsRepository.update { it.copy(themePixelTodoMode = m.id) } }
+                                        )
+                                        if (activeTodoMode.showQuestLog) {
+                                            SettingsSliderRow(
+                                                title = "Quest Log Opacity",
+                                                value = settings.themePixelQuestOpacity,
+                                                valueRange = 0f..1f,
+                                                valueLabel = when {
+                                                    settings.themePixelQuestOpacity <= 0.02f -> "Clear"
+                                                    settings.themePixelQuestOpacity >= 0.98f -> "Solid"
+                                                    else -> "${(settings.themePixelQuestOpacity * 100f).roundToInt()}%"
+                                                },
+                                                onValueChange = { v ->
+                                                    val snapped = ((v * 20f).roundToInt() / 20f).coerceIn(0f, 1f)
+                                                    if (snapped != settings.themePixelQuestOpacity) {
+                                                        settingsRepository.update { it.copy(themePixelQuestOpacity = snapped) }
+                                                    }
+                                                }
+                                            )
+                                        }
+                                        SettingsSegmentRow(
+                                            title = "Holiday Theme",
+                                            options = PixelCityHoliday.entries.toList(),
+                                            selected = PixelCityHoliday.fromId(settings.themePixelHoliday),
+                                            labelFor = { it.label },
+                                            onSelect = { h -> settingsRepository.update { it.copy(themePixelHoliday = h.id) } }
+                                        )
+                                    }
+
+                                    else -> {
+                                        SettingsToggleRow(
+                                            title = "Material You Monochrome",
+                                            subtitle = if (effectiveActivePack != null) {
+                                                "Disabled while third-party icon pack is active"
+                                            } else {
+                                                "Use adaptive monochrome icon layer when supported"
+                                            },
+                                            checked = settings.materialYouMonochrome,
+                                            enabled = effectiveActivePack == null,
+                                            onCheckedChange = { checked ->
+                                                settingsRepository.update { it.copy(materialYouMonochrome = checked) }
+                                                iconResolver.invalidateMemoryCache()
+                                            }
+                                        )
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 4.dp, bottom = 2.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "Installed Icon Pack",
+                                                color = activeTheme.surfaces.settingsTextPrimary,
+                                                fontSize = 14.5.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            IconPackOptionRow(
+                                                label = "System Default",
+                                                subtitle = "Native adaptive & launcher icons",
+                                                selected = effectiveActivePack == null,
+                                                onClick = {
+                                                    settingsRepository.update { it.copy(activeIconPack = null) }
+                                                    iconResolver.invalidateMemoryCache()
+                                                }
+                                            )
+                                            if (iconPacks.isEmpty()) {
+                                                Text(
+                                                    text = "No third-party icon packs detected",
+                                                    color = activeTheme.surfaces.settingsTextSecondary,
+                                                    fontSize = 12.sp,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                )
+                                            } else {
+                                                iconPacks.forEach { pack ->
+                                                    IconPackOptionRow(
+                                                        label = pack.label,
+                                                        subtitle = pack.packageName,
+                                                        selected = effectiveActivePack == pack.packageName,
+                                                        onClick = {
+                                                            settingsRepository.update { it.copy(activeIconPack = pack.packageName) }
+                                                            iconResolver.invalidateMemoryCache()
+                                                        }
+                                                    )
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            )
-                            SetupChecklistRow(
-                                title = "System Wallpaper",
-                                subtitle = "Set any 4K image as your ColorOS & Obsidian wallpaper",
-                                isComplete = true,
-                                actionLabel = "Set Image",
-                                onActionClick = {
-                                    runCatching {
-                                        systemWallpaperPickerLauncher.launch(arrayOf("image/*"))
-                                    }.onFailure {
-                                        val chooser = Intent.createChooser(
-                                            Intent(Intent.ACTION_SET_WALLPAPER),
-                                            "Choose Wallpaper"
-                                        )
-                                        runCatching { context.startActivity(chooser) }
-                                    }
-                                }
-                            )
-                        }
-                    }
-
-                    if (activeTheme.icons.overridesUserIconPack) {
-                        SetupChecklistRow(
-                            title = "Recents Icon Sync",
-                            subtitle = "ColorOS Recents uses the system icon pack — select 'Obsidian Thick Glass' in ColorOS Icon Settings to match.",
-                            isComplete = false,
-                            actionLabel = "Icon Settings",
-                            onActionClick = {
-                                val intent = Intent(Settings.ACTION_DISPLAY_SETTINGS)
-                                runCatching { context.startActivity(intent) }.onFailure {
-                                    runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                                }
-                            }
-                        )
-                    } else {
-                        SettingsToggleRow(
-                            title = "Material You Monochrome",
-                            subtitle = if (effectiveActivePack != null) {
-                                "Disabled while third-party icon pack is active"
-                            } else {
-                                "Use adaptive monochrome icon layer when supported"
-                            },
-                            checked = settings.materialYouMonochrome,
-                            enabled = effectiveActivePack == null,
-                            onCheckedChange = { checked ->
-                                settingsRepository.update { it.copy(materialYouMonochrome = checked) }
-                                iconResolver.invalidateMemoryCache()
-                            }
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp, bottom = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Installed Icon Pack",
-                                color = activeTheme.surfaces.settingsTextPrimary,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            IconPackOptionRow(
-                                label = "System Default",
-                                subtitle = "Native adaptive & launcher icons",
-                                selected = effectiveActivePack == null,
-                                onClick = {
-                                    settingsRepository.update { it.copy(activeIconPack = null) }
-                                    iconResolver.invalidateMemoryCache()
-                                }
-                            )
-                            if (iconPacks.isEmpty()) {
-                                Text(
-                                    text = "No third-party icon packs detected",
-                                    color = activeTheme.surfaces.settingsTextSecondary,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                )
-                            } else {
-                                iconPacks.forEach { pack ->
-                                    IconPackOptionRow(
-                                        label = pack.label,
-                                        subtitle = pack.packageName,
-                                        selected = effectiveActivePack == pack.packageName,
-                                        onClick = {
-                                            settingsRepository.update { it.copy(activeIconPack = pack.packageName) }
-                                            iconResolver.invalidateMemoryCache()
-                                        }
-                                    )
                                 }
                             }
                         }
@@ -967,8 +1136,8 @@ private fun ObsidianSwitch(
                     when {
                         checked && enabled -> palette.onAccent
                         checked -> palette.onAccent.copy(alpha = 0.6f)
-                        enabled -> if (surfaces.isLightGlass) Color.White else palette.accentDeep
-                        else -> (if (surfaces.isLightGlass) Color.White else palette.accentDeep).copy(alpha = 0.5f)
+                        enabled -> if (surfaces.isLightGlass) Color.White else Color(0xFFB8C2D8)
+                        else -> (if (surfaces.isLightGlass) Color.White else Color(0xFFB8C2D8)).copy(alpha = 0.45f)
                     }
                 )
         )
@@ -988,7 +1157,9 @@ private fun <T> SettingsSegmentRow(
     val theme = LocalLauncherTheme.current
     val palette = theme.palette
     val surfaces = theme.surfaces
-    val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
+    val rawIndex = options.indexOf(selected)
+    val hasSelection = rawIndex >= 0
+    val selectedIndex = rawIndex.coerceAtLeast(0)
     val animatedIndexState = animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
@@ -1009,23 +1180,25 @@ private fun <T> SettingsSegmentRow(
             val segWidthDp = maxWidth / pillCount
             val segWidthPx = with(density) { segWidthDp.toPx() }
 
-            Box(
-                modifier = Modifier
-                    .width(segWidthDp)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        translationX = animatedIndexState.value * segWidthPx
-                    }
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                palette.accent,
-                                palette.accentDeep
+            if (hasSelection) {
+                Box(
+                    modifier = Modifier
+                        .width(segWidthDp)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            translationX = animatedIndexState.value * segWidthPx
+                        }
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    palette.accent,
+                                    palette.accentDeep
+                                )
                             )
                         )
-                    )
-            )
+                )
+            }
 
             Row(modifier = Modifier.fillMaxSize()) {
                 options.forEach { option ->
@@ -1150,93 +1323,263 @@ private fun SettingsSliderRow(
 }
 
 @Composable
-private fun LauncherThemeOptionRow(
+private fun <T> SettingsChipGridRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    labelFor: (T) -> String,
+    onSelect: (T) -> Unit,
+    columns: Int = 3
+) {
+    val theme = LocalLauncherTheme.current
+    val palette = theme.palette
+    val surfaces = theme.surfaces
+    val rows = remember(options, columns) { options.chunked(columns.coerceAtLeast(1)) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+    ) {
+        Text(
+            text = title,
+            color = surfaces.settingsTextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            rows.forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowItems.forEach { option ->
+                        val isSelected = option == selected
+                        val chipShape = RoundedCornerShape(999.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .clip(chipShape)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.background(
+                                            Brush.verticalGradient(
+                                                listOf(palette.accent, palette.accentDeep)
+                                            )
+                                        )
+                                    } else {
+                                        Modifier
+                                            .background(surfaces.settingsControlTrackBg)
+                                            .border(0.75.dp, surfaces.settingsControlTrackBorder, chipShape)
+                                    }
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Tab
+                                ) { onSelect(option) }
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = labelFor(option),
+                                color = if (isSelected) palette.onAccent else surfaces.settingsTextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    repeat((columns - rowItems.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LauncherThemeConfigCard(
     themeSpec: LauncherThemeSpec,
+    summary: String,
     selected: Boolean,
-    onClick: () -> Unit
+    expanded: Boolean,
+    onActivate: () -> Unit,
+    onToggleExpand: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
 ) {
     val theme = LocalLauncherTheme.current
     val palette = theme.palette
     val surfaces = theme.surfaces
     val shape = RoundedCornerShape(16.dp)
-    Row(
+    val chevronRot by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "themeChevronRot"
+    )
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 58.dp)
             .clip(shape)
             .background(if (selected) surfaces.settingsRowSelectedBg else surfaces.settingsRowBg)
             .then(
                 if (selected) {
-                    Modifier.border(0.9.dp, palette.accentBorder, shape)
+                    Modifier.border(0.95.dp, palette.accentBorder, shape)
                 } else {
                     Modifier.border(0.65.dp, surfaces.settingsOutlineSubtle.copy(alpha = 0.55f), shape)
                 }
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 4-color preview swatch pill
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .border(0.75.dp, surfaces.settingsOutlineSubtle, RoundedCornerShape(10.dp))
-                .background(if (surfaces.isLightGlass) Color(0x1818181B) else Color(0x22000000))
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxWidth()
+                .heightIn(min = 62.dp)
+                .clickable {
+                    if (selected) onToggleExpand() else onActivate()
+                }
+                .padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            themeSpec.previewSwatches.take(4).forEach { swatch ->
-                Box(
-                    modifier = Modifier
-                        .width(10.dp)
-                        .height(26.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(swatch)
+            // 4-color preview swatch pill
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(0.75.dp, surfaces.settingsOutlineSubtle, RoundedCornerShape(10.dp))
+                    .background(if (surfaces.isLightGlass) Color(0x1818181B) else Color(0x22000000))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                themeSpec.previewSwatches.take(4).forEach { swatch ->
+                    Box(
+                        modifier = Modifier
+                            .width(9.dp)
+                            .height(26.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(swatch)
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = themeSpec.name,
+                    color = surfaces.settingsTextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = summary,
+                    color = surfaces.settingsTextSecondary,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-        }
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = themeSpec.name,
-                color = surfaces.settingsTextPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = themeSpec.tagline,
-                color = surfaces.settingsTextSecondary,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        if (selected) {
+            // Expand/configure toggle — always works even when theme is inactive
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
-                    .background(palette.accent),
+                    .background(surfaces.settingsControlTrackBg)
+                    .border(0.65.dp, surfaces.settingsControlTrackBorder, CircleShape)
+                    .clickable(onClick = onToggleExpand),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = LauncherIcons.Check,
-                    contentDescription = "Selected theme",
-                    tint = palette.onAccent,
-                    modifier = Modifier.size(13.dp)
+                    imageVector = LauncherIcons.ChevronDown,
+                    contentDescription = if (expanded) "Collapse theme settings" else "Expand theme settings",
+                    tint = surfaces.settingsTextPrimary,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .graphicsLayer { rotationZ = chevronRot }
                 )
             }
-        } else {
-            Box(
+
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LauncherIcons.Check,
+                        contentDescription = "Active theme",
+                        tint = palette.onAccent,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .border(1.25.dp, surfaces.settingsOutlineSubtle, CircleShape)
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(animationSpec = tween(durationMillis = 200)),
+            exit = shrinkVertically(animationSpec = tween(durationMillis = 160))
+        ) {
+            Column(
                 modifier = Modifier
-                    .size(20.dp)
-                    .border(1.25.dp, surfaces.settingsOutlineSubtle, CircleShape)
-            )
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(0.75.dp)
+                        .background(surfaces.settingsOutlineSubtle.copy(alpha = 0.45f))
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                if (!selected) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Viewing inactive theme",
+                            color = surfaces.settingsTextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(palette.accent)
+                                .clickable(onClick = onActivate)
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Activate",
+                                color = palette.onAccent,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+                content()
+            }
         }
     }
 }

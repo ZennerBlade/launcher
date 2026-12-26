@@ -52,6 +52,9 @@ class InstalledAppsRepository(context: Context) {
     private val _packageRemovedEvents = MutableSharedFlow<Pair<String, Long>>(extraBufferCapacity = 16)
     val packageRemovedEvents: SharedFlow<Pair<String, Long>> = _packageRemovedEvents.asSharedFlow()
 
+    private val _packageAddedEvents = MutableSharedFlow<Pair<String, Long>>(extraBufferCapacity = 16)
+    val packageAddedEvents: SharedFlow<Pair<String, Long>> = _packageAddedEvents.asSharedFlow()
+
     private val userHandlesBySerial = ConcurrentHashMap<Long, UserHandle>()
     private val refreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -65,6 +68,8 @@ class InstalledAppsRepository(context: Context) {
 
         override fun onPackageAdded(packageName: String, user: UserHandle) {
             WidgetCatalogCache.invalidate()
+            val serial = userManager?.getSerialNumberForUser(user) ?: 0L
+            _packageAddedEvents.tryEmit(packageName to serial)
             refreshApps()
         }
 
@@ -75,6 +80,10 @@ class InstalledAppsRepository(context: Context) {
 
         override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
             WidgetCatalogCache.invalidate()
+            if (!replacing) {
+                val serial = userManager?.getSerialNumberForUser(user) ?: 0L
+                packageNames.forEach { _packageAddedEvents.tryEmit(it to serial) }
+            }
             refreshApps()
         }
 
@@ -148,21 +157,85 @@ class InstalledAppsRepository(context: Context) {
         _allApps.value = result
     }
 
+    fun queryLaunchableEntriesForPackage(packageName: String, userSerial: Long): List<AppEntry> {
+        val ownPkg = appContext.packageName
+        if (packageName == ownPkg) return emptyList()
+        val profile = userForSerial(userSerial)
+        val activities = runCatching { launcherApps?.getActivityList(packageName, profile) }.getOrNull().orEmpty()
+        if (activities.isEmpty()) return emptyList()
+        val versionCode = runCatching {
+            packageManager.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(0)
+            ).longVersionCode
+        }.getOrDefault(0L)
+        return activities.map { info ->
+            val comp = info.componentName
+            val label = info.label?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: comp.packageName
+            val first = label.firstOrNull()?.uppercaseChar() ?: '#'
+            val sortLetter = if (first in 'A'..'Z') first else '#'
+            AppEntry(
+                key = ComponentKey(comp.packageName, comp.className, userSerial),
+                label = label,
+                sortLetter = sortLetter,
+                versionCode = versionCode,
+                userHandle = profile
+            )
+        }
+    }
+
     fun userForSerial(serial: Long): UserHandle =
         userHandlesBySerial[serial] ?: android.os.Process.myUserHandle()
 
     fun launchApp(key: ComponentKey, sourceBounds: Rect? = null): Boolean {
         val user = userForSerial(key.userSerial)
-        return runCatching {
+        val directOk = runCatching {
             launcherApps?.startMainActivity(key.toComponentName(), user, sourceBounds, null)
+            true
+        }.getOrDefault(false)
+        if (directOk) return true
+
+        // Fallback for dynamic launcher aliases (e.g., Domino's swapping Default <-> Christmas alias)
+        val activeComp = _allApps.value
+            .firstOrNull { it.key.packageName == key.packageName && it.key.userSerial == key.userSerial }
+            ?.key?.toComponentName()
+            ?: runCatching {
+                launcherApps?.getActivityList(key.packageName, user)?.firstOrNull()?.componentName
+            }.getOrNull()
+        if (activeComp != null && activeComp != key.toComponentName()) {
+            val aliasOk = runCatching {
+                launcherApps?.startMainActivity(activeComp, user, sourceBounds, null)
+                true
+            }.getOrDefault(false)
+            if (aliasOk) return true
+        }
+
+        return runCatching {
+            val intent = appContext.packageManager.getLaunchIntentForPackage(key.packageName) ?: return false
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(intent)
             true
         }.getOrDefault(false)
     }
 
     fun openAppInfo(key: ComponentKey) {
         val user = userForSerial(key.userSerial)
-        runCatching {
+        val ok = runCatching {
             launcherApps?.startAppDetailsActivity(key.toComponentName(), user, null, null)
+            true
+        }.getOrDefault(false)
+        if (!ok) {
+            val activeComp = _allApps.value
+                .firstOrNull { it.key.packageName == key.packageName && it.key.userSerial == key.userSerial }
+                ?.key?.toComponentName()
+                ?: runCatching {
+                    launcherApps?.getActivityList(key.packageName, user)?.firstOrNull()?.componentName
+                }.getOrNull()
+            if (activeComp != null) {
+                runCatching {
+                    launcherApps?.startAppDetailsActivity(activeComp, user, null, null)
+                }
+            }
         }
     }
 

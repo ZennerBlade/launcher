@@ -22,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -41,10 +44,14 @@ import androidx.compose.ui.unit.sp
 import com.obsidian.launcher.ui.components.thickMoldedGlass
 import com.obsidian.launcher.ui.glass.LiquidGlassSurface
 import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityFontFamily
 import kotlin.math.PI
 import kotlin.math.sin
 
 private val PillShape = RoundedCornerShape(999.dp)
+private val PixelDeckShape = RoundedCornerShape(8.dp)
+private val PixelKeycapShape = RoundedCornerShape(6.dp)
+private val PixelCountShape = RoundedCornerShape(4.dp)
 
 /**
  * Water-drop Liquid Glass capsule switcher between Remaining (index 0) and All Apps (index 1).
@@ -64,8 +71,13 @@ fun DrawerTabSwitcher(
 ) {
     val density = LocalDensity.current
     val surfaces = LocalLauncherTheme.current.surfaces
-    val lensBrush = remember(surfaces.drawerTabLensTop, surfaces.drawerTabLensBottom) {
-        Brush.verticalGradient(listOf(surfaces.drawerTabLensTop, surfaces.drawerTabLensBottom))
+    val usePixelChrome = surfaces.usePixelChrome
+    val lensBrush = remember(surfaces.drawerTabLensTop, surfaces.drawerTabLensBottom, usePixelChrome) {
+        if (usePixelChrome) {
+            Brush.verticalGradient(listOf(Color(0xFF1F2D54), Color(0xFF131C36)))
+        } else {
+            Brush.verticalGradient(listOf(surfaces.drawerTabLensTop, surfaces.drawerTabLensBottom))
+        }
     }
     val selectedIndex by remember {
         derivedStateOf { if (pagerProgressProvider() >= 0.5f) 1 else 0 }
@@ -81,7 +93,8 @@ fun DrawerTabSwitcher(
             val pillWidthDp = maxWidth / 2f
             val pillWidthPx = trackWidthPx / 2f
 
-            // Sliding translucent frosted selection lens
+            // Sliding translucent frosted selection lens (or beveled twilight-indigo pixel keycap)
+            val selectorShape = if (usePixelChrome) PixelKeycapShape else PillShape
             Box(
                 modifier = Modifier
                     .width(pillWidthDp)
@@ -93,24 +106,37 @@ fun DrawerTabSwitcher(
                         scaleY = 1.0f - 0.03f * sin(PI.toFloat() * f)
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                     }
-                    .clip(PillShape)
+                    .clip(selectorShape)
                     .background(lensBrush)
                     .then(
-                        if (surfaces.useThickMoldedGlass) {
-                            Modifier.border(
-                                width = 0.75.dp,
-                                color = if (surfaces.isLightGlass) Color(0xCCFFFFFF) else Color(0x52FFFFFF),
-                                shape = PillShape
-                            )
-                        } else {
-                            Modifier
+                        when {
+                            usePixelChrome -> {
+                                Modifier
+                                    .border(1.25.dp, Color(0xFFF2BA5A), selectorShape)
+                                    .drawWithContent {
+                                        drawContent()
+                                        drawRect(
+                                            color = Color(0x55FFF4DC),
+                                            topLeft = Offset(3.dp.toPx(), 1.5.dp.toPx()),
+                                            size = Size((size.width - 6.dp.toPx()).coerceAtLeast(0f), 1.dp.toPx())
+                                        )
+                                    }
+                            }
+                            surfaces.useThickMoldedGlass -> {
+                                Modifier.border(
+                                    width = 0.75.dp,
+                                    color = if (surfaces.isLightGlass) Color(0xCCFFFFFF) else Color(0x52FFFFFF),
+                                    shape = PillShape
+                                )
+                            }
+                            else -> Modifier
                         }
                     )
             )
 
             Row(modifier = Modifier.fillMaxSize()) {
                 TabOption(
-                    label = "Remaining",
+                    label = if (usePixelChrome) "REMAINING" else "Remaining",
                     count = remainingCount,
                     isSelected = selectedIndex == 0,
                     onClick = { onSelectTab(0) },
@@ -119,7 +145,7 @@ fun DrawerTabSwitcher(
                         .fillMaxHeight()
                 )
                 TabOption(
-                    label = "All Apps",
+                    label = if (usePixelChrome) "ALL APPS" else "All Apps",
                     count = allCount,
                     isSelected = selectedIndex == 1,
                     onClick = { onSelectTab(1) },
@@ -135,7 +161,20 @@ fun DrawerTabSwitcher(
         modifier = modifier.height(48.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (surfaces.useThickMoldedGlass) {
+        if (usePixelChrome) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 2.dp)
+                    .clip(PixelDeckShape)
+                    .background(Color(0xFF090E1D))
+                    .border(1.5.dp, Color(0xFF070A14), PixelDeckShape)
+                    .padding(1.dp)
+                    .border(1.dp, Color(0x42A8BEF5), PixelDeckShape)
+            ) {
+                innerSwitcherContent()
+            }
+        } else if (surfaces.useThickMoldedGlass) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -183,26 +222,27 @@ private fun TabOption(
     modifier: Modifier = Modifier
 ) {
     val surfaces = LocalLauncherTheme.current.surfaces
+    val usePixelChrome = surfaces.usePixelChrome
     val weight = if (isSelected) 1f else 0f
-    val inkColor = if (surfaces.useThickMoldedGlass) {
-        lerp(surfaces.drawerTextSecondary, surfaces.drawerTextPrimary, weight)
-    } else {
-        lerp(Color(0x80FFFFFF), Color(0xFFF5F5F7), weight)
+    val inkColor = when {
+        usePixelChrome -> if (isSelected) Color(0xFFFFD98A) else Color(0xFF8E9DC7)
+        surfaces.useThickMoldedGlass -> lerp(surfaces.drawerTextSecondary, surfaces.drawerTextPrimary, weight)
+        else -> lerp(Color(0x80FFFFFF), Color(0xFFF5F5F7), weight)
     }
-    val countColor = if (surfaces.useThickMoldedGlass) {
-        lerp(
+    val countColor = when {
+        usePixelChrome -> if (isSelected) Color(0xFFFFF4DC) else Color(0xFF9AA8CC)
+        surfaces.useThickMoldedGlass -> lerp(
             surfaces.drawerTextSecondary.copy(alpha = 0.72f),
             surfaces.drawerTextPrimary.copy(alpha = 0.78f),
             weight
         )
-    } else {
-        lerp(Color(0x47FFFFFF), Color(0xB3F2F2F5), weight)
+        else -> lerp(Color(0x47FFFFFF), Color(0xB3F2F2F5), weight)
     }
     val interactionSource = remember { MutableInteractionSource() }
 
     Row(
         modifier = modifier
-            .clip(PillShape)
+            .clip(if (usePixelChrome) PixelKeycapShape else PillShape)
             .semantics { selected = isSelected }
             .clickable(
                 interactionSource = interactionSource,
@@ -210,28 +250,56 @@ private fun TabOption(
                 role = Role.Tab,
                 onClick = onClick
             )
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            .padding(horizontal = if (usePixelChrome) 6.dp else 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (usePixelChrome) 5.dp else 6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
             color = inkColor,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.15).sp,
+            fontFamily = if (usePixelChrome) PixelCityFontFamily else null,
+            fontSize = if (usePixelChrome) 10.5.sp else 13.5.sp,
+            fontWeight = if (usePixelChrome) FontWeight.Normal else FontWeight.SemiBold,
+            letterSpacing = if (usePixelChrome) 0.sp else (-0.15).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
-            text = count.toString(),
-            color = countColor,
-            style = TextStyle(
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                fontFeatureSettings = "tnum"
-            ),
-            maxLines = 1
-        )
+        if (usePixelChrome) {
+            Box(
+                modifier = Modifier
+                    .clip(PixelCountShape)
+                    .background(Color(0xFF0B1124))
+                    .border(
+                        width = 1.dp,
+                        color = if (isSelected) Color(0xFFF2BA5A) else Color(0x38A8BEF5),
+                        shape = PixelCountShape
+                    )
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = count.toString(),
+                    color = countColor,
+                    style = TextStyle(
+                        fontFamily = PixelCityFontFamily,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Normal,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    maxLines = 1
+                )
+            }
+        } else {
+            Text(
+                text = count.toString(),
+                color = countColor,
+                style = TextStyle(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum"
+                ),
+                maxLines = 1
+            )
+        }
     }
 }

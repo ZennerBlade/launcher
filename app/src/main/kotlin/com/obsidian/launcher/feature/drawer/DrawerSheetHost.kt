@@ -7,7 +7,9 @@ import android.graphics.Shader
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,6 +42,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,10 +57,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -101,6 +106,7 @@ import com.obsidian.launcher.ui.glass.SpotlightMenuAction
 import com.obsidian.launcher.ui.glass.SpotlightShortcutItem
 import com.obsidian.launcher.ui.glass.homeBackdropBlur
 import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityFontFamily
 import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassBackdrop
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -147,12 +153,17 @@ fun DrawerSheetHost(
     onLaunchShortcut: (SpotlightShortcutItem) -> Unit = {},
     onPinShortcutToHome: (SpotlightShortcutItem) -> Unit = {},
     isExternalDragActive: Boolean = false,
+    isDrawerDragInFlight: Boolean = false,
     sheetHeightOverridePx: Float = 0f,
     onSheetProgressDrag: (Float) -> Unit,
     onSheetDragEnd: (Float) -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
     onPlaceOnHome: (AppEntry) -> Unit,
     onAddToShelf: (AppEntry) -> Unit = {},
+    onStartAppDrag: (AppEntry, Offset) -> Unit = { _, _ -> },
+    onMoveAppDrag: (Offset, Float) -> Unit = { _, _ -> },
+    onEndAppDrag: () -> Unit = {},
+    onCancelAppDrag: () -> Unit = {},
     onAppInfo: (AppEntry) -> Unit,
     canUninstallApp: (AppEntry) -> Boolean = { false },
     onUninstallApp: (AppEntry) -> Unit = {},
@@ -359,6 +370,72 @@ fun DrawerSheetHost(
                     }
                 }
                 .background(drawerBgBrush)
+                .drawBehind {
+                    if (drawerSurfaces.usePixelChrome) {
+                        // Ultra-subtle 18dp blueprint pixel dot-matrix
+                        val step = 18.dp.toPx()
+                        val dotSize = 1.5.dp.toPx()
+                        val dotColor = Color(0x14A8BEF5)
+                        var y = step * 0.5f
+                        while (y < size.height) {
+                            var x = step * 0.5f
+                            while (x < size.width) {
+                                drawRect(dotColor, Offset(x, y), Size(dotSize, dotSize))
+                                x += step
+                            }
+                            y += step
+                        }
+                        // Quiet static pixel city skyline horizon behind search bar (0% idle cost)
+                        val horizonH = 110.dp.toPx()
+                        val baseY = size.height
+                        val towerCol = Color(0xFF0A1024)
+                        val litBlue = Color(0xFF263763)
+                        val litGold = Color(0xFF5A4522)
+                        val blocks = floatArrayOf(
+                            0.00f, 0.08f, 0.56f,
+                            0.08f, 0.16f, 0.78f,
+                            0.16f, 0.24f, 0.42f,
+                            0.24f, 0.34f, 0.88f,
+                            0.34f, 0.42f, 0.52f,
+                            0.42f, 0.52f, 0.96f,
+                            0.52f, 0.61f, 0.62f,
+                            0.61f, 0.70f, 0.82f,
+                            0.70f, 0.79f, 0.48f,
+                            0.79f, 0.89f, 0.76f,
+                            0.89f, 1.00f, 0.54f
+                        )
+                        for (i in blocks.indices step 3) {
+                            val left = blocks[i] * size.width
+                            val right = blocks[i + 1] * size.width
+                            val h = blocks[i + 2] * horizonH
+                            drawRect(towerCol, Offset(left, baseY - h), Size(right - left + 1f, h))
+                        }
+                        val winSz = 2.5.dp.toPx()
+                        val windows = floatArrayOf(
+                            0.11f, 0.62f, 0f,
+                            0.13f, 0.48f, 1f,
+                            0.27f, 0.72f, 0f,
+                            0.30f, 0.56f, 1f,
+                            0.45f, 0.82f, 0f,
+                            0.48f, 0.64f, 0f,
+                            0.46f, 0.42f, 1f,
+                            0.64f, 0.68f, 0f,
+                            0.67f, 0.50f, 1f,
+                            0.82f, 0.60f, 0f,
+                            0.85f, 0.44f, 1f,
+                            0.93f, 0.40f, 0f
+                        )
+                        for (i in windows.indices step 3) {
+                            val wx = windows[i] * size.width
+                            val wy = baseY - windows[i + 1] * horizonH
+                            drawRect(
+                                color = if (windows[i + 2] > 0.5f) litGold else litBlue,
+                                topLeft = Offset(wx, wy),
+                                size = Size(winSz, winSz)
+                            )
+                        }
+                    }
+                }
                 .then(
                     if (!isExternalDragActive) {
                         Modifier.clickable(
@@ -392,7 +469,7 @@ fun DrawerSheetHost(
 
         val shouldRecordDrawerBackdrop by remember {
             derivedStateOf {
-                !drawerSurfaces.useThickMoldedGlass ||
+                (!drawerSurfaces.useThickMoldedGlass && !drawerSurfaces.usePixelChrome) ||
                     contextTarget != null ||
                     contextMenuProgress.floatValue > 0.005f
             }
@@ -404,11 +481,18 @@ fun DrawerSheetHost(
                 .fillMaxSize()
                 .graphicsLayer {
                     val p = sheetProgressProvider().coerceIn(0f, 1f)
-                    translationY = maxTravelPx * (1f - p)
-                    alpha = ((p - 0.08f) / 0.65f).coerceIn(0f, 1f)
-                    val s = lerp(0.96f, 1f, p)
-                    scaleX = s
-                    scaleY = s
+                    if (isDrawerDragInFlight) {
+                        translationY = 0f
+                        scaleX = 1f
+                        scaleY = 1f
+                        alpha = (p / 0.6f).coerceIn(0f, 1f)
+                    } else {
+                        translationY = maxTravelPx * (1f - p)
+                        alpha = ((p - 0.08f) / 0.65f).coerceIn(0f, 1f)
+                        val s = lerp(0.96f, 1f, p)
+                        scaleX = s
+                        scaleY = s
+                    }
                 }
                 .homeBackdropBlur(
                     progressProvider = { contextMenuProgress.floatValue },
@@ -434,7 +518,7 @@ fun DrawerSheetHost(
             ) {
                 HorizontalPager(
                     state = pagerState,
-                    userScrollEnabled = activeScrubLetter == null,
+                    userScrollEnabled = activeScrubLetter == null && !isDrawerDragInFlight,
                     modifier = Modifier
                         .fillMaxSize()
                         .opticalEdgeFade(
@@ -465,6 +549,15 @@ fun DrawerSheetHost(
                         bottomPadding = bottomInsetDp + (if (settings.searchAtBottom) 88.dp else 28.dp),
                         onLaunchApp = onLaunchApp,
                         onLongPressApp = openContextForApp,
+                        isDragEnabled = !isExternalDragActive || isDrawerDragInFlight,
+                        onStartAppDrag = { app, rootPos ->
+                            contextTarget = null
+                            focusManager.clearFocus()
+                            onStartAppDrag(app, rootPos)
+                        },
+                        onMoveAppDrag = onMoveAppDrag,
+                        onEndAppDrag = onEndAppDrag,
+                        onCancelAppDrag = onCancelAppDrag,
                         onSwitchToAllApps = {
                             scope.launch { pagerState.animateScrollToPage(1) }
                         }
@@ -679,8 +772,12 @@ fun DrawerSheetHost(
                 backdropLayer = drawerBackdropLayer,
                 backdropTrigger = backdropTrigger,
                 backdropBlurRadius = 26.dp,
-                backdropOcclusionColor = if (drawerSurfaces.useThickMoldedGlass) drawerSurfaces.menuOcclusionColor else Color(0xB80A0A0E),
-                tintBrush = if (drawerSurfaces.useThickMoldedGlass) null else drawerMenuTint,
+                backdropOcclusionColor = when {
+                    drawerSurfaces.useThickMoldedGlass -> drawerSurfaces.menuOcclusionColor
+                    drawerSurfaces.usePixelChrome -> Color(0xCC060914)
+                    else -> Color(0xB80A0A0E)
+                },
+                tintBrush = if (drawerSurfaces.useThickMoldedGlass || drawerSurfaces.usePixelChrome) null else drawerMenuTint,
                 shortcuts = drawerShortcuts,
                 shortcutPermissionPrompt = if (appShortcutRepository?.hasShortcutHostPermission() == false) {
                     {
@@ -741,6 +838,11 @@ private fun DrawerGridTabPage(
     bottomPadding: Dp,
     onLaunchApp: (AppEntry) -> Unit,
     onLongPressApp: (AppEntry, LayoutCoordinates) -> Unit,
+    isDragEnabled: Boolean = true,
+    onStartAppDrag: (AppEntry, Offset) -> Unit = { _, _ -> },
+    onMoveAppDrag: (Offset, Float) -> Unit = { _, _ -> },
+    onEndAppDrag: () -> Unit = {},
+    onCancelAppDrag: () -> Unit = {},
     onSwitchToAllApps: () -> Unit
 ) {
     // Only scroll when matching app is outside the comfortable [12%, 76%] viewport band to stop scrub flicker
@@ -875,15 +977,65 @@ private fun DrawerGridTabPage(
                 ) { row ->
                     when (row) {
                         is DrawerGridRow.SectionHeader -> {
-                            Text(
-                                text = row.letter.toString(),
-                                color = LocalLauncherTheme.current.surfaces.drawerSectionHeader,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 6.dp, top = 6.dp, bottom = 2.dp)
-                            )
+                            val headerSurfaces = LocalLauncherTheme.current.surfaces
+                            if (headerSurfaces.usePixelChrome) {
+                                val badgeShape = remember { RoundedCornerShape(4.dp) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 2.dp, top = 8.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(badgeShape)
+                                            .background(Color(0xFF141E3B))
+                                            .border(1.dp, Color(0xFF070A14), badgeShape)
+                                            .padding(1.dp)
+                                            .border(1.dp, Color(0x45A8BEF5), badgeShape)
+                                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = row.letter.toString(),
+                                            color = Color(0xFFF2BA5A),
+                                            fontFamily = PixelCityFontFamily,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Normal
+                                        )
+                                    }
+                                    Canvas(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(1.dp)
+                                    ) {
+                                        val dash = 4.dp.toPx()
+                                        val gap = 3.dp.toPx()
+                                        var x = 0f
+                                        while (x < size.width) {
+                                            val frac = (x / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                            val alpha = 0.45f * (1f - frac)
+                                            drawRect(
+                                                color = Color(0xFFA8BEF5).copy(alpha = alpha),
+                                                topLeft = Offset(x, 0f),
+                                                size = Size(minOf(dash, size.width - x), size.height)
+                                            )
+                                            x += dash + gap
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = row.letter.toString(),
+                                    color = headerSurfaces.drawerSectionHeader,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 6.dp, top = 6.dp, bottom = 2.dp)
+                                )
+                            }
                         }
 
                         is DrawerGridRow.AppRow -> {
@@ -893,6 +1045,11 @@ private fun DrawerGridTabPage(
                                 iconResolver = iconResolver,
                                 onClick = { onLaunchApp(row.app) },
                                 onLongClick = { coords -> onLongPressApp(row.app, coords) },
+                                isDragEnabled = isDragEnabled,
+                                onStartDrag = { rootPos -> onStartAppDrag(row.app, rootPos) },
+                                onDragMove = onMoveAppDrag,
+                                onDragEnd = onEndAppDrag,
+                                onDragCancel = onCancelAppDrag,
                                 modifier = Modifier.graphicsLayer {
                                     val hideInBlurLayer = (isSpotlightActive && row.key in overlayVisibleKeys) ||
                                         row.app.key == hiddenContextKey
@@ -940,8 +1097,9 @@ private fun DrawerEmptyState(
                 else -> "No apps found"
             },
             color = surfaces.drawerTextPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontFamily = if (surfaces.usePixelChrome) PixelCityFontFamily else null,
+            fontSize = if (surfaces.usePixelChrome) 13.5.sp else 15.sp,
+            fontWeight = if (surfaces.usePixelChrome) FontWeight.Normal else FontWeight.SemiBold,
             textAlign = TextAlign.Center
         )
         if (isRemainingTab && searchQuery.isBlank()) {

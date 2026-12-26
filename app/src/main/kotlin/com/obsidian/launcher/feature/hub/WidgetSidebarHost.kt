@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -83,7 +84,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.obsidian.launcher.core.data.SettingsRepository
 import com.obsidian.launcher.core.model.GridItem
+import com.obsidian.launcher.core.smarthome.SamsungTvController
+import com.obsidian.launcher.core.smarthome.SamsungTvState
 import com.obsidian.launcher.core.smarthome.WizLightController
+import com.obsidian.launcher.core.todo.ObsidianTodoBridge
+import com.obsidian.launcher.core.todo.ObsidianTodoUiState
 import com.obsidian.launcher.core.widgets.LauncherWidgetHost
 import com.obsidian.launcher.feature.home.homeTilePointerGesture
 import com.obsidian.launcher.ui.components.RectHolder
@@ -93,6 +98,9 @@ import com.obsidian.launcher.ui.glass.SpotlightContextMenuOverlay
 import com.obsidian.launcher.ui.glass.SpotlightMenuAction
 import com.obsidian.launcher.ui.glass.homeBackdropBlur
 import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityFontFamily
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityHubRoutinesCard
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCitySamsungTvCard
 import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassBackdrop
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -112,6 +120,14 @@ private sealed interface SidebarModule {
 
     data object WizLights : SidebarModule {
         override val key: String = "wiz_lights"
+    }
+
+    data object TodoRoutines : SidebarModule {
+        override val key: String = "todo_routines"
+    }
+
+    data object SamsungTv : SidebarModule {
+        override val key: String = "samsung_tv"
     }
 
     data class HostedWidget(val widget: GridItem.WidgetItem) : SidebarModule {
@@ -135,6 +151,8 @@ fun WidgetSidebarHost(
     homeBackdropLayer: GraphicsLayer,
     widgets: List<GridItem.WidgetItem>,
     wizLightController: WizLightController,
+    samsungTvController: SamsungTvController? = null,
+    obsidianTodoBridge: ObsidianTodoBridge? = null,
     widgetHost: LauncherWidgetHost,
     settingsRepository: SettingsRepository,
     onHorizontalDrag: (Float) -> Unit,
@@ -183,15 +201,31 @@ fun WidgetSidebarHost(
     val sidebarRimBrush = remember(surfaces.sidebarRimStops) {
         Brush.linearGradient(*surfaces.sidebarRimStops.toTypedArray())
     }
-    val sidebarTopPx = with(density) { sidebarTopInset.toPx() }
     val spacingPx = with(density) { 14.dp.toPx() }
     val wizState by wizLightController.state.collectAsState()
+    val tvState by (samsungTvController?.state?.collectAsState() ?: remember { mutableStateOf(SamsungTvState()) })
+    val todoState by (obsidianTodoBridge?.state?.collectAsState() ?: remember { mutableStateOf(ObsidianTodoUiState()) })
     val listState = rememberLazyListState()
-    val sortedWidgets = remember(widgets) { widgets.sortedWith(compareBy({ it.row }, { it.id })) }
+    val sortedWidgets = remember(widgets, surfaces.usePixelChrome) {
+        widgets
+            .filterNot { w ->
+                surfaces.usePixelChrome &&
+                    w.providerPackage == SamsungTvController.SMARTTHINGS_PACKAGE &&
+                    w.providerClass.contains("TvControl", ignoreCase = true)
+            }
+            .sortedWith(compareBy({ it.row }, { it.id }))
+    }
 
-    // Unified reorderable sidebar module list (Lights + all hosted widgets, persisted locally)
-    val defaultKeys = remember(sortedWidgets) {
-        listOf("wiz_lights") + sortedWidgets.map { "w_${it.id}" }
+    // Unified reorderable sidebar module list (Lights + Routines + TV Remote + hosted widgets)
+    val defaultKeys = remember(sortedWidgets, surfaces.usePixelChrome) {
+        buildList {
+            add("wiz_lights")
+            if (surfaces.usePixelChrome) {
+                add("todo_routines")
+                if (samsungTvController != null) add("samsung_tv")
+            }
+            sortedWidgets.forEach { add("w_${it.id}") }
+        }
     }
     var moduleOrder by remember { mutableStateOf(settingsRepository.getSidebarModuleOrder()) }
     LaunchedEffect(defaultKeys) {
@@ -202,9 +236,15 @@ fun WidgetSidebarHost(
             moduleOrder = merged
         }
     }
-    val orderedModules = remember(sortedWidgets, moduleOrder) {
+    val orderedModules = remember(sortedWidgets, moduleOrder, surfaces.usePixelChrome, samsungTvController) {
         val byKey = LinkedHashMap<String, SidebarModule>()
         byKey["wiz_lights"] = SidebarModule.WizLights
+        if (surfaces.usePixelChrome) {
+            byKey["todo_routines"] = SidebarModule.TodoRoutines
+            if (samsungTvController != null) {
+                byKey["samsung_tv"] = SidebarModule.SamsungTv
+            }
+        }
         sortedWidgets.forEach { w -> byKey["w_${w.id}"] = SidebarModule.HostedWidget(w) }
         val out = mutableListOf<SidebarModule>()
         moduleOrder.forEach { k -> byKey.remove(k)?.let(out::add) }
@@ -217,6 +257,8 @@ fun WidgetSidebarHost(
     var dragAnchorY by remember { mutableFloatStateOf(0f) }
     val moduleVerticalBounds = remember { HashMap<String, Pair<Float, Float>>() }
     val wizHeaderBoundsHolder = remember { RectHolder() }
+    val routinesHeaderBoundsHolder = remember { RectHolder() }
+    val tvHeaderBoundsHolder = remember { RectHolder() }
 
     var widgetMenuTarget by remember { mutableStateOf<SidebarWidgetMenuTarget?>(null) }
     val menuProgress = remember { mutableFloatStateOf(0f) }
@@ -299,12 +341,20 @@ fun WidgetSidebarHost(
     val currentOnDragEnd by rememberUpdatedState(onHorizontalDragEnd)
     val currentProgress by rememberUpdatedState(sidebarProgressProvider)
 
-    LaunchedEffect(isSidebarVisible) {
+    LaunchedEffect(isSidebarVisible, surfaces.usePixelChrome) {
         if (isSidebarVisible) {
             wizLightController.refresh()
+            obsidianTodoBridge?.refresh()
+            if (surfaces.usePixelChrome) {
+                samsungTvController?.refresh()
+            }
         } else {
             widgetMenuTarget = null
+            samsungTvController?.disconnect()
         }
+    }
+    DisposableEffect(samsungTvController) {
+        onDispose { samsungTvController?.disconnect() }
     }
 
     LaunchedEffect(listState.isScrollInProgress) {
@@ -341,9 +391,7 @@ fun WidgetSidebarHost(
             )
         }
 
-        // Physical curved drop shadow hugging the exact panelShape (zero rectangular corner ears)
-        val shadowCornerPx = with(density) { surfaces.sidebarCornerRadius.toPx() }
-        val shadowPanelPath = remember { Path() }
+        // Full-height vertical drop shadow along the right edge only (zero top/bottom borders)
         val shadowSpreadsPx = remember(density) {
             listOf(
                 with(density) { 4.dp.toPx() } to Color(0x22000000),
@@ -352,7 +400,6 @@ fun WidgetSidebarHost(
                 with(density) { 22.dp.toPx() } to Color(0x05000000)
             )
         }
-        val sidebarBottomPx = with(density) { sidebarBottomInset.toPx() }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -360,51 +407,27 @@ fun WidgetSidebarHost(
                     val p = currentProgress().coerceIn(0f, 1f)
                     if (p <= 0.002f) return@drawBehind
                     val rightEdge = p * panelWidthPx
-                    val topY = sidebarTopPx
-                    val bottomY = (size.height - sidebarBottomPx).coerceAtLeast(topY + 1f)
-                    shadowPanelPath.reset()
-                    shadowPanelPath.addRoundRect(
-                        RoundRect(
-                            left = rightEdge - panelWidthPx,
-                            top = topY,
-                            right = rightEdge,
-                            bottom = bottomY,
-                            topRightCornerRadius = CornerRadius(shadowCornerPx, shadowCornerPx),
-                            bottomRightCornerRadius = CornerRadius(shadowCornerPx, shadowCornerPx)
+                    for ((spread, col) in shadowSpreadsPx) {
+                        drawRect(
+                            color = col.copy(alpha = col.alpha * p),
+                            topLeft = Offset(rightEdge, 0f),
+                            size = androidx.compose.ui.geometry.Size(spread, size.height)
                         )
-                    )
-                    clipPath(shadowPanelPath, clipOp = ClipOp.Difference) {
-                        for ((spread, col) in shadowSpreadsPx) {
-                            val r = shadowCornerPx + spread
-                            drawRoundRect(
-                                color = col.copy(alpha = col.alpha * p),
-                                topLeft = Offset(rightEdge - panelWidthPx - spread, topY - spread * 0.45f),
-                                size = androidx.compose.ui.geometry.Size(
-                                    panelWidthPx + spread * 2f,
-                                    (bottomY - topY) + spread * 1.1f
-                                ),
-                                cornerRadius = CornerRadius(r, r)
-                            )
-                        }
                     }
                 }
         )
 
-        // Sliding 92%-Width Floating Translucent Smoked-Crystal Panel (strictly below status bar)
-        val panelShape = remember(surfaces.sidebarCornerRadius) {
-            RoundedCornerShape(topEnd = surfaces.sidebarCornerRadius, bottomEnd = surfaces.sidebarCornerRadius)
-        }
+        // Sliding 92%-Width Full-Height Edge-to-Edge Translucent Panel (all themes)
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(top = sidebarTopInset, bottom = sidebarBottomInset)
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight()
                 .graphicsLayer {
                     val p = currentProgress().coerceIn(0f, 1f)
                     translationX = -(1f - p) * size.width
                 }
-                .clip(panelShape)
+                .clipToBounds()
                 .pointerInput(isSidebarVisible, widgetMenuTarget != null, draggingKey != null) {
                     if (!isSidebarVisible || widgetMenuTarget != null || draggingKey != null) return@pointerInput
                     awaitEachGesture {
@@ -464,7 +487,7 @@ fun WidgetSidebarHost(
                     .drawBehind {
                         val p = currentProgress().coerceIn(0f, 1f)
                         if (p > 0.002f) {
-                            translate(left = (1f - p) * size.width, top = -sidebarTopPx) {
+                            translate(left = (1f - p) * size.width, top = 0f) {
                                 val clearBmp = thickGlassBackdrop?.clearBitmap
                                 if (clearBmp != null && thickGlassBackdrop != null) {
                                     val screenW = thickGlassBackdrop.screenWidthPx.coerceAtLeast(1f)
@@ -496,8 +519,8 @@ fun WidgetSidebarHost(
                     .background(sidebarBgBrush)
                     .background(sidebarSheenBrush)
             )
-            // 3. Hub content
-            Column(
+            // 3. Full-height Hub content (HUB header scrolls smoothly away with cards)
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .homeBackdropBlur(
@@ -506,107 +529,115 @@ fun WidgetSidebarHost(
                         maxScaleDelta = 0.02f
                     )
             ) {
-                // Compact Hub Header + Collapse Chevron
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 18.dp, end = 12.dp, top = 14.dp)
-                        .height(36.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(Color(0x16FFFFFF))
-                                .border(0.75.dp, Color(0x2EFFFFFF), RoundedCornerShape(9.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = LauncherIcons.WidgetsGrid,
-                                contentDescription = null,
-                                tint = Color(0xE6F5F5F7),
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(9.dp))
-                        Text(
-                            text = "Hub",
-                            color = Color(0xFFF5F5F7),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.3).sp
-                        )
-                    }
-                    Text(
-                        text = remember(today) { today.format(SidebarDateFormatter) },
-                        color = Color(0x73FFFFFF),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        style = TextStyle(fontFeatureSettings = "tnum")
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClickLabel = "Close Widget Hub",
-                                onClick = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    onClose()
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color(0x14FFFFFF))
-                                .border(0.75.dp, Color(0x24FFFFFF), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = LauncherIcons.ChevronLeft,
-                                contentDescription = null,
-                                tint = Color(0xA6FFFFFF),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Isolated Vertical Scroll Body (solid inner clip so opaque widgets never fade into background)
-                val scrollClipShape = remember(surfaces.sidebarCornerRadius) {
-                    RoundedCornerShape(bottomEnd = (surfaces.sidebarCornerRadius - 10.dp).coerceAtLeast(16.dp))
-                }
                 LazyColumn(
                     state = listState,
                     userScrollEnabled = draggingKey == null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(top = 6.dp, bottom = 10.dp)
-                        .clip(scrollClipShape),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 14.dp,
                         end = 14.dp,
-                        top = 4.dp,
-                        bottom = 14.dp
+                        top = sidebarTopInset + 6.dp,
+                        bottom = sidebarBottomInset + 20.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    item(key = "sidebar_hub_header") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 4.dp, end = 0.dp)
+                                .height(36.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val badgeShape = if (surfaces.usePixelChrome) RoundedCornerShape(8.dp) else RoundedCornerShape(9.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(badgeShape)
+                                        .background(if (surfaces.usePixelChrome) Color(0xCC0D1226) else Color(0x16FFFFFF))
+                                        .border(
+                                            0.85.dp,
+                                            if (surfaces.usePixelChrome) Color(0x45A8BEF5) else Color(0x2EFFFFFF),
+                                            badgeShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = LauncherIcons.WidgetsGrid,
+                                        contentDescription = null,
+                                        tint = if (surfaces.usePixelChrome) Color(0xFFF4ECD8) else Color(0xE6F5F5F7),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(9.dp))
+                                Text(
+                                    text = "Hub",
+                                    color = if (surfaces.usePixelChrome) Color(0xFFF4ECD8) else Color(0xFFF5F5F7),
+                                    fontSize = if (surfaces.usePixelChrome) 17.sp else 20.sp,
+                                    fontWeight = if (surfaces.usePixelChrome) FontWeight.Normal else FontWeight.SemiBold,
+                                    fontFamily = if (surfaces.usePixelChrome) PixelCityFontFamily else null,
+                                    letterSpacing = if (surfaces.usePixelChrome) 0.3.sp else (-0.3).sp
+                                )
+                            }
+                            Text(
+                                text = remember(today) { today.format(SidebarDateFormatter) },
+                                color = if (surfaces.usePixelChrome) Color(0xCCB0C0EB) else Color(0x73FFFFFF),
+                                fontSize = if (surfaces.usePixelChrome) 10.sp else 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontFamily = if (surfaces.usePixelChrome) PixelCityFontFamily else null,
+                                style = TextStyle(fontFeatureSettings = "tnum")
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            val closeBtnShape = if (surfaces.usePixelChrome) RoundedCornerShape(8.dp) else CircleShape
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(closeBtnShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClickLabel = "Close Widget Hub",
+                                        onClick = {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                            onClose()
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(closeBtnShape)
+                                        .background(if (surfaces.usePixelChrome) Color(0xCC0D1226) else Color(0x14FFFFFF))
+                                        .border(
+                                            0.85.dp,
+                                            if (surfaces.usePixelChrome) Color(0x45A8BEF5) else Color(0x24FFFFFF),
+                                            closeBtnShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = LauncherIcons.ChevronLeft,
+                                        contentDescription = null,
+                                        tint = Color(0xA6FFFFFF),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                     items(items = orderedModules, key = { it.key }) { module ->
                         val isDragging = draggingKey == module.key
-                        val cardCorner = if (module is SidebarModule.WizLights) 26.dp else 24.dp
+                        val cardCorner = when {
+                            surfaces.usePixelChrome -> 8.dp
+                            module is SidebarModule.WizLights -> 26.dp
+                            else -> 24.dp
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -625,7 +656,11 @@ fun WidgetSidebarHost(
                                 }
                                 .then(
                                     if (isDragging) {
-                                        Modifier.border(1.2.dp, Color(0x70FFFFFF), RoundedCornerShape(cardCorner))
+                                        Modifier.border(
+                                            1.2.dp,
+                                            if (surfaces.usePixelChrome) Color(0x99F2BA5A) else Color(0x70FFFFFF),
+                                            RoundedCornerShape(cardCorner)
+                                        )
                                     } else {
                                         Modifier
                                     }
@@ -659,6 +694,54 @@ fun WidgetSidebarHost(
                                             )
                                     )
                                 }
+                                SidebarModule.TodoRoutines -> {
+                                    PixelCityHubRoutinesCard(
+                                        todoState = todoState,
+                                        todayDow = today.dayOfWeek.value,
+                                        onOpenSchedule = { rid, dow -> ObsidianTodoBridge.openRoutineSchedule(context, rid, dow) },
+                                        headerModifier = Modifier
+                                            .onGloballyPositioned { routinesHeaderBoundsHolder.rect = it.boundsInRoot() }
+                                            .homeTilePointerGesture(
+                                                enabled = !listState.isScrollInProgress && currentProgress() >= 0.98f && widgetMenuTarget == null,
+                                                touchSlop = viewConfig.touchSlop,
+                                                getBounds = { routinesHeaderBoundsHolder.rect },
+                                                onTap = { ObsidianTodoBridge.openRoutineSchedule(context, null, today.dayOfWeek.value) },
+                                                onLongPressHold = {
+                                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                },
+                                                onStartDrag = { pos -> startModuleDrag(module.key, pos.y) },
+                                                onDragMove = { pos, _ -> moveModuleDrag(pos.y) },
+                                                onDragEnd = { endModuleDrag(false) },
+                                                onDragCancel = { endModuleDrag(true) }
+                                            )
+                                    )
+                                }
+                                SidebarModule.SamsungTv -> {
+                                    val controller = samsungTvController
+                                    if (controller != null) {
+                                        PixelCitySamsungTvCard(
+                                            state = tvState,
+                                            onSendKey = { key -> controller.sendKey(key) },
+                                            onRefresh = { controller.refresh(force = true) },
+                                            onOpenSmartThings = { controller.openSmartThings(context) },
+                                            headerModifier = Modifier
+                                                .onGloballyPositioned { tvHeaderBoundsHolder.rect = it.boundsInRoot() }
+                                                .homeTilePointerGesture(
+                                                    enabled = !listState.isScrollInProgress && currentProgress() >= 0.98f && widgetMenuTarget == null,
+                                                    touchSlop = viewConfig.touchSlop,
+                                                    getBounds = { tvHeaderBoundsHolder.rect },
+                                                    onTap = { controller.openSmartThings(context) },
+                                                    onLongPressHold = {
+                                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                    },
+                                                    onStartDrag = { pos -> startModuleDrag(module.key, pos.y) },
+                                                    onDragMove = { pos, _ -> moveModuleDrag(pos.y) },
+                                                    onDragEnd = { endModuleDrag(false) },
+                                                    onDragCancel = { endModuleDrag(true) }
+                                                )
+                                        )
+                                    }
+                                }
                                 is SidebarModule.HostedWidget -> {
                                     val widget = module.widget
                                     HubHostedWidgetSlot(
@@ -690,12 +773,17 @@ fun WidgetSidebarHost(
                                 .padding(top = 2.dp, bottom = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
+                            val pinShape = if (surfaces.usePixelChrome) RoundedCornerShape(8.dp) else RoundedCornerShape(999.dp)
                             Row(
                                 modifier = Modifier
                                     .height(36.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color(0x18FFFFFF))
-                                    .border(0.8.dp, Color(0x30FFFFFF), RoundedCornerShape(999.dp))
+                                    .clip(pinShape)
+                                    .background(if (surfaces.usePixelChrome) Color(0xCC0D1226) else Color(0x18FFFFFF))
+                                    .border(
+                                        if (surfaces.usePixelChrome) 1.dp else 0.8.dp,
+                                        if (surfaces.usePixelChrome) Color(0x45A8BEF5) else Color(0x30FFFFFF),
+                                        pinShape
+                                    )
                                     .clickable(role = Role.Button, onClick = onOpenWidgetPicker)
                                     .padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -704,25 +792,61 @@ fun WidgetSidebarHost(
                                 Icon(
                                     imageVector = LauncherIcons.Add,
                                     contentDescription = null,
-                                    tint = Color(0xFFE4E4EC),
+                                    tint = if (surfaces.usePixelChrome) Color(0xFFF4ECD8) else Color(0xFFE4E4EC),
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "Pin Widget",
-                                    color = Color(0xFFE4E4EC),
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium
+                                    text = if (surfaces.usePixelChrome) "PIN WIDGET" else "Pin Widget",
+                                    color = if (surfaces.usePixelChrome) Color(0xFFF4ECD8) else Color(0xFFE4E4EC),
+                                    fontSize = if (surfaces.usePixelChrome) 11.sp else 12.5.sp,
+                                    fontFamily = if (surfaces.usePixelChrome) PixelCityFontFamily else null,
+                                    fontWeight = if (surfaces.usePixelChrome) FontWeight.Normal else FontWeight.Medium
                                 )
                             }
                         }
                     }
                 }
+                // Non-interactive top status-bar fade scrim so scrolled cards dissolve behind clock/battery
+                val topScrimBrush = remember(surfaces.sidebarBgTop) {
+                    Brush.verticalGradient(
+                        0.00f to surfaces.sidebarBgTop.copy(alpha = 0.92f),
+                        0.62f to surfaces.sidebarBgTop.copy(alpha = 0.65f),
+                        1.00f to Color.Transparent
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(sidebarTopInset + 10.dp)
+                        .background(topScrimBrush)
+                )
             }
-            // 4. Curved Fresnel edge rim above all glass layers
+            // 4. Single crisp vertical right-edge hairline above all glass layers (no top/bottom borders)
+            val edgeStrokeDp = if (surfaces.usePixelChrome && surfaces.pixelChromeStyle == "rpg") 1.6.dp else 1.dp
+            val edgePixelColor = if (surfaces.pixelChromeStyle == "rpg") Color(0xFFDCE4FA) else Color(0x55A8BEF5)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .border(1.dp, sidebarRimBrush, panelShape)
+                    .drawBehind {
+                        val strokePx = edgeStrokeDp.toPx()
+                        val x = size.width - strokePx * 0.5f
+                        if (surfaces.usePixelChrome) {
+                            drawLine(
+                                color = edgePixelColor,
+                                start = Offset(x, 0f),
+                                end = Offset(x, size.height),
+                                strokeWidth = strokePx
+                            )
+                        } else {
+                            drawLine(
+                                brush = sidebarRimBrush,
+                                start = Offset(x, 0f),
+                                end = Offset(x, size.height),
+                                strokeWidth = strokePx
+                            )
+                        }
+                    }
             )
         }
 

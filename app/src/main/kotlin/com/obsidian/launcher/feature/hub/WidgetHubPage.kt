@@ -15,6 +15,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -96,6 +98,7 @@ import com.obsidian.launcher.ui.components.RectHolder
 import com.obsidian.launcher.ui.glass.GlassColors
 import com.obsidian.launcher.ui.glass.LauncherIcons
 import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityFontFamily
 import kotlin.math.roundToInt
 
 private val WarmAmber = Color(0xFFFBBF24)
@@ -158,8 +161,9 @@ internal fun WizLightsCard(
         null
     }
 
+    val surfaces = LocalLauncherTheme.current.surfaces
     ObsidianSpatialCard(
-        cornerRadius = 26.dp,
+        cornerRadius = if (surfaces.usePixelChrome) surfaces.spatialCornerRadius else 26.dp,
         stackedOnGlass = true,
         modifier = Modifier
             .fillMaxWidth()
@@ -183,27 +187,41 @@ internal fun WizLightsCard(
                     .then(headerModifier),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = LauncherIcons.LightBulb,
-                    contentDescription = null,
-                    tint = if (!isSkeleton && state.rooms.any { it.isOn }) WarmAmber else Color(0xFFF5F5F7),
-                    modifier = Modifier.size(16.dp)
-                )
+                if (surfaces.usePixelChrome) {
+                    PixelLightBulbIcon(
+                        isLit = !isSkeleton && state.rooms.any { it.isOn },
+                        modifier = Modifier.size(16.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = LauncherIcons.LightBulb,
+                        contentDescription = null,
+                        tint = if (!isSkeleton && state.rooms.any { it.isOn }) WarmAmber else Color(0xFFF5F5F7),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Lights",
-                    color = Color(0xFFF5F5F7),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.2).sp,
+                    color = if (surfaces.usePixelChrome) Color(0xFFF4ECD8) else Color(0xFFF5F5F7),
+                    fontSize = if (surfaces.usePixelChrome) 13.sp else 15.sp,
+                    fontWeight = if (surfaces.usePixelChrome) FontWeight.Normal else FontWeight.SemiBold,
+                    fontFamily = if (surfaces.usePixelChrome) PixelCityFontFamily else null,
+                    letterSpacing = if (surfaces.usePixelChrome) 0.3.sp else (-0.2).sp,
                     modifier = Modifier.weight(1f)
                 )
+                val chipShape = if (surfaces.usePixelChrome) RoundedCornerShape(6.dp) else RoundedCornerShape(999.dp)
+                val ledShape = if (surfaces.usePixelChrome) RoundedCornerShape(1.dp) else CircleShape
                 Row(
                     modifier = Modifier
                         .height(24.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0x14FFFFFF))
-                        .border(0.75.dp, Color(0x24FFFFFF), RoundedCornerShape(999.dp))
+                        .clip(chipShape)
+                        .background(if (surfaces.usePixelChrome) Color(0xF20B1022) else Color(0x14FFFFFF))
+                        .border(
+                            if (surfaces.usePixelChrome) 1.dp else 0.75.dp,
+                            if (surfaces.usePixelChrome) Color(0x45A8BEF5) else Color(0x24FFFFFF),
+                            chipShape
+                        )
                         .clickable(role = Role.Button, onClick = onRefresh)
                         .padding(horizontal = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -211,13 +229,15 @@ internal fun WizLightsCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
+                            .size(if (surfaces.usePixelChrome) 5.dp else 6.dp)
+                            .clip(ledShape)
                             .background(
                                 when {
                                     isSkeleton -> Color(0x4DFFFFFF)
-                                    state.isOnHomeWifi && state.rooms.isNotEmpty() -> GlassColors.StatusSuccess
-                                    else -> Color(0x55FFFFFF)
+                                    state.isOnHomeWifi && state.rooms.isNotEmpty() -> {
+                                        if (surfaces.usePixelChrome) Color(0xFF5FD196) else GlassColors.StatusSuccess
+                                    }
+                                    else -> if (surfaces.usePixelChrome) Color(0xFF8E9DC7) else Color(0x55FFFFFF)
                                 }
                             )
                     )
@@ -229,7 +249,7 @@ internal fun WizLightsCard(
                             state.isOnHomeWifi -> "Local"
                             else -> "Away"
                         },
-                        color = Color(0xCCFFFFFF),
+                        color = if (surfaces.usePixelChrome) Color(0xFFF4ECD8) else Color(0xCCFFFFFF),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -238,15 +258,22 @@ internal fun WizLightsCard(
                 Box(
                     modifier = Modifier
                         .height(24.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0x18FFFFFF))
+                        .clip(chipShape)
+                        .background(if (surfaces.usePixelChrome) Color(0xF20B1022) else Color(0x18FFFFFF))
+                        .then(
+                            if (surfaces.usePixelChrome) {
+                                Modifier.border(1.dp, Color(0x45A8BEF5), chipShape)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .clickable(role = Role.Button, onClick = onOpenWizApp)
                         .padding(horizontal = 9.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "WiZ \u2197",
-                        color = Color(0xFFE8E8EC),
+                        color = if (surfaces.usePixelChrome) Color(0xFFF4ECD8) else Color(0xFFE8E8EC),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -268,18 +295,26 @@ internal fun WizLightsCard(
                     fontSize = 12.5.sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
+                val ctaShape = if (surfaces.usePixelChrome) RoundedCornerShape(6.dp) else RoundedCornerShape(999.dp)
                 Box(
                     modifier = Modifier
                         .height(34.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(GlassColors.Accent)
+                        .clip(ctaShape)
+                        .background(if (surfaces.usePixelChrome) Color(0xFFF2BA5A) else GlassColors.Accent)
+                        .then(
+                            if (surfaces.usePixelChrome) {
+                                Modifier.border(1.2.dp, Color(0xFF070A14), ctaShape)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .clickable(role = Role.Button, onClick = onOpenWizApp)
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Open WiZ V2",
-                        color = Color(0xFF0E0E11),
+                        color = if (surfaces.usePixelChrome) Color(0xFF0A0D18) else Color(0xFF0E0E11),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -316,7 +351,10 @@ private fun WizRoomTile(
     onCaptureZone: (String) -> Unit
 ) {
     val view = LocalView.current
-    val shape = RoundedCornerShape(18.dp)
+    val surfaces = LocalLauncherTheme.current.surfaces
+    val useThickGlass = surfaces.useThickMoldedGlass
+    val usePixelChrome = surfaces.usePixelChrome
+    val shape = if (usePixelChrome) RoundedCornerShape(8.dp) else RoundedCornerShape(18.dp)
     var localDim by remember(room.roomId, room.dimming) { mutableFloatStateOf(room.dimming.toFloat()) }
 
     val liveAlpha by animateFloatAsState(
@@ -335,22 +373,28 @@ private fun WizRoomTile(
         obsidianShimmerBrush(shimmerProgress, base = Color(0x14FFFFFF), peak = Color(0x28FFFFFF))
     } else null
 
-    val useThickGlass = LocalLauncherTheme.current.surfaces.useThickMoldedGlass
-    val tileBgModifier = if (useThickGlass) {
-        val wellBrush = remember {
-            Brush.verticalGradient(listOf(Color(0xBD1E2028), Color(0xAD15171E)))
+    val tileBgModifier = when {
+        useThickGlass -> {
+            val wellBrush = remember {
+                Brush.verticalGradient(listOf(Color(0xCF12141B), Color(0xC40D0F15)))
+            }
+            val wellRim = remember {
+                Brush.linearGradient(listOf(Color(0x38FFFFFF), Color(0x16FFFFFF), Color(0x22FFFFFF)))
+            }
+            Modifier
+                .clip(shape)
+                .background(wellBrush)
+                .border(0.85.dp, wellRim, shape)
         }
-        val wellRim = remember {
-            Brush.linearGradient(listOf(Color(0x38FFFFFF), Color(0x16FFFFFF), Color(0x22FFFFFF)))
+        usePixelChrome -> {
+            Modifier
+                .clip(shape)
+                .background(Color(0xEB060914))
+                .border(1.dp, Color(0x36B0C0EB), shape)
         }
-        Modifier
+        else -> Modifier
             .clip(shape)
-            .background(wellBrush)
-            .border(0.85.dp, wellRim, shape)
-    } else {
-        Modifier
-            .clip(shape)
-            .background(Color(0x6619191F))
+            .background(Color(0xB80E0E13))
             .border(0.75.dp, Color(0x1EFFFFFF), shape)
     }
 
@@ -364,8 +408,23 @@ private fun WizRoomTile(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = warmAlpha }
-                    .background(WarmRoomBg, shape)
-                    .border(0.85.dp, WarmRoomBorder, shape)
+                    .background(
+                        if (usePixelChrome) {
+                            Brush.horizontalGradient(listOf(Color(0x28F2BA5A), Color(0x00060914)))
+                        } else {
+                            WarmRoomBg
+                        },
+                        shape
+                    )
+                    .border(
+                        if (usePixelChrome) 1.dp else 0.85.dp,
+                        if (usePixelChrome) {
+                            Brush.horizontalGradient(listOf(Color(0x80F2BA5A), Color(0x45B0C0EB)))
+                        } else {
+                            WarmRoomBorder
+                        },
+                        shape
+                    )
             )
         }
 
@@ -383,7 +442,7 @@ private fun WizRoomTile(
             ) {
                 Text(
                     text = room.name,
-                    color = Color(0xFFF5F5F7),
+                    color = if (usePixelChrome) Color(0xFFF4ECD8) else Color(0xFFF5F5F7),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -396,7 +455,12 @@ private fun WizRoomTile(
                                 room.activeZoneLabel != null -> "${localDim.roundToInt()}% \u00B7 ${room.activeZoneLabel}"
                                 else -> "${localDim.roundToInt()}%"
                             },
-                            color = if (room.isOn) Color(0xB3FBBF24) else Color(0x5CFFFFFF),
+                            color = when {
+                                usePixelChrome && room.isOn -> Color(0xFFF2BA5A)
+                                usePixelChrome -> Color(0xFF8E9DC7)
+                                room.isOn -> Color(0xB3FBBF24)
+                                else -> Color(0x5CFFFFFF)
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             style = TextStyle(fontFeatureSettings = "tnum"),
@@ -416,16 +480,32 @@ private fun WizRoomTile(
                 Spacer(modifier = Modifier.weight(1f))
                 Box(contentAlignment = Alignment.Center) {
                     if (liveAlpha > 0.01f) {
+                        val pwrShape = if (usePixelChrome) RoundedCornerShape(6.dp) else RoundedCornerShape(999.dp)
                         Box(
                             modifier = Modifier
                                 .size(width = 50.dp, height = 28.dp)
                                 .graphicsLayer { alpha = liveAlpha }
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (room.isOn) Color(0x2EFBBF24) else Color(0x14FFFFFF))
-                                .border(
-                                    width = 0.9.dp,
-                                    color = if (room.isOn) Color(0x8CFBBF24) else Color(0x24FFFFFF),
-                                    shape = RoundedCornerShape(999.dp)
+                                .clip(pwrShape)
+                                .then(
+                                    if (usePixelChrome) {
+                                        Modifier
+                                            .background(if (room.isOn) Color(0xFF2D2416) else Color(0xFA0B1022))
+                                            .border(1.4.dp, Color(0xFF070A14), pwrShape)
+                                            .padding(1.4.dp)
+                                            .border(
+                                                0.9.dp,
+                                                if (room.isOn) Color(0xB8F2BA5A) else Color(0x40A8BEF5),
+                                                RoundedCornerShape(4.5.dp)
+                                            )
+                                    } else {
+                                        Modifier
+                                            .background(if (room.isOn) Color(0x2EFBBF24) else Color(0x14FFFFFF))
+                                            .border(
+                                                width = 0.9.dp,
+                                                color = if (room.isOn) Color(0x8CFBBF24) else Color(0x24FFFFFF),
+                                                shape = pwrShape
+                                            )
+                                    }
                                 )
                                 .clickable(enabled = !isSkeleton, role = Role.Switch) {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -436,7 +516,12 @@ private fun WizRoomTile(
                             Icon(
                                 imageVector = LauncherIcons.PowerGlyph,
                                 contentDescription = if (room.isOn) "Turn off ${room.name}" else "Turn on ${room.name}",
-                                tint = if (room.isOn) WarmAmber else Color(0x78FFFFFF),
+                                tint = when {
+                                    usePixelChrome && room.isOn -> Color(0xFFF2BA5A)
+                                    usePixelChrome -> Color(0xFF8E9DC7)
+                                    room.isOn -> WarmAmber
+                                    else -> Color(0x78FFFFFF)
+                                },
                                 modifier = Modifier.size(14.dp)
                             )
                         }
@@ -493,32 +578,91 @@ private fun WizRoomTile(
                         contentAlignment = Alignment.CenterStart
                     ) {
                         val frac = ((localDim - 10f) / 90f).coerceIn(0f, 1f)
-                        val thumbSize = 16.dp
-                        val usableW = (maxWidth - thumbSize).coerceAtLeast(1.dp)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color(0x1CFFFFFF))
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(frac.coerceAtLeast(0.05f))
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .then(
-                                    if (room.isOn) Modifier.background(WarmSliderFill)
-                                    else Modifier.background(Color(0x38FFFFFF))
+                        if (usePixelChrome) {
+                            val capW = 14.dp
+                            val usableW = (maxWidth - capW).coerceAtLeast(1.dp)
+                            val litSegments = (frac * 10f).roundToInt().coerceIn(0, 10)
+                            val troughShape = RoundedCornerShape(4.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(12.dp)
+                                    .clip(troughShape)
+                                    .background(Color(0xFA04060E))
+                                    .border(1.2.dp, Color(0xFF070A14), troughShape)
+                                    .padding(horizontal = 3.dp, vertical = 2.5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                for (seg in 0 until 10) {
+                                    val isLit = seg < litSegments
+                                    val segColor = when {
+                                        isLit && room.isOn -> if (seg >= 7) Color(0xFFFFD866) else Color(0xFFF2BA5A)
+                                        isLit -> Color(0xFF566894)
+                                        else -> Color(0xFF18203B)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .background(segColor)
+                                    )
+                                }
+                            }
+                            val capShape = RoundedCornerShape(3.dp)
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = usableW * frac)
+                                    .size(width = capW, height = 18.dp)
+                                    .clip(capShape)
+                                    .background(Color(0xFF070A14))
+                                    .padding(1.5.dp)
+                                    .clip(RoundedCornerShape(1.5.dp))
+                                    .background(Color(0xFFF4ECD8))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .fillMaxWidth()
+                                        .height(2.dp)
+                                        .background(Color(0xFFFFFBF0))
                                 )
-                        )
-                        Box(
-                            modifier = Modifier
-                                .padding(start = usableW * frac)
-                                .size(thumbSize)
-                                .clip(CircleShape)
-                                .background(Color(0xFFF5F5F7))
-                        )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .height(2.dp)
+                                        .background(Color(0xFF9AA8CC))
+                                )
+                            }
+                        } else {
+                            val thumbSize = 16.dp
+                            val usableW = (maxWidth - thumbSize).coerceAtLeast(1.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0x1CFFFFFF))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(frac.coerceAtLeast(0.05f))
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .then(
+                                        if (room.isOn) Modifier.background(WarmSliderFill)
+                                        else Modifier.background(Color(0x38FFFFFF))
+                                    )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = usableW * frac)
+                                    .size(thumbSize)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFF5F5F7))
+                            )
+                        }
                     }
                 }
                 if (showSkeletonLayer && trackShimmerBrush != null) {
@@ -663,16 +807,61 @@ private fun WizRoomTile(
 }
 
 @Composable
+private fun PixelLightBulbIcon(
+    isLit: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val bulbColor = if (isLit) Color(0xFFFFE066) else Color(0xFF9AA8CC)
+    val coreColor = if (isLit) Color(0xFFFFF8D6) else Color(0xFFCBD5E1)
+    val baseColor = if (isLit) Color(0xFFD99A3B) else Color(0xFF64748B)
+    val rayColor = Color(0xFFF2BA5A)
+    Canvas(modifier = modifier) {
+        val px = size.width / 10f
+        val py = size.height / 12f
+        fun r(x: Int, y: Int, w: Int, h: Int, c: Color) {
+            drawRect(color = c, topLeft = Offset(x * px, y * py), size = Size(w * px, h * py))
+        }
+        if (isLit) {
+            r(4, 0, 2, 1, rayColor)
+            r(0, 4, 1, 2, rayColor)
+            r(9, 4, 1, 2, rayColor)
+        }
+        r(3, 2, 4, 1, bulbColor)
+        r(2, 3, 6, 4, bulbColor)
+        r(3, 4, 2, 2, coreColor)
+        r(3, 7, 4, 1, bulbColor)
+        r(3, 8, 4, 2, baseColor)
+        r(4, 10, 2, 1, Color(0xFF070A14))
+    }
+}
+
+@Composable
 private fun VibeSegmentedWell(
     room: WizRoomState,
     enabled: Boolean,
     onSelectScene: (WizScenePreset) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val usePixelChrome = LocalLauncherTheme.current.surfaces.usePixelChrome
+    val outerShape = if (usePixelChrome) RoundedCornerShape(6.dp) else RoundedCornerShape(999.dp)
+    val innerShape = if (usePixelChrome) RoundedCornerShape(4.dp) else RoundedCornerShape(999.dp)
+    val pipShape = if (usePixelChrome) RoundedCornerShape(1.dp) else CircleShape
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (room.isOn) Color(0x4709090D) else Color(0x3D09090D))
+            .clip(outerShape)
+            .background(
+                when {
+                    usePixelChrome -> Color(0xFA04060E)
+                    else -> Color(0xB808080C)
+                }
+            )
+            .then(
+                if (usePixelChrome) {
+                    Modifier.border(1.dp, Color(0x38A8BEF5), outerShape)
+                } else {
+                    Modifier
+                }
+            )
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -681,17 +870,19 @@ private fun VibeSegmentedWell(
             val active = room.isOn && room.activeSceneId == preset.sceneId
             val dotColor = when (preset) {
                 WizScenePreset.COZY -> when {
-                    active -> WarmAmber
+                    active -> if (usePixelChrome) Color(0xFFF2BA5A) else WarmAmber
                     room.isOn -> Color(0x73FBBF24)
                     else -> Color(0x45FBBF24)
                 }
                 WizScenePreset.DAYLIGHT -> when {
-                    active -> Color(0xFFF5F5F7)
+                    active -> if (usePixelChrome) Color(0xFFF4ECD8) else Color(0xFFF5F5F7)
                     room.isOn -> Color(0x66F5F5F7)
                     else -> Color(0x3DF5F5F7)
                 }
             }
             val labelColor = when {
+                active && usePixelChrome -> Color(0xFFF4ECD8)
+                usePixelChrome -> Color(0xFF8E9DC7)
                 active -> Color(0xFFF5F5F7)
                 room.isOn -> Color(0x80FFFFFF)
                 else -> Color(0x66FFFFFF)
@@ -700,14 +891,19 @@ private fun VibeSegmentedWell(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(innerShape)
                     .then(
-                        if (active) {
-                            Modifier
+                        when {
+                            active && usePixelChrome && preset == WizScenePreset.COZY -> Modifier
+                                .background(Color(0x2EF2BA5A))
+                                .border(1.dp, Color(0x8CF2BA5A), innerShape)
+                            active && usePixelChrome -> Modifier
+                                .background(Color(0x28DCE4FA))
+                                .border(1.dp, Color(0x80DCE4FA), innerShape)
+                            active -> Modifier
                                 .background(Color(0x26FFFFFF))
-                                .border(0.75.dp, Color(0x52FFFFFF), RoundedCornerShape(999.dp))
-                        } else {
-                            Modifier
+                                .border(0.75.dp, Color(0x52FFFFFF), innerShape)
+                            else -> Modifier
                         }
                     )
                     .clickable(enabled = enabled, role = Role.Button) {
@@ -722,7 +918,7 @@ private fun VibeSegmentedWell(
                     Box(
                         modifier = Modifier
                             .size(5.dp)
-                            .clip(CircleShape)
+                            .clip(pipShape)
                             .background(dotColor)
                     )
                     Text(
@@ -747,11 +943,23 @@ private fun LightGroupKeycapRow(
     onCaptureZone: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val housingShape = RoundedCornerShape(10.dp)
+    val usePixelChrome = LocalLauncherTheme.current.surfaces.usePixelChrome
+    val housingShape = if (usePixelChrome) RoundedCornerShape(6.dp) else RoundedCornerShape(10.dp)
     val anyZoneActive = room.isOn && room.activeZoneId != null
-    val housingFill = if (room.isOn) Color(0x4709090D) else Color(0x3D09090D)
-    val housingBorder = if (room.isOn) Color(0x22FFFFFF) else Color(0x18FFFFFF)
-    val seamColor = if (anyZoneActive) Color(0x0EFFFFFF) else Color(0x1CFFFFFF)
+    val housingFill = when {
+        usePixelChrome -> Color(0xFA04060E)
+        else -> Color(0xB808080C)
+    }
+    val housingBorder = when {
+        usePixelChrome -> Color(0x38A8BEF5)
+        room.isOn -> Color(0x22FFFFFF)
+        else -> Color(0x18FFFFFF)
+    }
+    val seamColor = when {
+        usePixelChrome -> Color(0xFF070A14)
+        anyZoneActive -> Color(0x0EFFFFFF)
+        else -> Color(0x1CFFFFFF)
+    }
 
     // Linked 2-way architectural rocker housing: signals mutual exclusivity while
     // keeping both halves recessed/neutral when full-room lights are active
@@ -759,7 +967,7 @@ private fun LightGroupKeycapRow(
         modifier = modifier
             .clip(housingShape)
             .background(housingFill)
-            .border(0.75.dp, housingBorder, housingShape)
+            .border(if (usePixelChrome) 1.dp else 0.75.dp, housingBorder, housingShape)
             .padding(2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -775,13 +983,17 @@ private fun LightGroupKeycapRow(
                 Spacer(modifier = Modifier.width(1.dp))
             }
             val active = room.isOn && room.activeZoneId == zone.id
-            val halfShape = RoundedCornerShape(8.dp)
+            val halfShape = if (usePixelChrome) RoundedCornerShape(4.dp) else RoundedCornerShape(8.dp)
             val labelColor = when {
+                active && usePixelChrome -> Color(0xFFF2BA5A)
+                usePixelChrome -> Color(0xFF8E9DC7)
                 active -> WarmAmber
                 room.isOn -> Color(0x88FFFFFF)
                 else -> Color(0x62FFFFFF)
             }
             val slitColor = when {
+                active && usePixelChrome -> Color(0xFFF2BA5A)
+                usePixelChrome -> Color(0x38A8BEF5)
                 active -> WarmAmber
                 room.isOn -> Color(0x29FFFFFF)
                 else -> Color(0x18FFFFFF)
@@ -794,8 +1006,12 @@ private fun LightGroupKeycapRow(
                     .then(
                         if (active) {
                             Modifier
-                                .background(Color(0x28FBBF24))
-                                .border(0.85.dp, Color(0x8CFBBF24), halfShape)
+                                .background(if (usePixelChrome) Color(0x2EF2BA5A) else Color(0x28FBBF24))
+                                .border(
+                                    if (usePixelChrome) 1.dp else 0.85.dp,
+                                    if (usePixelChrome) Color(0x8CF2BA5A) else Color(0x8CFBBF24),
+                                    halfShape
+                                )
                         } else {
                             Modifier
                         }
@@ -822,7 +1038,7 @@ private fun LightGroupKeycapRow(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 2.5.dp)
                         .size(width = 14.dp, height = 2.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(if (usePixelChrome) RoundedCornerShape(0.dp) else RoundedCornerShape(999.dp))
                         .background(slitColor)
                 )
             }
@@ -878,7 +1094,29 @@ internal fun HubHostedWidgetSlot(
             val contentScale = WidgetSizeCalculator.contentScaleForSpan(widget.colSpan, widget.rowSpan)
             val virtualWidthDp = (wWidth.value / contentScale).roundToInt().coerceAtLeast(48)
             val virtualHeightDp = (wHeight.value / contentScale).roundToInt().coerceAtLeast(48)
-            val cornerRadiusPx = with(density) { 24.dp.toPx() }
+            val surfaces = LocalLauncherTheme.current.surfaces
+            val usePixelChrome = surfaces.usePixelChrome
+            val widgetCornerDp = if (usePixelChrome) 10.dp else 24.dp
+            val widgetShape = RoundedCornerShape(widgetCornerDp)
+            val cornerRadiusPx = with(density) { widgetCornerDp.toPx() }
+            val hostedMod = when {
+                usePixelChrome && surfaces.pixelChromeStyle == "rpg" -> Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { boundsHolder.rect = it.boundsInRoot() }
+                    .clip(widgetShape)
+                    .border(1.6.dp, Color(0xFFDCE4FA), widgetShape)
+                    .border(3.2.dp, Color(0xFF090C18), widgetShape)
+                    .border(4.2.dp, Color(0xFF566494), widgetShape)
+                usePixelChrome -> Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { boundsHolder.rect = it.boundsInRoot() }
+                    .clip(widgetShape)
+                    .border(1.dp, Color(0x45A8BEF5), widgetShape)
+                else -> Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { boundsHolder.rect = it.boundsInRoot() }
+                    .clip(widgetShape)
+            }
 
             key(widget.appWidgetId) {
                 AndroidView(
@@ -946,10 +1184,7 @@ internal fun HubHostedWidgetSlot(
                         hostView?.isPagerScrollingProvider = null
                         container.removeAllViews()
                     },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onGloballyPositioned { boundsHolder.rect = it.boundsInRoot() }
-                        .clip(RoundedCornerShape(24.dp))
+                    modifier = hostedMod
                 )
             }
         }
@@ -980,8 +1215,9 @@ internal fun HubHostedWidgetSlot(
         ) {
             if (value == null) value = WidgetCatalogCache.loadAppIcon(context, widget.providerPackage)
         }
+        val placeholderSurfaces = LocalLauncherTheme.current.surfaces
         ObsidianSpatialCard(
-            cornerRadius = 24.dp,
+            cornerRadius = if (placeholderSurfaces.usePixelChrome) 8.dp else 24.dp,
             stackedOnGlass = true,
             modifier = Modifier
                 .fillMaxWidth()

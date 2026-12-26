@@ -1,0 +1,1623 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Nocturne 8-Bit × Obsidian ToDo — Landscape &amp; Hub Concepts</title>
+<style>
+  @font-face {
+    font-family: 'Silkscreen';
+    src: url('/app/src/main/res/font/silkscreen_regular.ttf') format('truetype');
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Silkscreen';
+    src: url('/app/src/main/res/font/silkscreen_bold.ttf') format('truetype');
+    font-weight: 700;
+    font-display: swap;
+  }
+
+  :root {
+    --bg: #070A14;
+    --panel: #0E1426;
+    --card: #121A30;
+    --border: #2A385E;
+    --gold: #F2BA5A;
+    --gold-hi: #FFE293;
+    --cream: #F4ECD8;
+    --muted: #9AA8CC;
+    --crimson: #E84B59;
+    --emerald: #5FD196;
+    --cyan: #8CE2FF;
+    --ink: #070A14;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 18% 0%, #162040 0%, transparent 45%),
+      radial-gradient(circle at 86% 6%, #1C1836 0%, transparent 40%),
+      var(--bg);
+    color: var(--cream);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    padding-bottom: 44px;
+  }
+
+  /* ===== Sticky Top Controls Bar ===== */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(7, 10, 20, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 2px solid var(--border);
+    padding: 12px 18px;
+  }
+  .bar {
+    max-width: 1520px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .title-wrap { display: flex; flex-direction: column; gap: 3px; }
+  .title {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 15px;
+    color: var(--gold);
+    letter-spacing: 0.4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .chip-live {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(95, 209, 150, 0.16);
+    border: 1px solid rgba(95, 209, 150, 0.55);
+    color: #A8F0C4;
+  }
+  .subtitle { font-size: 12px; color: var(--muted); }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .seg {
+    display: flex;
+    background: #0A0E1D;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg button, .act-btn {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 9.5px;
+    padding: 5px 8px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    white-space: nowrap;
+  }
+  .seg button:hover { color: var(--cream); background: rgba(255,255,255,0.06); }
+  .seg button.active {
+    background: rgba(242, 186, 90, 0.18);
+    border-color: var(--gold);
+    color: var(--gold-hi);
+  }
+  .act-btn {
+    background: #141C34;
+    border: 1px solid var(--border);
+    color: var(--cream);
+  }
+  .act-btn:hover { border-color: var(--gold); color: var(--gold-hi); }
+  .act-btn.primary {
+    background: rgba(242, 186, 90, 0.2);
+    border-color: var(--gold);
+    color: var(--gold-hi);
+  }
+
+  /* Quick Add inline form bar */
+  .add-bar {
+    max-width: 1520px;
+    margin: 10px auto 0;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(154, 168, 204, 0.25);
+  }
+  .add-bar.open { display: flex; flex-wrap: wrap; }
+  .add-bar input[type="text"] {
+    flex: 1;
+    min-width: 200px;
+    background: #0A0E1D;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    color: var(--cream);
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    outline: none;
+  }
+  .add-bar input[type="text"]:focus { border-color: var(--gold); }
+  .add-bar select {
+    background: #0A0E1D;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    color: var(--cream);
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 9px;
+  }
+
+  /* ===== Main Showcase Grid ===== */
+  main {
+    max-width: 1520px;
+    margin: 20px auto 0;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(292px, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1320px) {
+    main { grid-template-columns: repeat(2, minmax(292px, 1fr)); max-width: 720px; }
+  }
+  @media (max-width: 680px) {
+    main { grid-template-columns: 1fr; max-width: 340px; }
+  }
+
+  .col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .col-meta {
+    width: 296px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .col-tag {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 10px;
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .col-tag .hub-badge { color: var(--cyan); }
+  .col-tag .pill {
+    font-size: 8.5px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(242, 186, 90, 0.14);
+    border: 1px solid rgba(242, 186, 90, 0.45);
+    color: var(--gold-hi);
+  }
+  .col-tag .pill.blue {
+    background: rgba(140, 226, 255, 0.14);
+    border-color: rgba(140, 226, 255, 0.45);
+    color: #C7F2FF;
+  }
+  .col-desc { font-size: 11.5px; line-height: 1.38; color: var(--muted); min-height: 33px; }
+
+  /* ===== Phone Frame (195x422 ratio -> 292.5 x 633 exact 1.5x pixel scale!) ===== */
+  .phone {
+    position: relative;
+    width: 296px;
+    height: 636px;
+    border-radius: 34px;
+    background: #05070E;
+    padding: 3px;
+    border: 2px solid #2A3558;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    user-select: none;
+  }
+  .screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 30px;
+    overflow: hidden;
+    background: #060914;
+  }
+  .bg-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+  }
+  .diegetic-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Invisible click hitboxes over canvas objects */
+  .hitbox {
+    position: absolute;
+    z-index: 12;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: box-shadow 140ms ease;
+  }
+  .hitbox:hover {
+    box-shadow: 0 0 0 1.5px rgba(255, 226, 147, 0.72), 0 0 12px rgba(242, 186, 90, 0.35);
+  }
+  .hitbox-tip {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 4px);
+    transform: translateX(-50%);
+    background: rgba(7, 10, 20, 0.94);
+    border: 1px solid var(--gold);
+    color: var(--gold-hi);
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 7.5px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+  }
+  .hitbox:hover .hitbox-tip { opacity: 1; }
+
+  /* Top status bar + At a Glance */
+  .status-bar {
+    position: absolute;
+    top: 8px;
+    left: 18px;
+    right: 18px;
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 8px;
+    color: rgba(244, 236, 216, 0.9);
+    text-shadow: 1px 1px 0 #070A14;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .hud-glance {
+    position: absolute;
+    top: 30px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 9;
+    pointer-events: none;
+  }
+  .hud-sun {
+    width: 26px;
+    height: 26px;
+    image-rendering: pixelated;
+    flex-shrink: 0;
+  }
+  .hud-date {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 11px;
+    color: #F8F3E6;
+    text-shadow: 1.5px 1.5px 0 #070A14;
+    line-height: 1.15;
+  }
+  .hud-sub {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 8px;
+    color: #DCE6FF;
+    text-shadow: 1px 1.5px 0 #070A14;
+    margin-top: 2px;
+  }
+
+  /* ===== Option C: Cliffside Harbor Dispatch Plaque ===== */
+  .plaque-wrap {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 242px;
+    z-index: 14;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .plaque-posts {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: -14px;
+    height: 16px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .plaque-posts i {
+    display: block;
+    width: 6px;
+    height: 100%;
+    background: linear-gradient(90deg, #273454 0%, #566891 45%, #161E34 100%);
+    border-left: 1.5px solid #070A14;
+    border-right: 1.5px solid #070A14;
+  }
+  .plaque {
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(13, 18, 36, 0.94) 0%, rgba(9, 12, 24, 0.96) 100%);
+    border: 2px solid #070A14;
+    box-shadow:
+      inset 0 0 0 1.5px #5E73A3,
+      inset 0 2px 0 rgba(255, 236, 190, 0.25),
+      0 6px 14px rgba(0, 0, 0, 0.55);
+    border-radius: 6px;
+    padding: 6px 7px 6px;
+  }
+  .plaque-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    padding-bottom: 3px;
+    border-bottom: 1px dashed rgba(154, 168, 204, 0.30);
+  }
+  .plaque-title {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 8px;
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    letter-spacing: 0.3px;
+  }
+  .led-dot {
+    width: 5px;
+    height: 5px;
+    display: inline-block;
+    background: var(--crimson);
+    border: 1px solid #070A14;
+  }
+  .led-dot.ok { background: var(--emerald); }
+  .plaque-actions { display: flex; align-items: center; gap: 4px; }
+  .mini-key {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 8px;
+    line-height: 1;
+    padding: 2px 5px;
+    background: rgba(242, 186, 90, 0.16);
+    border: 1px solid rgba(242, 186, 90, 0.7);
+    color: var(--gold-hi);
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .mini-key:hover { background: rgba(242, 186, 90, 0.32); }
+  .plaque-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3.5px 2px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: background 100ms ease, transform 120ms ease;
+  }
+  .plaque-row:hover { background: rgba(242, 186, 90, 0.08); }
+  .plaque-row.done-burst {
+    background: rgba(95, 209, 150, 0.25);
+    transform: translateX(4px);
+    opacity: 0.4;
+  }
+  .px-check {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    border: 1.5px solid #9EB0D8;
+    background: #080C18;
+    border-radius: 2px;
+    display: grid;
+    place-items: center;
+    font-family: 'Silkscreen', monospace;
+    font-size: 8px;
+    color: #070A14;
+  }
+  .px-check.overdue { border-color: var(--crimson); }
+  .px-check.checked { background: var(--emerald); border-color: #A8F0C4; }
+  .plaque-txt {
+    flex: 1;
+    min-width: 0;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--cream);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .plaque-tag {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 6.5px;
+    padding: 1.5px 3.5px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .plaque-tag.ov { background: rgba(232, 75, 89, 0.25); color: #FF9EA6; border: 1px solid rgba(232, 75, 89, 0.65); }
+  .plaque-tag.rec { background: rgba(140, 226, 255, 0.16); color: #9CE6FF; border: 1px solid rgba(140, 226, 255, 0.5); }
+  .plaque-tag.sub { background: rgba(242, 186, 90, 0.16); color: var(--gold-hi); border: 1px solid rgba(242, 186, 90, 0.45); }
+  .plaque-clear {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 8px;
+    color: #A8F0C4;
+    padding: 2px 1px;
+  }
+
+  /* ===== Home Shelves & Dock (Page 0 Basalt Zone) ===== */
+  .shelves-zone {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 84px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 6;
+  }
+  .shelf-card {
+    background: linear-gradient(180deg, rgba(10, 13, 24, 0.72), rgba(8, 10, 20, 0.80));
+    border: 1px solid rgba(176, 192, 235, 0.26);
+    border-radius: 7px;
+    padding: 5px 8px 6px;
+  }
+  .shelf-hdr {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 7px;
+    color: rgba(158, 176, 216, 0.82);
+    margin-bottom: 4px;
+  }
+  .icon-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    text-align: center;
+  }
+  .icon-row.c2 { grid-template-columns: repeat(2, 1fr); }
+  .app-ic {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .app-ic img {
+    width: 34px;
+    height: 34px;
+    image-rendering: pixelated;
+  }
+  .app-ic span {
+    font-size: 7.5px;
+    color: #EDE6D6;
+    text-shadow: 0 1px 2px #04060E;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .bento-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pager {
+    position: absolute;
+    bottom: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: rgba(10, 14, 30, 0.82);
+    border: 1px solid rgba(168, 190, 245, 0.30);
+    z-index: 6;
+  }
+  .pager i { width: 5px; height: 5px; border-radius: 2px; background: rgba(142, 157, 199, 0.45); display: block; }
+  .pager i.on { width: 12px; background: var(--gold); }
+  .dock {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    height: 46px;
+    border-radius: 9px;
+    background: linear-gradient(180deg, rgba(11, 15, 28, 0.88), rgba(8, 11, 20, 0.94));
+    border: 1px solid rgba(168, 190, 245, 0.32);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 0 6px;
+    z-index: 6;
+  }
+  .dock img { width: 32px; height: 32px; image-rendering: pixelated; }
+
+  /* ===== Interactive Quest Log Overlay (Options A & B) ===== */
+  .quest-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    background: rgba(5, 7, 15, 0.78);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .quest-overlay.open { display: flex; }
+  .quest-sheet {
+    width: 100%;
+    max-height: 78%;
+    overflow-y: auto;
+    background: linear-gradient(180deg, #121A32 0%, #0A0F20 100%);
+    border: 2px solid #070A14;
+    box-shadow: inset 0 0 0 1.5px var(--gold), 0 12px 30px rgba(0, 0, 0, 0.75);
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .quest-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 1px dashed rgba(242, 186, 90, 0.45);
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 10px;
+    color: var(--gold-hi);
+  }
+  .quest-item {
+    padding: 6px 5px;
+    border-radius: 5px;
+    background: rgba(7, 10, 20, 0.55);
+    border: 1px solid rgba(154, 168, 204, 0.22);
+    margin-bottom: 6px;
+  }
+  .quest-main {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+  }
+  .quest-sub-list {
+    margin: 5px 0 0 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .quest-sub {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: #C7D3F0;
+    cursor: pointer;
+  }
+  .quest-sub.done span { text-decoration: line-through; opacity: 0.5; }
+  .quest-empty {
+    text-align: center;
+    padding: 18px 8px;
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 9px;
+    color: #A8F0C4;
+  }
+  .quest-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    gap: 6px;
+  }
+
+  /* ===== 4th Phone: Left Widget Hub (Read-Only Today's Routines) ===== */
+  .hub-screen {
+    background:
+      radial-gradient(circle at 1px 1px, rgba(168, 190, 245, 0.08) 1px, transparent 0) 0 0 / 12px 12px,
+      linear-gradient(180deg, #090D1F 0%, #0C1227 56%, #060812 100%);
+    padding: 26px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .hub-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .hub-hdr-title {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 13px;
+    color: var(--cream);
+  }
+  .hub-hdr-date {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 8px;
+    color: var(--muted);
+  }
+  .hub-card {
+    background: linear-gradient(180deg, rgba(17, 23, 46, 0.92), rgba(10, 14, 28, 0.95));
+    border: 1.5px solid #070A14;
+    box-shadow: inset 0 0 0 1px rgba(176, 192, 235, 0.30);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .hub-card-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 7px;
+  }
+  .hub-card-title {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 9px;
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .hub-chip-ro {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 7px;
+    color: var(--cyan);
+    background: rgba(140, 226, 255, 0.12);
+    border: 1px solid rgba(140, 226, 255, 0.4);
+    padding: 1.5px 4.5px;
+    border-radius: 3px;
+  }
+  .lights-mini {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .light-tile {
+    background: #0C1226;
+    border: 1px solid rgba(168, 190, 245, 0.25);
+    border-radius: 6px;
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .light-tile.on {
+    border-color: rgba(242, 186, 90, 0.6);
+    background: linear-gradient(135deg, rgba(242, 186, 90, 0.14), #0C1226 70%);
+  }
+  .light-name { font-size: 9.5px; font-weight: 600; color: var(--cream); display: flex; justify-content: space-between; }
+  .fader-bars { display: flex; gap: 2px; }
+  .fader-bars i { flex: 1; height: 5px; border-radius: 1px; background: #1D2644; display: block; }
+  .fader-bars i.lit { background: var(--gold); }
+
+  /* Day switcher pills for live weekday preview */
+  .day-strip {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+    margin-bottom: 8px;
+  }
+  .day-btn {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 7.5px;
+    padding: 3.5px 0;
+    border-radius: 3px;
+    border: 1px solid rgba(168, 190, 245, 0.24);
+    background: #080C18;
+    color: var(--muted);
+    cursor: pointer;
+    text-align: center;
+  }
+  .day-btn.active {
+    background: rgba(242, 186, 90, 0.22);
+    border-color: var(--gold);
+    color: var(--gold-hi);
+  }
+  .routine-group {
+    background: rgba(7, 10, 20, 0.56);
+    border: 1px solid rgba(154, 168, 204, 0.22);
+    border-radius: 6px;
+    padding: 7px 8px;
+    margin-bottom: 7px;
+  }
+  .routine-group:last-of-type { margin-bottom: 0; }
+  .routine-name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--cream);
+    margin-bottom: 4px;
+  }
+  .routine-tag {
+    font-family: 'Silkscreen', monospace;
+    font-size: 6.5px;
+    color: var(--muted);
+  }
+  .slot-block {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px dashed rgba(154, 168, 204, 0.2);
+  }
+  .slot-block:first-of-type { margin-top: 2px; padding-top: 0; border-top: none; }
+  .slot-lbl {
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 7px;
+    color: var(--gold);
+    letter-spacing: 0.4px;
+    margin-bottom: 2px;
+  }
+  .slot-line {
+    font-size: 10px;
+    line-height: 1.42;
+    color: #DFE7FA;
+    padding-left: 8px;
+    position: relative;
+  }
+  .slot-line::before {
+    content: '';
+    position: absolute;
+    left: 1px;
+    top: 6px;
+    width: 3px;
+    height: 3px;
+    background: var(--cyan);
+  }
+  .hub-footer-btn {
+    margin-top: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 5px;
+    background: rgba(140, 226, 255, 0.10);
+    border: 1px solid rgba(140, 226, 255, 0.42);
+    color: #C7F2FF;
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 8px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .hub-note {
+    font-size: 10px;
+    line-height: 1.35;
+    color: var(--muted);
+    background: rgba(7, 10, 20, 0.5);
+    border-left: 2px solid var(--gold);
+    padding: 6px 8px;
+    border-radius: 0 5px 5px 0;
+  }
+
+  /* Sparkle burst notification toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%) translateY(16px);
+    background: #0F172E;
+    border: 1.5px solid var(--gold);
+    color: var(--gold-hi);
+    font-family: 'Silkscreen', ui-monospace, monospace;
+    font-size: 9px;
+    padding: 7px 12px;
+    border-radius: 6px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease, transform 180ms ease;
+    z-index: 90;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  footer {
+    max-width: 1520px;
+    margin: 22px auto 0;
+    padding: 0 16px;
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="title-wrap">
+      <div class="title">
+        <span>NOCTURNE 8-BIT &times; OBSIDIAN TODO</span>
+        <span class="chip-live" id="summaryBadge">3 ACTIVE &middot; 1 OVERDUE</span>
+      </div>
+      <div class="subtitle">Live palette-cycling pixel city preview &mdash; check off tasks in any phone to watch all 3 landscape concepts react simultaneously.</div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="timeSeg">
+        <button data-time="night" class="active">NIGHT</button>
+        <button data-time="midnight">MID</button>
+        <button data-time="sunset">SUNSET</button>
+        <button data-time="dawn">DAWN</button>
+        <button data-time="day">DAY</button>
+      </div>
+      <button class="act-btn primary" id="btnToggleAdd">+ ADD TASK</button>
+      <button class="act-btn" id="btnCompleteAll">CLEAR ALL</button>
+      <button class="act-btn" id="btnReset">RESET</button>
+    </div>
+  </div>
+  <div class="add-bar" id="addBar">
+    <input id="newTitle" type="text" placeholder="Task title (e.g., Buy oat milk)" maxlength="48"/>
+    <select id="newKind">
+      <option value="today">Today</option>
+      <option value="overdue">Overdue</option>
+      <option value="recurring">Recurring</option>
+    </select>
+    <button class="act-btn primary" id="btnSubmitAdd">SAVE</button>
+    <button class="act-btn" id="btnCancelAdd">CANCEL</button>
+  </div>
+</header>
+
+<main>
+  <!-- OPTION A: Rooftop Neon Billboard -->
+  <div class="col">
+    <div class="col-meta">
+      <div class="col-tag"><span>A. ROOFTOP NEON BILLBOARD</span><span class="pill">TOWER 3</span></div>
+      <div class="col-desc">Glowing pixel LED sign mounted on Tower 3 trusses cycling urgent task &amp; count. <strong>Click the billboard</strong> to open the Quest Log.</div>
+    </div>
+    <div class="phone" id="phoneA">
+      <div class="screen">
+        <canvas class="bg-canvas" width="195" height="422"></canvas>
+        <canvas class="diegetic-canvas" width="195" height="422"></canvas>
+        <div class="status-bar"><span>22:18</span><span>5G 94%</span></div>
+        <div class="hud-glance">
+          <canvas class="hud-sun" width="16" height="16"></canvas>
+          <div>
+            <div class="hud-date">FRI, 25 DEC</div>
+            <div class="hud-sub">23&deg;C &middot; CLEAR NIGHT</div>
+          </div>
+        </div>
+        <!-- Clickable hitbox over Tower 3 rooftop billboard (x:60..124, y:100..150 on 195x422) -->
+        <div class="hitbox" id="hitA" style="left:28%;top:23%;width:42%;height:12%;">
+          <span class="hitbox-tip">OPEN QUEST LOG</span>
+        </div>
+        <div class="shelves-zone"></div>
+        <div class="pager"><i></i><i class="on"></i><i></i><i></i></div>
+        <div class="dock"></div>
+        <div class="quest-overlay" data-overlay="A"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPTION B: Drifting Pixel Blimp + Rooftop Signal Flags -->
+  <div class="col">
+    <div class="col-meta">
+      <div class="col-tag"><span>B. BLIMP + SIGNAL FLAGS</span><span class="pill">ANIMATED</span></div>
+      <div class="col-desc">Cozy pixel blimp towing your urgent task across the sky + <strong>rooftop pennant flags</strong> (crimson = overdue, gold = active) that lower as you finish.</div>
+    </div>
+    <div class="phone" id="phoneB">
+      <div class="screen">
+        <canvas class="bg-canvas" width="195" height="422"></canvas>
+        <canvas class="diegetic-canvas" width="195" height="422"></canvas>
+        <div class="status-bar"><span>22:18</span><span>5G 94%</span></div>
+        <div class="hud-glance">
+          <canvas class="hud-sun" width="16" height="16"></canvas>
+          <div>
+            <div class="hud-date">FRI, 25 DEC</div>
+            <div class="hud-sub">23&deg;C &middot; CLEAR NIGHT</div>
+          </div>
+        </div>
+        <!-- Wide hitbox over upper sky corridor + rooftop flag zone -->
+        <div class="hitbox" id="hitB" style="left:4%;top:15%;width:92%;height:14%;">
+          <span class="hitbox-tip">OPEN QUEST LOG</span>
+        </div>
+        <div class="shelves-zone"></div>
+        <div class="pager"><i></i><i class="on"></i><i></i><i></i></div>
+        <div class="dock"></div>
+        <div class="quest-overlay" data-overlay="B"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPTION C: Cliffside Harbor Dispatch Plaque -->
+  <div class="col">
+    <div class="col-meta">
+      <div class="col-tag"><span>C. HARBOR DISPATCH PLAQUE</span><span class="pill">1-TAP CHECK</span></div>
+      <div class="col-desc">Bolted on iron posts right above your shelves &mdash; keeps 100% of sky &amp; skyline open while letting you <strong>check off tasks directly</strong> without opening a popup.</div>
+    </div>
+    <div class="phone" id="phoneC">
+      <div class="screen">
+        <canvas class="bg-canvas" width="195" height="422"></canvas>
+        <canvas class="diegetic-canvas" width="195" height="422"></canvas>
+        <div class="status-bar"><span>22:18</span><span>5G 94%</span></div>
+        <div class="hud-glance">
+          <canvas class="hud-sun" width="16" height="16"></canvas>
+          <div>
+            <div class="hud-date">FRI, 25 DEC</div>
+            <div class="hud-sub">23&deg;C &middot; CLEAR NIGHT</div>
+          </div>
+        </div>
+        <div class="plaque-wrap">
+          <div class="plaque" id="plaqueC"></div>
+          <div class="plaque-posts"><i></i><i></i></div>
+        </div>
+        <div class="shelves-zone"></div>
+        <div class="pager"><i></i><i class="on"></i><i></i><i></i></div>
+        <div class="dock"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4th PHONE: Left Widget Hub — Read-Only Today's Routines -->
+  <div class="col">
+    <div class="col-meta">
+      <div class="col-tag"><span class="hub-badge">LEFT HUB: ROUTINES</span><span class="pill blue">READ-ONLY</span></div>
+      <div class="col-desc">Lives inside your Left Widget Hub right below <strong>Lights</strong>. Shows today&rsquo;s <strong>Skincare</strong> &amp; <strong>Workout Split</strong> with <strong>zero checkboxes</strong>.</div>
+    </div>
+    <div class="phone" id="phoneHub">
+      <div class="screen hub-screen">
+        <div class="hub-hdr">
+          <span class="hub-hdr-title">HUB</span>
+          <span class="hub-hdr-date" id="hubDateLbl">FRI, 25 DEC</span>
+        </div>
+
+        <!-- Compact Lights deck preview -->
+        <div class="hub-card">
+          <div class="hub-card-hdr">
+            <span class="hub-card-title">&#9728; LIGHTS</span>
+            <span style="font-family:'Silkscreen',monospace;font-size:6.5px;color:#A8F0C4;">&#9632; HOME WI-FI</span>
+          </div>
+          <div class="lights-mini">
+            <div class="light-tile on">
+              <div class="light-name"><span>Living room</span><span style="color:var(--gold-hi);">80%</span></div>
+              <div class="fader-bars"><i class="lit"></i><i class="lit"></i><i class="lit"></i><i class="lit"></i><i></i></div>
+            </div>
+            <div class="light-tile">
+              <div class="light-name"><span>Game Room</span><span style="color:var(--muted);">OFF</span></div>
+              <div class="fader-bars"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- New Read-Only Today's Routines deck (/routines/today) -->
+        <div class="hub-card">
+          <div class="hub-card-hdr">
+            <span class="hub-card-title">&#9636; ROUTINES</span>
+            <span class="hub-chip-ro">READ-ONLY</span>
+          </div>
+          <div class="day-strip" id="dayStrip"></div>
+          <div id="routinesList"></div>
+          <button class="hub-footer-btn" id="btnFullSchedule">FULL SCHEDULE (MON&ndash;SUN) &#8599;</button>
+        </div>
+
+        <div class="hub-note">
+          <strong>IPC Live Schema:</strong> Reads <code>/routines/today</code> from <code>com.obsidian.todo.provider</code>. No checkboxes &mdash; tap card to open <code>RoutineScheduleActivity</code>.
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Tip: We can also <strong>combine</strong> concepts &mdash; e.g. <strong>Option B (Flags/Blimp)</strong> + <strong>Option C (1-Tap Harbor Plaque)</strong>, or keep the skyline minimalist with <strong>Option A (Neon Billboard)</strong>!
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script src="/docs/prototype/pixel_city_engine.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  /* ===== Shared Mock Data (mirrors com.obsidian.todo.provider schemas) ===== */
+  const INITIAL_TASKS = () => [
+    {
+      id: 't1',
+      title: 'Pay credit card bill',
+      isOverdue: true,
+      overdueDays: 1,
+      isRecurring: false,
+      subtasks: []
+    },
+    {
+      id: 't2',
+      title: 'Weekly Vitamin D',
+      isOverdue: false,
+      overdueDays: 0,
+      isRecurring: true,
+      subtasks: []
+    },
+    {
+      id: 't3',
+      title: 'Pick up dry cleaning',
+      isOverdue: false,
+      overdueDays: 0,
+      isRecurring: false,
+      subtasks: [
+        { id: 's1', title: 'Bring claim slip', done: true },
+        { id: 's2', title: 'Check navy blazer', done: false }
+      ]
+    }
+  ];
+
+  const WEEK_ROUTINES = {
+    1: { label: 'MON, 21 DEC', skincare: { EVENING: ['Gentle Cleanser', 'Salicylic Acid 2%', 'Barrier Moisturizer'], NIGHT: ['Peptide Eye Cream'] }, workout: { SESSION: ['Upper Body Push', '15m Core Circuit'] } },
+    2: { label: 'TUE, 22 DEC', skincare: { EVENING: ['Gentle Cleanser', 'Niacinamide 5%', 'Light Gel Cream'], NIGHT: ['Retinol 0.3%', 'Ceramide Balm'] }, workout: { SESSION: ['Lower Body Strength', '10m Mobility'] } },
+    3: { label: 'WED, 23 DEC', skincare: { EVENING: ['Gentle Cleanser', 'Vitamin C Serum', 'SPF / Moisturizer'], NIGHT: ['Hydrating Recovery Mask'] }, workout: { SESSION: ['Active Recovery Walk', '30m Zone 2'] } },
+    4: { label: 'THU, 24 DEC', skincare: { EVENING: ['Gentle Cleanser', 'Azelaic Acid 10%', 'Barrier Moisturizer'], NIGHT: ['Peptide Eye Cream'] }, workout: { SESSION: ['Upper Body Pull', 'Dead Hangs & Grip'] } },
+    5: { label: 'FRI, 25 DEC', skincare: { EVENING: ['Gentle Cleanser', 'Niacinamide 5%', 'Barrier Moisturizer'], NIGHT: ['Retinol 0.3% (Fri)', 'Peptide Eye Cream'] }, workout: { SESSION: ['Upper Body Push + Core', '20m Incline Walk'] } },
+    6: { label: 'SAT, 26 DEC', skincare: { EVENING: ['Gentle Cleanser', 'AHA/BHA Exfoliant', 'Deep Recovery Cream'], NIGHT: ['Squalane Facial Oil'] }, workout: { SESSION: ['Full Body Conditioning', 'Outdoor Run 5K'] } },
+    7: { label: 'SUN, 27 DEC', skincare: { EVENING: ['Micellar Rinse', 'Barrier Moisturizer'], NIGHT: ['Overnight Sleeping Mask'] }, workout: { SESSION: ['Rest Day', 'Full-Body Stretch 15m'] } }
+  };
+
+  let tasks = INITIAL_TASKS();
+  let selectedDay = 5; // Friday
+  let currentTime = 'night';
+  let openOverlay = null; // 'A' | 'B' | null
+  let animTick = 0;
+  let sparkles = []; // { phone: 'A'|'B'|'C', x, y, vx, vy, life, color }
+
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  function spawnSparkles(phoneKey, x, y, count = 10) {
+    const colors = ['#FFE293', '#F2BA5A', '#5FD196', '#FFFFFF'];
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 0.6 + Math.random() * 1.4;
+      sparkles.push({
+        phone: phoneKey, x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 0.6,
+        life: 16 + Math.floor(Math.random() * 10),
+        color: colors[i % colors.length]
+      });
+    }
+  }
+
+  /* ===== Populate Static Shelves & Dock icons (real baked PNGs!) ===== */
+  const SHELVES_HTML = `
+    <div class="shelf-card">
+      <div class="shelf-hdr">ESSENTIALS</div>
+      <div class="icon-row">
+        <div class="app-ic"><img src="/app/src/main/assets/themes/pixel_city/icons/whatsapp.png" alt=""><span>WhatsApp</span></div>
+        <div class="app-ic"><img src="/app/src/main/assets/themes/pixel_city/icons/instagram.png" alt=""><span>Instagram</span></div>
+        <div class="app-ic"><img src="/app/src/main/assets/themes/pixel_city/icons/youtube.png" alt=""><span>YouTube</span></div>
+        <div class="app-ic"><img src="/app/src/main/assets/themes/pixel_city/icons/maps.png" alt=""><span>Maps</span></div>
+      </div>
+    </div>
+    <div class="bento-2">
+      <div class="shelf-card">
+        <div class="shelf-hdr">AUDIO</div>
+        <div class="icon-row c2">
+          <div class="app-ic"><img src="/app/src/main/assets/themes/pixel_city/icons/apple_music.png" alt=""><span>Music</span></div>
+          <div class="app-ic"><img src="/app/src/main/assets/themes/pixel_city/icons/sound_connect.png" alt=""><span>Sony</span></div>
+        </div>
+      </div>
+      <div class="shelf-card">
+        <div class="shelf-hdr">TOOLS</div>
+        <div class="icon-row c2">
+          <div class="app-ic"><img src="/app/src/main/assets/themes/pixel_city/icons/solid_explorer.png" alt=""><span>Files</span></div>
+          <div class="app-ic"><img src="/app/src/main/assets/themes/pixel_city/icons/play_store.png" alt=""><span>Store</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+  const DOCK_HTML = `
+    <img src="/app/src/main/assets/themes/pixel_city/icons/phone.png" alt="Phone">
+    <img src="/app/src/main/assets/themes/pixel_city/icons/google_messages.png" alt="Messages">
+    <img src="/app/src/main/assets/themes/pixel_city/icons/chrome.png" alt="Chrome">
+    <img src="/app/src/main/assets/themes/pixel_city/icons/camera.png" alt="Camera">
+    <img src="/app/src/main/assets/themes/pixel_city/icons/settings.png" alt="Settings">
+  `;
+  document.querySelectorAll('.shelves-zone').forEach((el) => { el.innerHTML = SHELVES_HTML; });
+  document.querySelectorAll('.dock').forEach((el) => { el.innerHTML = DOCK_HTML; });
+
+  /* ===== Crisp 16x16 Crescent Moon + Sparkle HUD Sprite ===== */
+  function drawHudMoon(canvas, isDay) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 16, 16);
+    if (isDay) {
+      ctx.fillStyle = '#070A14';
+      ctx.fillRect(5, 5, 6, 6);
+      ctx.fillStyle = '#FCD977';
+      ctx.fillRect(5, 5, 6, 6);
+      ctx.fillStyle = '#FFF3B0';
+      ctx.fillRect(6, 5, 4, 2);
+      ctx.fillStyle = '#FFD466';
+      [[7,2,2,2],[7,12,2,2],[2,7,2,2],[12,7,2,2],[3,3,2,2],[11,3,2,2],[3,11,2,2],[11,11,2,2]].forEach(([x,y,w,h]) => ctx.fillRect(x,y,w,h));
+      return;
+    }
+    const rows = [
+      '................',
+      '.....####..#....',
+      '....##OO##.#....',
+      '...#OO#..###.#..',
+      '..#OO#....#.#...',
+      '..#OO#..........',
+      '..#OO#..........',
+      '..#OO#..........',
+      '..#OOO#.........',
+      '..#OOOO#..#.....',
+      '...#OOOO##O#....',
+      '....#OOOOOO#....',
+      '.....######.....',
+      '................',
+      '................',
+      '................'
+    ];
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const ch = rows[y][x];
+        if (ch === '#') { ctx.fillStyle = '#FFE293'; ctx.fillRect(x, y, 1, 1); }
+        else if (ch === 'O') { ctx.fillStyle = '#FFF7DC'; ctx.fillRect(x, y, 1, 1); }
+      }
+    }
+    ctx.fillStyle = '#FFE293';
+    ctx.fillRect(12, 2, 1, 3);
+    ctx.fillRect(11, 3, 3, 1);
+  }
+
+  /* ===== Boot Real PixelCityEngine on all 3 Home Phones ===== */
+  const phones = {
+    A: document.querySelector('#phoneA'),
+    B: document.querySelector('#phoneB'),
+    C: document.querySelector('#phoneC')
+  };
+  const engines = {};
+  const diegCtx = {};
+  Object.entries(phones).forEach(([k, el]) => {
+    const bg = el.querySelector('.bg-canvas');
+    engines[k] = window.PixelCityEngine.createEngine(bg, {
+      time: currentTime,
+      weather: 'clear',
+      holiday: 'none',
+      fps: 8,
+      celestialProgress: 0.72
+    });
+    diegCtx[k] = el.querySelector('.diegetic-canvas').getContext('2d');
+    drawHudMoon(el.querySelector('.hud-sun'), false);
+  });
+
+  /* ===== Mini 3x5 Pixel Font Helper for Native 195x422 Diegetic Signs ===== */
+  const F35 = {
+    'A':['010','101','111','101','101'],'B':['110','101','110','101','110'],'C':['011','100','100','100','011'],
+    'D':['110','101','101','101','110'],'E':['111','100','110','100','111'],'F':['111','100','110','100','100'],
+    'G':['011','100','101','101','011'],'H':['101','101','111','101','101'],'I':['111','010','010','010','111'],
+    'J':['001','001','001','101','010'],'K':['101','101','110','101','101'],'L':['100','100','100','100','111'],
+    'M':['101','111','101','101','101'],'N':['110','101','101','101','101'],'O':['010','101','101','101','010'],
+    'P':['110','101','110','100','100'],'Q':['010','101','101','011','001'],'R':['110','101','110','101','101'],
+    'S':['011','100','010','001','110'],'T':['111','010','010','010','010'],'U':['101','101','101','101','111'],
+    'V':['101','101','101','101','010'],'W':['101','101','101','111','101'],'X':['101','101','010','101','101'],
+    'Y':['101','101','010','010','010'],'Z':['111','001','010','100','111'],
+    '0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['110','001','010','100','111'],
+    '3':['110','001','010','001','110'],'4':['101','101','111','001','001'],'5':['111','100','110','001','110'],
+    '6':['011','100','111','101','111'],'7':['111','001','010','010','010'],'8':['111','101','111','101','111'],
+    '9':['111','101','111','001','110'],'!':['010','010','010','000','010'],':':['000','010','000','010','000'],
+    '.':['000','000','000','000','010'],'-':['000','000','111','000','000'],'*':['010','111','010','101','000'],
+    ' ':['000','000','000','000','000'],'+':['000','010','111','010','000']
+  };
+  function drawPxText(ctx, text, x, y, color, align = 'left') {
+    const up = String(text).toUpperCase();
+    const w = up.length * 4 - 1;
+    let cx = align === 'center' ? Math.round(x - w / 2) : Math.round(x);
+    ctx.fillStyle = color;
+    for (let i = 0; i < up.length; i++) {
+      const g = F35[up[i]] || F35[' '];
+      for (let ry = 0; ry < 5; ry++) {
+        for (let rx = 0; rx < 3; rx++) {
+          if (g[ry][rx] === '1') ctx.fillRect(cx + rx, y + ry, 1, 1);
+        }
+      }
+      cx += 4;
+    }
+  }
+  function pxRect(ctx, x, y, w, h, col) {
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  /* ===== Draw Diegetic Layers at 8 FPS ===== */
+  function renderDiegeticFrame() {
+    const activeCount = tasks.length;
+    const overdueCount = tasks.filter((t) => t.isOverdue).length;
+    const leadTask = tasks.find((t) => t.isOverdue) || tasks[0] || null;
+    const leadShort = leadTask ? leadTask.title.toUpperCase().slice(0, 16) : 'ALL CLEAR';
+
+    /* --- OPTION A: Rooftop Neon Billboard on Tower 3 (x=59..135, y=106..136) --- */
+    {
+      const ctx = diegCtx.A;
+      ctx.clearRect(0, 0, 195, 422);
+      const bx = 58, by = 109, bw = 74, bh = 27;
+
+      // Twin iron trusses anchoring billboard onto Tower 3 roofline (y=146)
+      pxRect(ctx, bx + 11, by + bh, 3, 14, '#070A14');
+      pxRect(ctx, bx + 12, by + bh, 1, 14, '#4C5E8A');
+      pxRect(ctx, bx + bw - 14, by + bh, 3, 14, '#070A14');
+      pxRect(ctx, bx + bw - 13, by + bh, 1, 14, '#4C5E8A');
+      // Cross brace
+      pxRect(ctx, bx + 14, by + bh + 4, bw - 28, 1, '#313F61');
+      pxRect(ctx, bx + 14, by + bh + 9, bw - 28, 1, '#25314D');
+
+      // Subtle atmospheric glow aura behind LED board
+      const glowCol = overdueCount > 0 ? 'rgba(232,75,89,0.22)' : (activeCount > 0 ? 'rgba(242,186,90,0.20)' : 'rgba(95,209,150,0.20)');
+      pxRect(ctx, bx - 3, by - 3, bw + 6, bh + 6, glowCol);
+
+      // Steel housing + pixel frame
+      pxRect(ctx, bx, by, bw, bh, '#070A14');
+      pxRect(ctx, bx + 1, by + 1, bw - 2, bh - 2, '#1A233D');
+      pxRect(ctx, bx + 2, by + 2, bw - 4, bh - 4, '#0A0F1F');
+
+      // Top & bottom chasing marquee bulbs
+      const accent = overdueCount > 0 ? '#E84B59' : (activeCount > 0 ? '#F2BA5A' : '#5FD196');
+      const hi = overdueCount > 0 ? '#FFB0B7' : (activeCount > 0 ? '#FFE7A3' : '#B8F7D6');
+      for (let i = 0; i < 12; i++) {
+        const lit = ((animTick + i) % 3) === 0;
+        pxRect(ctx, bx + 4 + i * 6, by + 1, 2, 1, lit ? hi : accent);
+        pxRect(ctx, bx + 4 + i * 6, by + bh - 2, 2, 1, lit ? hi : accent);
+      }
+
+      // LED readout text (cycles every ~2.5s between task title & count summary)
+      const showDetail = activeCount > 0 && Math.floor(animTick / 18) % 2 === 1;
+      if (activeCount === 0) {
+        drawPxText(ctx, '* ALL CLEAR *', bx + bw / 2, by + 7, '#5FD196', 'center');
+        drawPxText(ctx, 'QUIET NIGHT', bx + bw / 2, by + 16, '#DCE6FF', 'center');
+      } else {
+        const line1 = overdueCount > 0 ? `! ${overdueCount} OV . ${activeCount} TODO` : `${activeCount} TODO TODAY`;
+        drawPxText(ctx, line1, bx + bw / 2, by + 7, overdueCount > 0 ? '#FF9EA6' : '#FFE293', 'center');
+        if (showDetail) {
+          drawPxText(ctx, leadShort.slice(0, 15), bx + bw / 2, by + 16, '#F4ECD8', 'center');
+        } else {
+          drawPxText(ctx, leadTask.title.toUpperCase().slice(0, 15), bx + bw / 2, by + 16, '#F4ECD8', 'center');
+        }
+      }
+
+      // Tiny matching reflection shimmer in the bay water below Tower 3 (y=207..216)
+      const rx = bx + 22 + ((animTick * 2) % 8);
+      pxRect(ctx, rx, 209, 18, 1, glowCol);
+      pxRect(ctx, rx - 4, 213, 24, 1, glowCol);
+    }
+
+    /* --- OPTION B: Drifting Pixel Blimp + 3 Rooftop Pennant Flags --- */
+    {
+      const ctx = diegCtx.B;
+      ctx.clearRect(0, 0, 195, 422);
+
+      // 3 Rooftop Signal Flags: Spire (57,100), Clock Tower (115,108), Citadel (169,112)
+      const flagPoles = [
+        { x: 57, y: 100, slot: 0 },
+        { x: 115, y: 108, slot: 1 },
+        { x: 169, y: 112, slot: 2 }
+      ];
+      flagPoles.forEach(({ x, y, slot }) => {
+        const t = tasks[slot];
+        const poleH = 14;
+        pxRect(ctx, x, y - poleH, 1, poleH, '#C7D3F0');
+        pxRect(ctx, x, y - poleH - 1, 1, 1, '#FFE293');
+        if (t) {
+          const base = t.isOverdue ? '#E84B59' : (t.isRecurring ? '#5FC4E8' : '#F2BA5A');
+          const light = t.isOverdue ? '#FF9EA6' : (t.isRecurring ? '#A8ECFF' : '#FFE293');
+          const wave = Math.floor(animTick / 2 + slot) % 2;
+          pxRect(ctx, x + 1, y - poleH + 1, 3, 5, base);
+          pxRect(ctx, x + 4, y - poleH + 1 + wave, 4, 4, base);
+          pxRect(ctx, x + 8, y - poleH + 2 + wave, 3, 2, light);
+          pxRect(ctx, x + 1, y - poleH + 1, 4, 1, light);
+        }
+      });
+
+      // Drifting Pixel Blimp gliding left -> right across upper sky corridor (y = 70)
+      const span = 290;
+      const headX = ((animTick * 1.15) % span) - 36;
+      const by = 68 + Math.round(Math.sin(animTick * 0.22) * 1.5);
+
+      // Tow cable + waving quest banner trailing behind blimp
+      const bannerText = activeCount === 0 ? '* ALL CLEAR *' : `${activeCount} TODO: ${leadShort.slice(0, 12)}`;
+      const banW = Math.max(46, bannerText.length * 4 + 8);
+      const banX = Math.round(headX - banW - 8);
+      const banY = by + 4;
+      const flap = Math.floor(animTick / 3) % 2;
+
+      // Cable
+      pxRect(ctx, banX + banW, by + 7, 8, 1, '#9AA8CC');
+
+      // Banner body
+      const bBorder = overdueCount > 0 ? '#E84B59' : (activeCount > 0 ? '#F2BA5A' : '#5FD196');
+      pxRect(ctx, banX - 1, banY - 1, banW + 2, 11, '#070A14');
+      pxRect(ctx, banX, banY, banW, 9, '#121A32');
+      pxRect(ctx, banX, banY, banW, 1, bBorder);
+      pxRect(ctx, banX, banY + 8, banW, 1, bBorder);
+      // Swallowtail notch at rear
+      pxRect(ctx, banX - 2, banY + (flap ? 1 : 0), 2, 3, bBorder);
+      pxRect(ctx, banX - 2, banY + 5 + (flap ? 0 : 1), 2, 3, bBorder);
+      drawPxText(ctx, bannerText, banX + 4, banY + 2, activeCount === 0 ? '#A8F0C4' : '#FFF4D8', 'left');
+
+      // Cute retro airship hull (at headX, by)
+      const hx = Math.round(headX);
+      pxRect(ctx, hx + 4, by, 22, 11, '#070A14');
+      pxRect(ctx, hx + 1, by + 2, 28, 7, '#070A14');
+      pxRect(ctx, hx + 5, by + 1, 20, 9, '#2D3F6B');
+      pxRect(ctx, hx + 2, by + 3, 26, 5, '#4A6299');
+      pxRect(ctx, hx + 5, by + 2, 18, 2, '#9EB4E0'); // top sky sheen
+      // Warm stripe + tail fins + gondola
+      pxRect(ctx, hx + 2, by + 5, 26, 1, '#F2BA5A');
+      pxRect(ctx, hx - 1, by + 1, 4, 3, '#E84B59');
+      pxRect(ctx, hx - 1, by + 7, 4, 3, '#E84B59');
+      pxRect(ctx, hx + 11, by + 10, 9, 3, '#070A14');
+      pxRect(ctx, hx + 12, by + 11, 7, 1, '#FFE293'); // glowing gondola window
+      // Blinking nose beacon
+      if (Math.floor(animTick / 4) % 2 === 0) pxRect(ctx, hx + 29, by + 5, 2, 1, '#FFE293');
+    }
+
+    /* --- OPTION C: Ambient sparkles over plaque check-off --- */
+    diegCtx.C.clearRect(0, 0, 195, 422);
+
+    /* --- Render active sparkles on all canvases --- */
+    for (let i = sparkles.length - 1; i >= 0; i--) {
+      const sp = sparkles[i];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vy += 0.08;
+      sp.life--;
+      if (sp.life <= 0) { sparkles.splice(i, 1); continue; }
+      const c = diegCtx[sp.phone];
+      if (c) pxRect(c, sp.x, sp.y, sp.life > 8 ? 2 : 1, sp.life > 8 ? 2 : 1, sp.color);
+    }
+  }
+
+  /* ===== Render Option C Cliffside Harbor Dispatch Plaque ===== */
+  function renderPlaqueC() {
+    const root = document.getElementById('plaqueC');
+    const ov = tasks.filter((t) => t.isOverdue).length;
+    if (tasks.length === 0) {
+      root.innerHTML = `
+        <div class="plaque-clear">
+          <span>&#10022; HARBOR CLEAR</span>
+          <button class="mini-key" id="plaqueAddBtn">+ ADD</button>
+        </div>
+      `;
+      root.querySelector('#plaqueAddBtn').onclick = () => openAddBar();
+      return;
+    }
+    const visible = tasks.slice(0, 3);
+    const extra = tasks.length - visible.length;
+    root.innerHTML = `
+      <div class="plaque-head">
+        <span class="plaque-title">
+          <i class="led-dot ${ov > 0 ? '' : 'ok'}"></i>
+          QUEST LOG &middot; ${tasks.length}
+        </span>
+        <div class="plaque-actions">
+          ${extra > 0 ? `<span style="font-family:'Silkscreen',monospace;font-size:6.5px;color:var(--muted);">+${extra}</span>` : ''}
+          <button class="mini-key" id="plaqueAddBtn">+</button>
+        </div>
+      </div>
+      ${visible.map((t) => {
+        const badge = t.isOverdue
+          ? '<span class="plaque-tag ov">! 1D</span>'
+          : t.isRecurring
+            ? '<span class="plaque-tag rec">WK</span>'
+            : (t.subtasks.length ? `<span class="plaque-tag sub">${t.subtasks.filter(s => s.done).length}/${t.subtasks.length}</span>` : '');
+        return `
+          <div class="plaque-row" data-tid="${t.id}">
+            <span class="px-check ${t.isOverdue ? 'overdue' : ''}"></span>
+            <span class="plaque-txt">${esc(t.title)}</span>
+            ${badge}
+          </div>`;
+      }).join('')}
+    `;
+    root.querySelector('#plaqueAddBtn').onclick = (e) => { e.stopPropagation(); openAddBar(); };
+    root.querySelectorAll('.plaque-row').forEach((row) => {
+      row.onclick = () => {
+        const tid = row.dataset.tid;
+        row.classList.add('done-burst');
+        spawnSparkles('C', 32 + Math.random() * 60, 214, 12);
+        setTimeout(() => toggleTask(tid), 150);
+      };
+    });
+  }
+
+  /* ===== Render Quest Log Overlays (Options A & B) ===== */
+  function renderOverlays() {
+    ['A', 'B'].forEach((key) => {
+      const ov = document.querySelector(`.quest-overlay[data-overlay="${key}"]`);
+      if (openOverlay !== key) { ov.classList.remove('open'); return; }
+      ov.classList.add('open');
+      ov.innerHTML = `
+        <div class="quest-sheet">
+          <div class="quest-head">
+            <span>&#9636; QUEST LOG (${tasks.length})</span>
+            <button class="mini-key" data-close>CLOSE</button>
+          </div>
+          ${tasks.length === 0 ? '<div class="quest-empty">&#10022; ALL QUESTS COMPLETE!</div>' : tasks.map((t) => `
+            <div class="quest-item">
+              <div class="quest-main" data-toggle="${t.id}">
+                <span class="px-check ${t.isOverdue ? 'overdue' : ''}"></span>
+                <span class="plaque-txt">${esc(t.title)}</span>
+                ${t.isOverdue ? '<span class="plaque-tag ov">! 1D</span>' : t.isRecurring ? '<span class="plaque-tag rec">WK</span>' : ''}
+              </div>
+              ${t.subtasks.length ? `
+                <div class="quest-sub-list">
+                  ${t.subtasks.map((s) => `
+                    <div class="quest-sub ${s.done ? 'done' : ''}" data-sub="${t.id}:${s.id}">
+                      <span class="px-check ${s.done ? 'checked' : ''}" style="width:11px;height:11px;font-size:7px;">${s.done ? 'X' : ''}</span>
+                      <span>${esc(s.title)}</span>
+                    </div>
+                  `).join('')}
+                </div>` : ''}
+            </div>
+          `).join('')}
+          <div class="quest-foot">
+            <button class="act-btn primary" data-add>+ QUICK ADD</button>
+            <button class="act-btn" data-close>DONE</button>
+          </div>
+        </div>
+      `;
+      ov.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => { openOverlay = null; renderOverlays(); }; });
+      ov.querySelector('[data-add]').onclick = () => { openOverlay = null; renderOverlays(); openAddBar(); };
+      ov.querySelectorAll('[data-toggle]').forEach((el) => {
+        el.onclick = () => {
+          spawnSparkles(key, 98, 120, 14);
+          toggleTask(el.dataset.toggle);
+        };
+      });
+      ov.querySelectorAll('[data-sub]').forEach((el) => {
+        el.onclick = () => {
+          const [tid, sid] = el.dataset.sub.split(':');
+          const t = tasks.find((x) => x.id === tid);
+          const s = t && t.subtasks.find((x) => x.id === sid);
+          if (s) { s.done = !s.done; syncAll(); showToast(`Subtask ${s.done ? 'checked' : 'unchecked'}`); }
+        };
+      });
+      ov.onclick = (e) => { if (e.target === ov) { openOverlay = null; renderOverlays(); } };
+    });
+  }
+
+  /* ===== Render 4th Phone: Left Widget Hub Today's Routines (Read-Only) ===== */
+  const DAY_ABBR = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  function renderHubRoutines() {
+    const strip = document.getElementById('dayStrip');
+    strip.innerHTML = DAY_ABBR.map((d, i) =>
+      `<button class="day-btn ${selectedDay === i + 1 ? 'active' : ''}" data-day="${i + 1}">${d}</button>`
+    ).join('');
+    strip.querySelectorAll('.day-btn').forEach((b) => {
+      b.onclick = () => { selectedDay = Number(b.dataset.day); renderHubRoutines(); };
+    });
+
+    const data = WEEK_ROUTINES[selectedDay];
+    document.getElementById('hubDateLbl').textContent = data.label;
+    const renderSlots = (obj) => Object.entries(obj).map(([slot, lines]) => `
+      <div class="slot-block">
+        <div class="slot-lbl">${esc(slot)}</div>
+        ${lines.map((l) => `<div class="slot-line">${esc(l)}</div>`).join('')}
+      </div>
+    `).join('');
+
+    document.getElementById('routinesList').innerHTML = `
+      <div class="routine-group">
+        <div class="routine-name"><span>Skincare</span><span class="routine-tag">DAILY PLAN</span></div>
+        ${renderSlots(data.skincare)}
+      </div>
+      <div class="routine-group">
+        <div class="routine-name"><span>Workout Split</span><span class="routine-tag">TRAINING</span></div>
+        ${renderSlots(data.workout)}
+      </div>
+    `;
+  }
+
+  /* ===== Shared Task Mutations ===== */
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function toggleTask(id) {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    tasks = tasks.filter((x) => x.id !== id);
+    spawnSparkles('A', 96, 122, 10);
+    spawnSparkles('B', 115, 96, 12);
+    syncAll();
+    showToast(`Completed: ${t.title}`);
+  }
+  function syncAll() {
+    const ov = tasks.filter((t) => t.isOverdue).length;
+    document.getElementById('summaryBadge').textContent = `${tasks.length} ACTIVE · ${ov} OVERDUE`;
+    renderPlaqueC();
+    renderOverlays();
+    renderDiegeticFrame();
+  }
+
+  /* ===== Controls Wiring ===== */
+  document.querySelectorAll('#timeSeg button').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('#timeSeg button').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentTime = btn.dataset.time;
+      const celMap = { dawn: 0.14, day: 0.52, sunset: 0.88, night: 0.72, midnight: 0.45 };
+      Object.entries(engines).forEach(([k, eng]) => {
+        eng.setState({ time: currentTime, celestialProgress: celMap[currentTime] ?? 0.72 });
+        drawHudMoon(phones[k].querySelector('.hud-sun'), currentTime === 'day');
+        phones[k].querySelector('.hud-sub').textContent = currentTime === 'day' ? '26°C · CLEAR SKY' : (currentTime === 'sunset' ? '24°C · GOLDEN DUSK' : '23°C · CLEAR NIGHT');
+      });
+    };
+  });
+
+  document.getElementById('hitA').onclick = () => { openOverlay = 'A'; renderOverlays(); };
+  document.getElementById('hitB').onclick = () => { openOverlay = 'B'; renderOverlays(); };
+  document.getElementById('btnFullSchedule').onclick = () => showToast('Opens com.obsidian.todo.RoutineScheduleActivity');
+
+  const addBar = document.getElementById('addBar');
+  const newTitle = document.getElementById('newTitle');
+  function openAddBar() { addBar.classList.add('open'); newTitle.focus(); }
+  document.getElementById('btnToggleAdd').onclick = () => addBar.classList.toggle('open');
+  document.getElementById('btnCancelAdd').onclick = () => { addBar.classList.remove('open'); newTitle.value = ''; };
+  document.getElementById('btnSubmitAdd').onclick = () => {
+    const val = newTitle.value.trim();
+    if (!val) return;
+    const kind = document.getElementById('newKind').value;
+    tasks.unshift({
+      id: 't' + Date.now(),
+      title: val,
+      isOverdue: kind === 'overdue',
+      overdueDays: kind === 'overdue' ? 1 : 0,
+      isRecurring: kind === 'recurring',
+      subtasks: []
+    });
+    newTitle.value = '';
+    addBar.classList.remove('open');
+    syncAll();
+    showToast(`Added via quick_add_task: ${val}`);
+  };
+  newTitle.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btnSubmitAdd').click(); });
+
+  document.getElementById('btnCompleteAll').onclick = () => {
+    tasks = [];
+    spawnSparkles('A', 96, 122, 16);
+    spawnSparkles('B', 115, 96, 16);
+    spawnSparkles('C', 96, 214, 16);
+    syncAll();
+    showToast('All tasks complete — serene night sky!');
+  };
+  document.getElementById('btnReset').onclick = () => {
+    tasks = INITIAL_TASKS();
+    openOverlay = null;
+    syncAll();
+    showToast('Sample tasks restored');
+  };
+
+  /* ===== Start 8 FPS Diegetic Sync Loop ===== */
+  syncAll();
+  renderHubRoutines();
+  setInterval(() => {
+    animTick++;
+    renderDiegeticFrame();
+  }, 125);
+})();
+</script>
+</body>
+</html>

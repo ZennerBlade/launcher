@@ -1,7 +1,7 @@
 package com.obsidian.launcher.ui.theme.thickglass
 
 /**
- * Auto-generated catalog of all 198 locked Encased Thick Glass icon assets
+ * Auto-generated catalog of all 206 locked Encased Thick Glass icon assets
  * packed under `assets/themes/thick_glass/icons/<assetId>.webp`.
  */
 data class ThickGlassIconEntry(
@@ -13,9 +13,34 @@ data class ThickGlassIconEntry(
 )
 
 object ThickGlassIconCatalog {
+    private val quickShareEntry = ThickGlassIconEntry("quick_share", 0xFF1A73E8L, 0xFF8AB4F8L, 0xFF0D47A1L, true)
+    private val bluetoothEntry = ThickGlassIconEntry("bluetooth", 0xFF0062D1L, 0xFF66B2FFL, 0xFF003B8EL, true)
+    private val printEntry = ThickGlassIconEntry("print_service", 0xFF475569L, 0xFFCBD5E1L, 0xFF1E293BL, true)
+    private val oppoShareEntry = ThickGlassIconEntry("oppo_share", 0xFF00B873L, 0xFF6EE7B7L, 0xFF006B42L, true)
+    private val linkToWindowsEntry = ThickGlassIconEntry("link_to_windows", 0xFF0078D4L, 0xFF7DD3FCL, 0xFF0A2E5CL, true)
+    private val walletEntry = ThickGlassIconEntry("google_wallet", 0xFF4285F4L, 0xFFB2CDFBL, 0xFF085CE7L, false)
+    private val packageInstallerEntry = ThickGlassIconEntry("package_installer", 0xFF0D9488L, 0xFF5EEAD4L, 0xFF064E49L, true)
+
     val byComponent: Map<String, ThickGlassIconEntry> = mapOf(
         "com.android.contacts/com.android.contacts.PeopleActivityAlias" to ThickGlassIconEntry("contacts_coloros", 0xFF22C55EL, 0xFF78E9A2L, 0xFF158B40L, false),
-        "com.android.contacts/.PeopleActivityAlias" to ThickGlassIconEntry("contacts_coloros", 0xFF22C55EL, 0xFF78E9A2L, 0xFF158B40L, false)
+        "com.android.contacts/.PeopleActivityAlias" to ThickGlassIconEntry("contacts_coloros", 0xFF22C55EL, 0xFF78E9A2L, 0xFF158B40L, false),
+        // GMS Quick Share (component-only so unrelated GMS services are never overridden)
+        "com.google.android.gms/com.google.android.gms.nearby.sharing.main.MainActivity" to quickShareEntry,
+        "com.google.android.gms/com.google.android.gms.nearby.sharing.ShareSheetActivity" to quickShareEntry,
+        "com.google.android.gms/com.google.android.gms.nearby.sharing.ShareSheetActivityV2" to quickShareEntry,
+        "com.google.android.gms/com.google.android.gms.nearby.sharing.SendActivity" to quickShareEntry,
+        "com.google.android.gms/com.google.android.gms.nearby.sharing.ReceiveSurfaceActivity" to quickShareEntry,
+        "com.google.android.gms/com.google.android.gms.nearby.sharing.MainActivity" to quickShareEntry,
+        "com.google.android.gms/com.google.android.gms.nearby.sharing.SettingsActivity" to quickShareEntry,
+        "com.google.android.gms/com.google.android.gms.nearby.sharing.InternalShareSheetActivity" to quickShareEntry,
+        "com.google.android.gms/com.google.android.gms.nearby.sharing.ShareSheetProxyActivity" to quickShareEntry,
+        // GMS Google Wallet / Pay aliases
+        "com.google.android.gms/com.google.android.gms.pay.deeplink.AliasProcessImageResourceActivity" to walletEntry,
+        "com.google.android.gms/com.google.android.gms.pay.deeplink.AliasProcessAdditionalMimeTypesActivity" to walletEntry,
+        "com.google.android.gms/com.google.android.gms.pay.main.PayActivity" to walletEntry,
+        "com.google.android.gms/com.google.android.gms.pay.pass.PassImportActivity" to walletEntry,
+        "com.google.android.gms/com.google.android.gms.tapandpay.TapAndPayActivity" to walletEntry,
+        "com.oplus.stdsp/com.oplus.stdsp.extappdetail.model.entrance.HostCompatibleActivity" to packageInstallerEntry
     )
 
     val byPackage: Map<String, ThickGlassIconEntry> = mapOf(
@@ -216,7 +241,29 @@ object ThickGlassIconCatalog {
         "com.kitkagames.fallbuddies" to ThickGlassIconEntry("stumble_guys", 0xFF0EA5E9L, 0xFF7AD0F7L, 0xFF0677AAL, true),
         "com.busbercs.sugar" to ThickGlassIconEntry("sugar_and_spice", 0xFFF472B6L, 0xFFF9B3D8L, 0xFFF42B94L, false),
         "com.feralinteractive.xcom2_android" to ThickGlassIconEntry("xcom_2", 0xFF06B6D4L, 0xFF5AE3FBL, 0xFF017D92L, false),
-        "com.google.android.dialer" to ThickGlassIconEntry("phone", 0xFF22C55EL, 0xFF86EFACL, 0xFF16A34AL, false)
+        "com.google.android.dialer" to ThickGlassIconEntry("phone", 0xFF22C55EL, 0xFF86EFACL, 0xFF16A34AL, false),
+        "com.android.bluetooth" to bluetoothEntry,
+        "com.google.android.bluetooth" to bluetoothEntry,
+        "com.oplus.bluetooth" to bluetoothEntry,
+        "com.android.bips" to printEntry,
+        "com.android.printspooler" to printEntry,
+        "com.oplus.print" to printEntry,
+        "com.coloros.print" to printEntry,
+        "com.heytap.print" to printEntry,
+        "com.coloros.oshare" to oppoShareEntry,
+        "com.oplus.oshare" to oppoShareEntry,
+        "com.heytap.oshare" to oppoShareEntry,
+        "com.oplus.instantshare" to oppoShareEntry,
+        "com.microsoft.appmanager" to linkToWindowsEntry,
+        "com.oplus.synergy" to linkToWindowsEntry,
+        "com.oplus.linker" to linkToWindowsEntry,
+        "com.heytap.linker" to linkToWindowsEntry,
+        "com.heytap.synergy" to linkToWindowsEntry,
+        "com.oplus.stdsp" to packageInstallerEntry,
+        "com.google.android.packageinstaller" to packageInstallerEntry,
+        "com.android.packageinstaller" to packageInstallerEntry,
+        "com.obsidian.iconpack.thickglass" to ThickGlassIconEntry("iconpack_thickglass", 0xFF38BDF8L, 0xFFBAE6FDL, 0xFF0284C7L, true),
+        "com.obsidian.iconpack.pixelcity" to ThickGlassIconEntry("iconpack_pixelcity", 0xFF1E2957L, 0xFFF2BA5AL, 0xFF090D20L, false)
     )
 
     /**
@@ -230,6 +277,11 @@ object ThickGlassIconCatalog {
         }
         if (packageName == "com.truecaller" && (shortcutId.contains("dial", ignoreCase = true) || label.contains("dial", ignoreCase = true) || label.contains("call", ignoreCase = true))) {
             return ThickGlassIconEntry("phone", 0xFF22C55EL, 0xFF86EFACL, 0xFF16A34AL, false)
+        }
+        if (packageName.equals("in.swiggy.android", ignoreCase = true) &&
+            (shortcutId.contains("instamart", ignoreCase = true) || label.contains("instamart", ignoreCase = true))
+        ) {
+            return ThickGlassIconEntry("instamart", 0xFF1D63FFL, 0xFF93C5FDL, 0xFF0A257AL, true)
         }
         return null
     }

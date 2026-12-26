@@ -1,8 +1,23 @@
 package com.obsidian.launcher.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.obsidian.launcher.core.model.LauncherSettings
+import com.obsidian.launcher.core.smarthome.decodeHtmlEntities
+import com.obsidian.launcher.core.smarthome.isSamsungTvDescriptor
+import com.obsidian.launcher.core.todo.parseTodoSubtasksJson
+import com.obsidian.launcher.ui.theme.pixelcity.Nocturne8BitTheme
+import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityAtmosphereStore
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityChrome
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityEngine
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityHoliday
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityIconCatalog
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTimeOfDay
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTodoMode
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityWeather
 import com.obsidian.launcher.ui.theme.thickglass.EncasedThickGlassTheme
 import com.obsidian.launcher.ui.theme.thickglass.THICK_GLASS_THEME_ID
+import com.obsidian.launcher.ui.theme.thickglass.ThickGlassIconCatalog
 import com.obsidian.launcher.ui.theme.thickglass.ThickGlassPolarity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -144,5 +159,231 @@ class ThemeRegistryTest {
         assertEquals(explicitDefault.palette, lowClamp.palette)
         assertEquals(explicitDefault.surfaces, lowClamp.surfaces)
         assertEquals(explicitDefault.previewSwatches, lowClamp.previewSwatches)
+    }
+
+    @Test
+    fun nocturne8BitRegistersOverlayIconsAndPixelChrome() {
+        assertTrue(ThemeRegistry.allThemes.contains(Nocturne8BitTheme))
+        val resolved = ThemeRegistry.resolve(PIXEL_CITY_THEME_ID, pixelChromeStyle = PixelCityChrome.RPG.id)
+        assertEquals(PIXEL_CITY_THEME_ID, resolved.id)
+        assertTrue(resolved.surfaces.usePixelChrome)
+        assertEquals(PixelCityChrome.RPG.id, resolved.surfaces.pixelChromeStyle)
+        assertTrue(resolved.icons.overridesUserIconPack)
+        assertTrue(resolved.icons.useNearestFilter)
+        assertNotNull(resolved.wallpaper.overlayBackdrop)
+        assertNotNull(ThemeRegistry.iconProviderFor(PIXEL_CITY_THEME_ID))
+
+        val minimal = ThemeRegistry.resolve(PIXEL_CITY_THEME_ID, pixelChromeStyle = PixelCityChrome.MINIMAL.id)
+        assertEquals(Color.Transparent, minimal.surfaces.spatialFillTop)
+        assertEquals(Color.Transparent, minimal.surfaces.spatialFillBottom)
+
+        assertEquals(PixelCityChrome.CLEAN, PixelCityChrome.fromId("unknown"))
+        assertEquals(PixelCityWeather.AUTO, PixelCityWeather.fromId("unknown"))
+        assertEquals(PixelCityWeather.RAIN, PixelCityWeather.AUTO.resolveEffective(PixelCityWeather.RAIN))
+        assertEquals(PixelCityWeather.CLEAR, PixelCityWeather.AUTO.resolveEffective(null))
+        assertEquals(PixelCityWeather.CLEAR, PixelCityWeather.AUTO.resolveEffective(PixelCityWeather.AUTO))
+        assertEquals(PixelCityWeather.SNOW, PixelCityWeather.SNOW.resolveEffective(PixelCityWeather.RAIN))
+
+        assertEquals(PixelCityTimeOfDay.AUTO, PixelCityTimeOfDay.fromId("unknown"))
+        assertEquals(PixelCityTimeOfDay.MIDNIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(2))
+        assertEquals(PixelCityTimeOfDay.DAWN, PixelCityTimeOfDay.AUTO.resolveEffective(6))
+        assertEquals(PixelCityTimeOfDay.DAY, PixelCityTimeOfDay.AUTO.resolveEffective(13))
+        assertEquals(PixelCityTimeOfDay.SUNSET, PixelCityTimeOfDay.AUTO.resolveEffective(18))
+        assertEquals(PixelCityTimeOfDay.NIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(22))
+
+        // Sunrise 6:40 AM (400), Sunset 6:00 PM (1080)
+        assertEquals(PixelCityTimeOfDay.MIDNIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(120, 400, 1080))
+        assertEquals(PixelCityTimeOfDay.DAWN, PixelCityTimeOfDay.AUTO.resolveEffective(400, 400, 1080))
+        assertEquals(PixelCityTimeOfDay.DAY, PixelCityTimeOfDay.AUTO.resolveEffective(780, 400, 1080))
+        assertEquals(PixelCityTimeOfDay.SUNSET, PixelCityTimeOfDay.AUTO.resolveEffective(1060, 400, 1080))
+        assertEquals(PixelCityTimeOfDay.NIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(1260, 400, 1080))
+        assertEquals(PixelCityTimeOfDay.MIDNIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(120, null, null))
+
+        // Celestial left-to-right arc progress (sunrise 400 -> dawnStart 355, sunset 1080 -> sunsetEnd 1120)
+        assertEquals(0.0f, PixelCityTimeOfDay.AUTO.computeCelestialProgress(355, 400, 1080), 0.01f)
+        assertEquals(0.5f, PixelCityTimeOfDay.AUTO.computeCelestialProgress(738, 400, 1080), 0.02f)
+        assertEquals(1.0f, PixelCityTimeOfDay.AUTO.computeCelestialProgress(1120, 400, 1080), 0.01f)
+        assertTrue(PixelCityTimeOfDay.AUTO.computeCelestialProgress(1121, 400, 1080) < 0.02f)
+        assertEquals(0.5f, PixelCityTimeOfDay.AUTO.computeCelestialProgress(18, 400, 1080), 0.03f)
+        assertTrue(PixelCityTimeOfDay.AUTO.computeCelestialProgress(354, 400, 1080) > 0.98f)
+        assertEquals(0.5f, PixelCityTimeOfDay.AUTO.computeCelestialProgress(740, null, null), 0.05f)
+        assertEquals(0.10f, PixelCityTimeOfDay.DAWN.computeCelestialProgress(740, 400, 1080), 1e-4f)
+        assertEquals(0.45f, PixelCityTimeOfDay.DAY.computeCelestialProgress(740, 400, 1080), 1e-4f)
+        assertEquals(0.90f, PixelCityTimeOfDay.SUNSET.computeCelestialProgress(740, 400, 1080), 1e-4f)
+        assertEquals(PixelCityTimeOfDay.NIGHT.computeCelestialProgress(740, 400, 1080), 0.24f, 1e-4f)
+        assertEquals(PixelCityTimeOfDay.MIDNIGHT.computeCelestialProgress(740, 400, 1080), 0.62f, 1e-4f)
+
+        // Astronomical lunar phase (epoch 2000-01-06T18:14Z = New Moon)
+        val epoch = 947182440000L
+        val synodic = 2_551_442_877.0
+        assertEquals(0.0f, PixelCityEngine.computeMoonPhase(epoch), 0.005f)
+        assertEquals(0.25f, PixelCityEngine.computeMoonPhase(epoch + (synodic * 0.25).toLong()), 0.005f)
+        assertEquals(0.50f, PixelCityEngine.computeMoonPhase(epoch + (synodic * 0.50).toLong()), 0.005f)
+        assertEquals(0.75f, PixelCityEngine.computeMoonPhase(epoch + (synodic * 0.75).toLong()), 0.005f)
+        val dec25_2026 = 1798176000000L // 2026-12-25T05:20Z (~10:50 AM IST)
+        val todayPhase = PixelCityEngine.computeMoonPhase(dec25_2026)
+        assertTrue("Expected Dec 25, 2026 moon near full (~0.53), got $todayPhase", todayPhase in 0.50f..0.58f)
+
+        assertEquals(PixelCityWeather.CLEAR, PixelCityAtmosphereStore.mapWmoWeatherCode(0))
+        assertEquals(PixelCityWeather.CLOUDY, PixelCityAtmosphereStore.mapWmoWeatherCode(3))
+        assertEquals(PixelCityWeather.RAIN, PixelCityAtmosphereStore.mapWmoWeatherCode(61))
+        assertEquals(PixelCityWeather.SNOW, PixelCityAtmosphereStore.mapWmoWeatherCode(73))
+        assertEquals(PixelCityWeather.STORM, PixelCityAtmosphereStore.mapWmoWeatherCode(95))
+        assertEquals(400, PixelCityAtmosphereStore.parseIsoMinutesOfDay("2026-12-25T06:40"))
+        assertNull(PixelCityAtmosphereStore.parseIsoMinutesOfDay("invalid"))
+
+        assertEquals(PixelCityHoliday.AUTO, PixelCityHoliday.fromId("unknown"))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 20))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 24))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 25))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 26))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 28))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 30))
+        assertEquals(PixelCityHoliday.NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(12, 31))
+        assertEquals(PixelCityHoliday.NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(1, 1))
+        assertEquals(PixelCityHoliday.NONE, PixelCityHoliday.AUTO.resolveEffective(1, 2))
+        assertEquals(PixelCityHoliday.NONE, PixelCityHoliday.AUTO.resolveEffective(6, 15))
+        assertEquals(PixelCityHoliday.NONE, PixelCityHoliday.NONE.resolveEffective(12, 25))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.CHRISTMAS.resolveEffective(6, 15))
+        assertEquals(PixelCityHoliday.NEW_YEAR, PixelCityHoliday.NEW_YEAR.resolveEffective(6, 15))
+
+        assertFalse(PixelCityHoliday.AUTO.shouldShowSanta(12, 23))
+        assertTrue(PixelCityHoliday.AUTO.shouldShowSanta(12, 24))
+        assertTrue(PixelCityHoliday.AUTO.shouldShowSanta(12, 25))
+        assertFalse(PixelCityHoliday.AUTO.shouldShowSanta(12, 26))
+        assertFalse(PixelCityHoliday.AUTO.shouldShowSanta(12, 30))
+        assertTrue(PixelCityHoliday.CHRISTMAS.shouldShowSanta(6, 15))
+        assertFalse(PixelCityHoliday.NONE.shouldShowSanta(12, 25))
+        assertFalse(PixelCityHoliday.NEW_YEAR.shouldShowSanta(12, 31))
+
+        assertTrue(PixelCityIconCatalog.byPackage.size >= 195)
+        assertEquals("discord", PixelCityIconCatalog.byPackage["com.discord"])
+        assertEquals("notion", PixelCityIconCatalog.byPackage["notion.id"])
+        assertEquals("google_keep", PixelCityIconCatalog.byPackage["com.google.android.keep"])
+        assertEquals("calculator", PixelCityIconCatalog.byPackage["com.coloros.calculator"])
+        assertEquals("google_messages", PixelCityIconCatalog.byPackage["com.google.android.apps.messaging"])
+        assertEquals("messages_coloros", PixelCityIconCatalog.byPackage["com.android.mms"])
+        assertEquals("xcom_2", PixelCityIconCatalog.byPackage["com.feralinteractive.xcom2_android"])
+        assertEquals("contacts_coloros", PixelCityIconCatalog.byComponent["com.android.contacts/com.android.contacts.PeopleActivityAlias"])
+        assertEquals("google_contacts", PixelCityIconCatalog.byPackage["com.google.android.contacts"])
+        assertEquals("iconpack_pixelcity", PixelCityIconCatalog.byPackage["com.obsidian.iconpack.pixelcity"])
+        assertEquals("iconpack_thickglass", PixelCityIconCatalog.byPackage["com.obsidian.iconpack.thickglass"])
+        assertEquals("iconpack_thickglass", ThickGlassIconCatalog.byPackage["com.obsidian.iconpack.thickglass"]?.assetId)
+        assertEquals("iconpack_pixelcity", ThickGlassIconCatalog.byPackage["com.obsidian.iconpack.pixelcity"]?.assetId)
+        assertEquals("truecaller_messages", PixelCityIconCatalog.assetForShortcut("com.truecaller", "messages_shortcut", "Messages"))
+        assertEquals("phone", PixelCityIconCatalog.assetForShortcut("com.truecaller", "dial_shortcut", "Call"))
+    }
+
+    @Test
+    fun cityLightsWakeAndSystemShareIconsAreConfigured() {
+        val resolvedPixel = ThemeRegistry.resolve(PIXEL_CITY_THEME_ID)
+        assertEquals(UnlockRevealStyle.CITY_LIGHTS_WAKE, resolvedPixel.motion.unlockRevealStyle)
+        assertEquals(PageTransitionStyle.PIXEL_SLIDE, resolvedPixel.motion.pageTransitionStyle)
+        assertEquals(UnlockRevealStyle.CRYSTAL_BLOOM, ThemeRegistry.resolve(THICK_GLASS_THEME_ID).motion.unlockRevealStyle)
+
+        // Never map bare GMS package to avoid overriding unrelated Google Play Services icons
+        assertFalse(PixelCityIconCatalog.byPackage.containsKey("com.google.android.gms"))
+        assertFalse(ThickGlassIconCatalog.byPackage.containsKey("com.google.android.gms"))
+
+        // Nocturne 8-Bit system/share/wallet mappings
+        assertEquals("quick_share", PixelCityIconCatalog.byComponent["com.google.android.gms/com.google.android.gms.nearby.sharing.ShareSheetActivity"])
+        assertEquals("google_wallet", PixelCityIconCatalog.byComponent["com.google.android.gms/com.google.android.gms.pay.main.PayActivity"])
+        assertEquals("bluetooth", PixelCityIconCatalog.byPackage["com.android.bluetooth"])
+        assertEquals("print_service", PixelCityIconCatalog.byPackage["com.android.bips"])
+        assertEquals("print_service", PixelCityIconCatalog.byPackage["com.android.printspooler"])
+        assertEquals("oppo_share", PixelCityIconCatalog.byPackage["com.coloros.oshare"])
+        assertEquals("oppo_share", PixelCityIconCatalog.byPackage["com.oplus.oshare"])
+        assertEquals("link_to_windows", PixelCityIconCatalog.byPackage["com.microsoft.appmanager"])
+        assertEquals("link_to_windows", PixelCityIconCatalog.byPackage["com.oplus.synergy"])
+
+        // Encased Thick Glass system/share/wallet mappings
+        assertEquals("quick_share", ThickGlassIconCatalog.byComponent["com.google.android.gms/com.google.android.gms.nearby.sharing.ShareSheetActivity"]?.assetId)
+        assertEquals("google_wallet", ThickGlassIconCatalog.byComponent["com.google.android.gms/com.google.android.gms.pay.main.PayActivity"]?.assetId)
+        assertEquals("bluetooth", ThickGlassIconCatalog.byPackage["com.android.bluetooth"]?.assetId)
+        assertEquals("print_service", ThickGlassIconCatalog.byPackage["com.android.bips"]?.assetId)
+        assertEquals("oppo_share", ThickGlassIconCatalog.byPackage["com.coloros.oshare"]?.assetId)
+        assertEquals("link_to_windows", ThickGlassIconCatalog.byPackage["com.microsoft.appmanager"]?.assetId)
+        assertEquals("instamart", PixelCityIconCatalog.assetForShortcut("in.swiggy.android", "shortcut_instamart", "Instamart by Swiggy"))
+        assertEquals("instamart", ThickGlassIconCatalog.entryForShortcut("in.swiggy.android", "shortcut_instamart", "Instamart by Swiggy")?.assetId)
+        assertEquals("package_installer", PixelCityIconCatalog.byPackage["com.oplus.stdsp"])
+        assertEquals("package_installer", PixelCityIconCatalog.byPackage["com.google.android.packageinstaller"])
+        assertEquals("package_installer", ThickGlassIconCatalog.byPackage["com.oplus.stdsp"]?.assetId)
+        assertEquals("package_installer", ThickGlassIconCatalog.byPackage["com.google.android.packageinstaller"]?.assetId)
+    }
+
+    @Test
+    fun unlockRevealStateMachinePreventsPreRevealFlicker() {
+        val sm = UnlockRevealStateMachine()
+        // Rest convention: IDLE == 1f
+        assertEquals(UnlockRevealPhase.IDLE, sm.phase)
+        assertEquals(1f, sm.restingProgress, 1e-4f)
+
+        // App-switching without arm() must NEVER trigger an unlock reveal
+        assertFalse(sm.tryStartPlay(UnlockRevealStyle.CITY_LIGHTS_WAKE, isKeyguardLocked = false))
+        assertEquals(UnlockRevealPhase.IDLE, sm.phase)
+
+        // Themes with NONE must never arm
+        assertFalse(sm.arm(UnlockRevealStyle.NONE))
+        assertEquals(UnlockRevealPhase.IDLE, sm.phase)
+        assertEquals(1f, sm.restingProgress, 1e-4f)
+
+        // Pre-reveal arming stages Frame 0 (0f) immediately while screen off/locked
+        assertTrue(sm.arm(UnlockRevealStyle.CITY_LIGHTS_WAKE))
+        assertEquals(UnlockRevealPhase.ARMED, sm.phase)
+        assertEquals(0f, sm.restingProgress, 1e-4f)
+        // Idempotent arm()
+        assertFalse(sm.arm(UnlockRevealStyle.CITY_LIGHTS_WAKE))
+
+        // Must NOT play while keyguard is still locked
+        assertFalse(sm.tryStartPlay(UnlockRevealStyle.CITY_LIGHTS_WAKE, isKeyguardLocked = true))
+        assertEquals(UnlockRevealPhase.ARMED, sm.phase)
+
+        // Transitions cleanly to PLAYING on unlock
+        assertTrue(sm.tryStartPlay(UnlockRevealStyle.CITY_LIGHTS_WAKE, isKeyguardLocked = false))
+        assertEquals(UnlockRevealPhase.PLAYING, sm.phase)
+        val gen1 = sm.playGeneration
+        assertEquals(1, gen1)
+
+        // Stale generation completion must NOT clobber active play
+        assertFalse(sm.completePlay(0))
+        assertEquals(UnlockRevealPhase.PLAYING, sm.phase)
+
+        // Matching completion settles directly to IDLE (1f) with zero snap-back
+        assertTrue(sm.completePlay(gen1))
+        assertEquals(UnlockRevealPhase.IDLE, sm.phase)
+        assertEquals(1f, sm.restingProgress, 1e-4f)
+
+        // Thick Glass CRYSTAL_BLOOM follows the exact same contract
+        assertTrue(sm.arm(UnlockRevealStyle.CRYSTAL_BLOOM))
+        assertEquals(0f, sm.restingProgress, 1e-4f)
+        assertTrue(sm.tryStartPlay(UnlockRevealStyle.CRYSTAL_BLOOM, isKeyguardLocked = false))
+        assertTrue(sm.completePlay(sm.playGeneration))
+        assertEquals(1f, sm.restingProgress, 1e-4f)
+    }
+
+    @Test
+    fun obsidianTodoBridgeDefaultsAndSubtaskJsonParser() {
+        assertEquals(0.85f, LauncherSettings().themePixelQuestOpacity, 1e-4f)
+        assertEquals("both", LauncherSettings().themePixelTodoMode)
+        assertEquals(PixelCityTodoMode.BOTH, PixelCityTodoMode.fromId(null))
+        assertEquals(PixelCityTodoMode.BOTH, PixelCityTodoMode.fromId("unknown"))
+        assertEquals(PixelCityTodoMode.BOTH, PixelCityTodoMode.fromId("both"))
+        assertEquals(PixelCityTodoMode.QUEST_LOG, PixelCityTodoMode.fromId("quest_log"))
+        assertEquals(PixelCityTodoMode.BLIMPS, PixelCityTodoMode.fromId("blimps"))
+        assertEquals(PixelCityTodoMode.OFF, PixelCityTodoMode.fromId("off"))
+        assertTrue(parseTodoSubtasksJson(null).isEmpty())
+        assertTrue(parseTodoSubtasksJson("").isEmpty())
+        assertTrue(parseTodoSubtasksJson("not-json").isEmpty())
+    }
+
+    @Test
+    fun samsungTvDescriptorFilterAndEntityDecoding() {
+        assertTrue(isSamsungTvDescriptor("65\" OLED", "Samsung DTV RCR", "25_RSM_QD_NEW_T10"))
+        assertTrue(isSamsungTvDescriptor("Living Room TV", "", "QA65S95FAULXL"))
+        assertFalse(isSamsungTvDescriptor("Q-Series Soundbar", "", "25_MT8532_AISPK"))
+        assertFalse(isSamsungTvDescriptor("Living Audio", "Samsung Speaker", "HW-Q990F"))
+        assertEquals("65\" OLED", decodeHtmlEntities("65&quot; OLED"))
+        assertEquals("A & B <C> 'D'", decodeHtmlEntities("A &amp; B &lt;C&gt; &#39;D&#39;"))
+        assertEquals("Room \"1\"", decodeHtmlEntities("Room &#34;1&#34;"))
     }
 }

@@ -26,6 +26,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -33,7 +34,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -43,9 +46,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,8 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -73,12 +77,21 @@ import com.obsidian.launcher.core.data.HomePlacementResult
 import com.obsidian.launcher.core.model.AppEntry
 import com.obsidian.launcher.core.model.GridItem
 import com.obsidian.launcher.core.notifications.NotificationBadgeStore
+import com.obsidian.launcher.ui.theme.pixelcity.LocalPixelCityMotion
+import com.obsidian.launcher.ui.theme.pixelcity.LocalPixelCityRuntimeState
+import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityHoliday
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityMotionState
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityRuntimeState
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTimeOfDay
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityWeather
 import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassBackdrop
 import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassMotion
 import com.obsidian.launcher.ui.theme.thickglass.THICK_GLASS_THEME_ID
 import com.obsidian.launcher.ui.theme.thickglass.ThickGlassMotionState
 import com.obsidian.launcher.ui.theme.thickglass.rememberSystemWallpaperBackdropState
 import com.obsidian.launcher.feature.drawer.DrawerSheetHost
+import com.obsidian.launcher.feature.home.DrawerDragBridge
 import com.obsidian.launcher.feature.home.HomeWorkspaceScreen
 import com.obsidian.launcher.feature.hub.WidgetSidebarHost
 import com.obsidian.launcher.feature.settings.SettingsSheet
@@ -87,7 +100,10 @@ import com.obsidian.launcher.feature.shelves.ShelfEditorMode
 import com.obsidian.launcher.feature.shelves.ShelfEditorSheet
 import com.obsidian.launcher.ui.theme.ObsidianTheme
 import com.obsidian.launcher.ui.theme.ThemeRegistry
+import com.obsidian.launcher.ui.theme.UnlockRevealPhase
+import com.obsidian.launcher.ui.theme.UnlockRevealStateMachine
 import com.obsidian.launcher.ui.theme.UnlockRevealStyle
+import com.obsidian.launcher.ui.theme.easeOutCubic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,22 +132,38 @@ class MainLauncherActivity : ComponentActivity() {
     private var jumpToHomeTrigger by mutableIntStateOf(0)
     private var externalCollapseRequest by mutableIntStateOf(0)
     private var unlockRevealTrigger by mutableIntStateOf(0)
-    private var pendingUnlockReveal = false
+    private val unlockStateMachine = UnlockRevealStateMachine()
+    private val unlockPhaseState = mutableStateOf(UnlockRevealPhase.IDLE)
+    private val unlockProgressState = mutableFloatStateOf(1f)
+    private val thickGlassMotion = ThickGlassMotionState()
+    private val pixelCityMotion = PixelCityMotionState()
+    private var activeUnlockRevealStyle: UnlockRevealStyle = UnlockRevealStyle.NONE
+
+    private fun syncUnlockMotionProgress(value: Float) {
+        unlockProgressState.floatValue = value
+        thickGlassMotion.unlockShimmerProgress.floatValue =
+            if (activeUnlockRevealStyle == UnlockRevealStyle.CRYSTAL_BLOOM) value else 1f
+        pixelCityMotion.unlockWakeProgress.floatValue =
+            if (activeUnlockRevealStyle == UnlockRevealStyle.CITY_LIGHTS_WAKE) value else 1f
+    }
 
     private fun markLockedForReveal(source: String) {
-        if (!pendingUnlockReveal) {
-            pendingUnlockReveal = true
-            Log.d("UnlockMotion", "poised from $source")
+        if (unlockStateMachine.arm(activeUnlockRevealStyle)) {
+            unlockPhaseState.value = UnlockRevealPhase.ARMED
+            syncUnlockMotionProgress(0f)
+            window?.decorView?.postInvalidateOnAnimation()
+            Log.w("UnlockMotion", "ARMED (0f) from $source")
         }
     }
 
     private fun tryTriggerUnlockReveal(source: String) {
         val km = getSystemService(KeyguardManager::class.java)
         val locked = km?.isKeyguardLocked == true
-        if (pendingUnlockReveal && hasWindowFocus() && !locked) {
-            pendingUnlockReveal = false
-            unlockRevealTrigger++
-            Log.d("UnlockMotion", "trigger from $source -> #$unlockRevealTrigger")
+        if (unlockStateMachine.tryStartPlay(activeUnlockRevealStyle, isKeyguardLocked = locked)) {
+            syncUnlockMotionProgress(0f)
+            unlockPhaseState.value = UnlockRevealPhase.PLAYING
+            unlockRevealTrigger = unlockStateMachine.playGeneration
+            Log.w("UnlockMotion", "PLAYING from $source -> #$unlockRevealTrigger")
         }
     }
 
@@ -143,6 +175,8 @@ class MainLauncherActivity : ComponentActivity() {
                     val km = getSystemService(KeyguardManager::class.java)
                     if (km?.isKeyguardLocked == true) {
                         markLockedForReveal("ACTION_SCREEN_ON_LOCKED")
+                    } else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                        tryTriggerUnlockReveal("ACTION_SCREEN_ON_UNLOCKED")
                     }
                 }
                 Intent.ACTION_USER_PRESENT -> tryTriggerUnlockReveal("ACTION_USER_PRESENT")
@@ -164,6 +198,9 @@ class MainLauncherActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Prevent TaskSnapshotController from caching a resting-homepage PNG that ColorOS
+        // otherwise flashes as SnapshotStartingWindow over our pre-armed Frame 0 on unlock.
+        setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
@@ -224,13 +261,15 @@ class MainLauncherActivity : ComponentActivity() {
                 rootSettings.activeThemeId,
                 rootSettings.themeGlassFrost,
                 rootSettings.themeGlassPolarity,
+                rootSettings.themePixelChrome,
                 systemWallpaperIsLight
             ) {
                 ThemeRegistry.resolve(
                     themeId = rootSettings.activeThemeId,
                     glassFrost = rootSettings.themeGlassFrost,
                     glassPolarity = rootSettings.themeGlassPolarity,
-                    systemWallpaperIsLight = systemWallpaperIsLight
+                    systemWallpaperIsLight = systemWallpaperIsLight,
+                    pixelChromeStyle = rootSettings.themePixelChrome
                 )
             }
             val isLightBackdrop = activeTheme.surfaces.isLightGlass
@@ -295,42 +334,111 @@ class MainLauncherActivity : ComponentActivity() {
                 } else {
                     null
                 }
-                val thickGlassMotion = remember { ThickGlassMotionState() }
-                val unlockWaveProgress = remember { Animatable(0f) }
+                SideEffect {
+                    val style = activeTheme.motion.unlockRevealStyle
+                    activeUnlockRevealStyle = style
+                    if (style == UnlockRevealStyle.NONE && unlockPhaseState.value != UnlockRevealPhase.IDLE) {
+                        unlockStateMachine.resetToIdle()
+                        unlockPhaseState.value = UnlockRevealPhase.IDLE
+                        syncUnlockMotionProgress(1f)
+                    }
+                }
+                val unlockWaveProgress = remember { Animatable(1f) }
                 LaunchedEffect(unlockRevealTrigger, activeTheme.motion.unlockRevealStyle) {
-                    if (unlockRevealTrigger > 0 &&
-                        activeTheme.motion.unlockRevealStyle == UnlockRevealStyle.CRYSTAL_BLOOM
-                    ) {
+                    val style = activeTheme.motion.unlockRevealStyle
+                    if (style == UnlockRevealStyle.NONE) {
+                        unlockStateMachine.resetToIdle()
+                        unlockPhaseState.value = UnlockRevealPhase.IDLE
+                        unlockWaveProgress.snapTo(1f)
+                        syncUnlockMotionProgress(1f)
+                    } else if (unlockPhaseState.value == UnlockRevealPhase.PLAYING && unlockRevealTrigger > 0) {
+                        val gen = unlockRevealTrigger
+                        val duration = if (style == UnlockRevealStyle.CRYSTAL_BLOOM) 760 else 680
+                        val easing = if (style == UnlockRevealStyle.CRYSTAL_BLOOM) FastOutSlowInEasing else LinearEasing
                         unlockWaveProgress.snapTo(0f)
-                        thickGlassMotion.unlockShimmerProgress.floatValue = 0f
+                        syncUnlockMotionProgress(0f)
                         unlockWaveProgress.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 840, easing = FastOutSlowInEasing)
+                            animationSpec = tween(durationMillis = duration, easing = easing)
                         ) {
-                            thickGlassMotion.unlockShimmerProgress.floatValue = value
+                            syncUnlockMotionProgress(value)
                         }
+                        if (unlockStateMachine.completePlay(gen)) {
+                            unlockPhaseState.value = UnlockRevealPhase.IDLE
+                            syncUnlockMotionProgress(1f)
+                        }
+                    } else if (unlockPhaseState.value == UnlockRevealPhase.ARMED) {
                         unlockWaveProgress.snapTo(0f)
-                        thickGlassMotion.unlockShimmerProgress.floatValue = 0f
+                        syncUnlockMotionProgress(0f)
                     } else {
-                        unlockWaveProgress.snapTo(0f)
-                        thickGlassMotion.unlockShimmerProgress.floatValue = 0f
+                        unlockWaveProgress.snapTo(1f)
+                        syncUnlockMotionProgress(1f)
                     }
+                }
+                LaunchedEffect(unlockPhaseState.value) {
+                    if (unlockPhaseState.value == UnlockRevealPhase.ARMED) {
+                        val km = getSystemService(KeyguardManager::class.java)
+                        repeat(3) {
+                            delay(150L)
+                            if (unlockPhaseState.value != UnlockRevealPhase.ARMED) return@LaunchedEffect
+                            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                                km?.isKeyguardLocked != true
+                            ) {
+                                tryTriggerUnlockReveal("watchdog")
+                                return@LaunchedEffect
+                            }
+                        }
+                    }
+                }
+                val isPixelOverlayCovering = showSettings || drawerAnim.value > 0.05f || sidebarAnim.value > 0.05f
+                val pixelUpperDimTarget = if (currentHomePageId == settings.defaultHomePageId) 0f else 0.56f
+                val pixelUpperDimAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = pixelUpperDimTarget,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "pixelUpperSkyDim"
+                )
+                val pixelRuntimeState = remember(
+                    rootSettings.themePixelTime,
+                    rootSettings.themePixelWeather,
+                    rootSettings.themePixelHoliday,
+                    isPixelOverlayCovering,
+                    pixelUpperDimAlpha
+                ) {
+                    PixelCityRuntimeState(
+                        timeMode = PixelCityTimeOfDay.fromId(rootSettings.themePixelTime),
+                        weather = PixelCityWeather.fromId(rootSettings.themePixelWeather),
+                        holidayMode = PixelCityHoliday.fromId(rootSettings.themePixelHoliday),
+                        isPaused = isPixelOverlayCovering,
+                        upperSkyDimAlpha = pixelUpperDimAlpha
+                    )
                 }
                 CompositionLocalProvider(
                     LocalThickGlassBackdrop provides thickGlassBackdrop,
-                    LocalThickGlassMotion provides (if (activeTheme.id == THICK_GLASS_THEME_ID) thickGlassMotion else null)
+                    LocalThickGlassMotion provides (if (activeTheme.id == THICK_GLASS_THEME_ID) thickGlassMotion else null),
+                    LocalPixelCityRuntimeState provides pixelRuntimeState,
+                    LocalPixelCityMotion provides (if (activeTheme.id == PIXEL_CITY_THEME_ID) pixelCityMotion else null)
                 ) {
-                if (activeTheme.wallpaper.overlayBackdrop != null) {
+                val hasOpaqueOverlayBackdrop = activeTheme.wallpaper.overlayBackdrop != null
+                LaunchedEffect(hasOpaqueOverlayBackdrop) {
+                    if (hasOpaqueOverlayBackdrop) {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+                        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF050814.toInt()))
+                    } else {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+                        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+                    }
+                }
+                if (hasOpaqueOverlayBackdrop) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                val w = unlockWaveProgress.value
+                                val w = unlockProgressState.floatValue
                                 val wpScale = if (activeTheme.motion.unlockRevealStyle == UnlockRevealStyle.CRYSTAL_BLOOM &&
-                                    w > 0.001f && w < 0.999f
+                                    w < 0.999f
                                 ) {
                                     val breath = sin(w * Math.PI.toFloat())
-                                    1f + 0.024f * breath
+                                    1f + 0.020f * breath
                                 } else {
                                     1f
                                 }
@@ -341,6 +449,18 @@ class MainLauncherActivity : ComponentActivity() {
                         activeTheme.wallpaper.overlayBackdrop.invoke()
                     }
                 }
+                if (activeTheme.motion.unlockRevealStyle == UnlockRevealStyle.CRYSTAL_BLOOM) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val w = unlockProgressState.floatValue
+                        if (w < 0.999f) {
+                            val lift = easeOutCubic((w / 0.34f).coerceIn(0f, 1f))
+                            val veilAlpha = (1f - lift).coerceIn(0f, 1f)
+                            if (veilAlpha > 0.002f) {
+                                drawRect(color = Color.Black, alpha = veilAlpha)
+                            }
+                        }
+                    }
+                }
                 val statusTopPx = WindowInsets.statusBars.getTop(density).toFloat()
                 val extraTopPx = with(density) { 8.dp.toPx() }
                 val drawerTravelPx = (constraints.maxHeight.toFloat() - statusTopPx - extraTopPx)
@@ -349,11 +469,8 @@ class MainLauncherActivity : ComponentActivity() {
                 val minOpenPx = with(density) { 48.dp.toPx() }
                 val homeSurfaceLayer = rememberGraphicsLayer()
                 val sidebarClipPath = remember { Path() }
-                val sidebarCornerPx = with(density) { activeTheme.surfaces.sidebarCornerRadius.toPx() }
                 val sidebarTopInsetDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 6.dp
                 val sidebarBottomInsetDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 4.dp
-                val sidebarTopPx = with(density) { sidebarTopInsetDp.toPx() }
-                val sidebarBottomPx = with(density) { sidebarBottomInsetDp.toPx() }
 
                 fun animateSidebarTo(target: Float, velocityX: Float = 0f) {
                     val clampedTarget = target.coerceIn(0f, 1f)
@@ -391,9 +508,13 @@ class MainLauncherActivity : ComponentActivity() {
                     }
                 }
 
+                val drawerDragBridge = remember { DrawerDragBridge() }
+                var isDrawerDragInFlight by remember { mutableStateOf(false) }
+
                 LaunchedEffect(externalCollapseRequest) {
                     if (externalCollapseRequest > 0) {
                         isHomeDraggingDrawer = false
+                        isDrawerDragInFlight = false
                         showSettings = false
                         activeShelfEditor = null
                         pickShelfTargetApp = null
@@ -432,14 +553,12 @@ class MainLauncherActivity : ComponentActivity() {
                                 val panelW = size.width * 0.92f
                                 val rightEdge = p * panelW
                                 sidebarClipPath.reset()
-                                sidebarClipPath.addRoundRect(
-                                    RoundRect(
+                                sidebarClipPath.addRect(
+                                    Rect(
                                         left = rightEdge - panelW,
-                                        top = sidebarTopPx,
+                                        top = 0f,
                                         right = rightEdge,
-                                        bottom = (size.height - sidebarBottomPx).coerceAtLeast(sidebarTopPx + 1f),
-                                        topRightCornerRadius = CornerRadius(sidebarCornerPx, sidebarCornerPx),
-                                        bottomRightCornerRadius = CornerRadius(sidebarCornerPx, sidebarCornerPx)
+                                        bottom = size.height
                                     )
                                 )
                                 clipPath(sidebarClipPath, clipOp = ClipOp.Difference) {
@@ -457,13 +576,15 @@ class MainLauncherActivity : ComponentActivity() {
                     iconResolver = container.iconResolver,
                     widgetHost = container.widgetHost,
                     appShortcutRepository = container.appShortcutRepository,
+                    obsidianTodoBridge = container.obsidianTodoBridge,
                     unreadCounts = unreadCounts,
-                    unlockRevealProgressProvider = { unlockWaveProgress.value },
+                    unlockRevealProgressProvider = { unlockProgressState.floatValue },
                     drawerProgressProvider = { drawerAnim.value },
                     sidebarProgressProvider = { sidebarAnim.value },
                     externalBlurProgressProvider = {
                         if (showSettings || activeShelfEditor != null || pickShelfTargetApp != null) 1f else 0f
                     },
+                    drawerDragBridge = drawerDragBridge,
                     onVerticalDrawerDrag = { deltaY ->
                         isHomeDraggingDrawer = true
                         val next = (drawerAnim.value - deltaY / drawerTravelPx).coerceIn(0f, 1f)
@@ -554,6 +675,8 @@ class MainLauncherActivity : ComponentActivity() {
                     homeBackdropLayer = homeSurfaceLayer,
                     widgets = sidebarWidgets,
                     wizLightController = container.wizLightController,
+                    samsungTvController = container.samsungTvController,
+                    obsidianTodoBridge = container.obsidianTodoBridge,
                     widgetHost = container.widgetHost,
                     settingsRepository = container.settingsRepository,
                     onHorizontalDrag = { deltaX ->
@@ -609,7 +732,7 @@ class MainLauncherActivity : ComponentActivity() {
                 )
 
                 val showDrawer by remember { derivedStateOf { drawerAnim.value > 0.005f } }
-                if (showDrawer) {
+                if (showDrawer || isDrawerDragInFlight) {
                     DrawerSheetHost(
                         sheetProgressProvider = { drawerAnim.value },
                         allApps = allApps,
@@ -645,7 +768,8 @@ class MainLauncherActivity : ComponentActivity() {
                             }
                             animateDrawerTo(0f)
                         },
-                        isExternalDragActive = isHomeDraggingDrawer,
+                        isExternalDragActive = isHomeDraggingDrawer || isDrawerDragInFlight,
+                        isDrawerDragInFlight = isDrawerDragInFlight,
                         sheetHeightOverridePx = drawerTravelPx,
                         onSheetProgressDrag = { nextProgress ->
                             scope.launch(Dispatchers.Main.immediate) { drawerAnim.snapTo(nextProgress.coerceIn(0f, 1f)) }
@@ -668,6 +792,22 @@ class MainLauncherActivity : ComponentActivity() {
                         },
                         onAddToShelf = { app ->
                             pickShelfTargetApp = app
+                        },
+                        onStartAppDrag = { app, rootPos ->
+                            isDrawerDragInFlight = true
+                            drawerDragBridge.onStart?.invoke(app, rootPos)
+                            animateDrawerTo(0f)
+                        },
+                        onMoveAppDrag = { rootPos, vx ->
+                            drawerDragBridge.onMove?.invoke(rootPos, vx)
+                        },
+                        onEndAppDrag = {
+                            drawerDragBridge.onEnd?.invoke()
+                            isDrawerDragInFlight = false
+                        },
+                        onCancelAppDrag = {
+                            drawerDragBridge.onCancel?.invoke()
+                            isDrawerDragInFlight = false
                         },
                         onAppInfo = { app ->
                             container.appsRepository.openAppInfo(app.key)
@@ -766,11 +906,13 @@ class MainLauncherActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         container.widgetHost.startListeningSafe()
+        container.obsidianTodoBridge.startObserving()
     }
 
     override fun onResume() {
         super.onResume()
         NotificationBadgeStore.requestRebindIfEnabled(this)
+        container.obsidianTodoBridge.refresh()
         tryTriggerUnlockReveal("onResume")
     }
 
@@ -797,7 +939,13 @@ class MainLauncherActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        val km = getSystemService(KeyguardManager::class.java)
+        val pm = getSystemService(PowerManager::class.java)
+        if (km?.isKeyguardLocked == true || pm?.isInteractive == false) {
+            markLockedForReveal("onStop")
+        }
         super.onStop()
+        container.obsidianTodoBridge.stopObserving()
         container.widgetHost.stopListeningSafe()
     }
 

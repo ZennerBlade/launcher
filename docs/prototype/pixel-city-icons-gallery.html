@@ -1,0 +1,2064 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Nocturne 8-Bit — All 208 Bespoke Pixel Icons</title>
+<style>
+  :root {
+    --bg: #080B14;
+    --panel: #0E1424;
+    --card: #121A2E;
+    --border: #253152;
+    --gold: #F2BA5A;
+    --gold-dim: rgba(242, 186, 90, 0.16);
+    --text: #F2ECDE;
+    --muted: #8E9DC2;
+    --emerald: #34D399;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #131B33 0%, var(--bg) 52%);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    min-height: 100vh;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(8, 11, 20, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px 12px;
+  }
+  .top-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 1520px;
+    margin: 0 auto;
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0;
+    font-size: 18px;
+    color: var(--gold);
+    letter-spacing: 0.4px;
+  }
+  .meta {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  input[type="search"] {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 7px 12px;
+    font: inherit;
+    font-size: 12px;
+    width: 210px;
+    outline: none;
+  }
+  input[type="search"]:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px var(--gold-dim);
+  }
+  .btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 11px;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, color .15s;
+  }
+  .btn:hover { border-color: var(--gold); }
+  .btn.active {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #080B14;
+    font-weight: 700;
+  }
+  .btn-toggle.active {
+    background: rgba(52, 211, 153, 0.18);
+    border-color: var(--emerald);
+    color: #A7F3D0;
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 1520px;
+    margin: 10px auto 0;
+  }
+  .pill {
+    text-decoration: none;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all .15s;
+  }
+  .pill span { color: var(--gold); font-weight: 700; }
+  .pill-new { border-color: rgba(242, 186, 90, 0.42); color: #EAE0C8; }
+  .pill:hover { border-color: var(--gold); color: var(--text); }
+  .pill.hidden { display: none; }
+  main {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 18px 20px 48px;
+  }
+  .sec {
+    margin-bottom: 28px;
+    scroll-margin-top: 118px;
+  }
+  .sec.hidden { display: none; }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+  }
+  .sec-head h2 {
+    margin: 0;
+    font-size: 14px;
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge-new {
+    font-size: 10px;
+    background: var(--gold);
+    color: #080B14;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+  }
+  .sec-count {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    gap: 10px;
+  }
+  body.compare .grid {
+    grid-template-columns: repeat(auto-fill, minmax(202px, 1fr));
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 8px 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    transition: border-color .15s, transform .15s;
+  }
+  .card:hover {
+    border-color: var(--gold);
+    transform: translateY(-2px);
+  }
+  .card.hidden { display: none; }
+  .img-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 84px;
+  }
+  .px {
+    width: 84px;
+    height: 84px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .ref {
+    display: none;
+    width: 78px;
+    height: 78px;
+    object-fit: contain;
+    border-radius: 16px;
+    background: #080B14;
+  }
+  body.compare .ref {
+    display: block;
+  }
+  .name {
+    margin-top: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text);
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .id {
+    margin-top: 2px;
+    font-size: 10px;
+    color: var(--muted);
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .empty {
+    display: none;
+    text-align: center;
+    padding: 48px 16px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .empty.visible { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top-row">
+    <div class="brand">
+      <h1>Nocturne 8-Bit — All 208 Bespoke Pixel Icons</h1>
+      <span class="meta" id="visible-count">Showing 208 of 208 · 192×192 lossless PNGs</span>
+    </div>
+    <div class="controls">
+      <input type="search" id="search" placeholder="Search app name or id..." aria-label="Search icons"/>
+      <button class="btn active" data-filter="all">All (208)</button>
+      <button class="btn" data-filter="new">New Drawer (80)</button>
+      <button class="btn" data-filter="home">Home (128)</button>
+      <button class="btn btn-toggle" id="compare-btn" type="button">Compare Official Ref</button>
+    </div>
+  </div>
+  <nav class="pills" aria-label="Icon categories"><a class="pill " href="#sec-p0" data-sec-pill="p0">Page 0 &amp; Dock <span>14</span></a><a class="pill " href="#sec-p1-money-shop" data-sec-pill="p1-money-shop">Money &amp; Shopping <span>32</span></a><a class="pill " href="#sec-p1-food-travel" data-sec-pill="p1-food-travel">Food &amp; Travel <span>25</span></a><a class="pill " href="#sec-p1-home-ai-util" data-sec-pill="p1-home-ai-util">Home, AI &amp; Utilities <span>19</span></a><a class="pill " href="#sec-p2-vault" data-sec-pill="p2-vault">Health, Gov &amp; Vault <span>13</span></a><a class="pill " href="#sec-p2-photo-dev-google" data-sec-pill="p2-photo-dev-google">Photo, Dev &amp; Google <span>25</span></a><a class="pill pill-new" href="#sec-drawer-coloros" data-sec-pill="drawer-coloros">ColorOS Core Utilities <span>16</span></a><a class="pill pill-new" href="#sec-drawer-oppo-ai" data-sec-pill="drawer-oppo-ai">Oppo AI, Ecosystem &amp; SIM <span>14</span></a><a class="pill pill-new" href="#sec-drawer-google-prod" data-sec-pill="drawer-google-prod">Google Suite &amp; Productivity <span>16</span></a><a class="pill pill-new" href="#sec-drawer-social-india" data-sec-pill="drawer-social-india">Social, Comms &amp; India Services <span>14</span></a><a class="pill pill-new" href="#sec-drawer-tools-games" data-sec-pill="drawer-tools-games">Hardware, Niche Tools &amp; Games <span>13</span></a><a class="pill pill-new" href="#sec-drawer-system" data-sec-pill="drawer-system">System — Share, Connectivity &amp; Print <span>7</span></a></nav>
+</header>
+<main>
+  
+    <section id="sec-p0" class="sec" data-new="0" data-sec="p0">
+      <div class="sec-head">
+        <h2>Page 0 &amp; Dock </h2>
+        <span class="sec-count">14 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="whatsapp" data-name="whatsapp whatsapp" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/whatsapp.webp" alt="WhatsApp official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/whatsapp.png" alt="WhatsApp"/>
+      </div>
+      <div class="name" title="WhatsApp">WhatsApp</div>
+      <div class="id">whatsapp</div>
+    </div>
+    <div class="card" data-id="instagram" data-name="instagram instagram" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/instagram.webp" alt="Instagram official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/instagram.png" alt="Instagram"/>
+      </div>
+      <div class="name" title="Instagram">Instagram</div>
+      <div class="id">instagram</div>
+    </div>
+    <div class="card" data-id="youtube" data-name="youtube youtube" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/youtube.webp" alt="YouTube official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/youtube.png" alt="YouTube"/>
+      </div>
+      <div class="name" title="YouTube">YouTube</div>
+      <div class="id">youtube</div>
+    </div>
+    <div class="card" data-id="facebook" data-name="facebook facebook" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/facebook.webp" alt="Facebook official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/facebook.png" alt="Facebook"/>
+      </div>
+      <div class="name" title="Facebook">Facebook</div>
+      <div class="id">facebook</div>
+    </div>
+    <div class="card" data-id="maps" data-name="maps maps" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/maps.webp" alt="Maps official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/maps.png" alt="Maps"/>
+      </div>
+      <div class="name" title="Maps">Maps</div>
+      <div class="id">maps</div>
+    </div>
+    <div class="card" data-id="apple_music" data-name="apple music apple_music" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/apple_music.webp" alt="Apple Music official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/apple_music.png" alt="Apple Music"/>
+      </div>
+      <div class="name" title="Apple Music">Apple Music</div>
+      <div class="id">apple_music</div>
+    </div>
+    <div class="card" data-id="sound_connect" data-name="sound connect sound_connect" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/sound_connect.webp" alt="Sound Connect official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/sound_connect.png" alt="Sound Connect"/>
+      </div>
+      <div class="name" title="Sound Connect">Sound Connect</div>
+      <div class="id">sound_connect</div>
+    </div>
+    <div class="card" data-id="solid_explorer" data-name="solid explorer solid_explorer" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/solid_explorer.webp" alt="Solid Explorer official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/solid_explorer.png" alt="Solid Explorer"/>
+      </div>
+      <div class="name" title="Solid Explorer">Solid Explorer</div>
+      <div class="id">solid_explorer</div>
+    </div>
+    <div class="card" data-id="play_store" data-name="play store play_store" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/play_store.webp" alt="Play Store official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/play_store.png" alt="Play Store"/>
+      </div>
+      <div class="name" title="Play Store">Play Store</div>
+      <div class="id">play_store</div>
+    </div>
+    <div class="card" data-id="phone" data-name="phone phone" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/phone.webp" alt="Phone official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/phone.png" alt="Phone"/>
+      </div>
+      <div class="name" title="Phone">Phone</div>
+      <div class="id">phone</div>
+    </div>
+    <div class="card" data-id="truecaller_messages" data-name="messages truecaller_messages" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/truecaller_messages.webp" alt="Messages official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/truecaller_messages.png" alt="Messages"/>
+      </div>
+      <div class="name" title="Messages">Messages</div>
+      <div class="id">truecaller_messages</div>
+    </div>
+    <div class="card" data-id="chrome" data-name="chrome chrome" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/chrome.webp" alt="Chrome official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/chrome.png" alt="Chrome"/>
+      </div>
+      <div class="name" title="Chrome">Chrome</div>
+      <div class="id">chrome</div>
+    </div>
+    <div class="card" data-id="camera" data-name="camera camera" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/camera.webp" alt="Camera official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/camera.png" alt="Camera"/>
+      </div>
+      <div class="name" title="Camera">Camera</div>
+      <div class="id">camera</div>
+    </div>
+    <div class="card" data-id="settings" data-name="settings settings" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/settings.webp" alt="Settings official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/settings.png" alt="Settings"/>
+      </div>
+      <div class="name" title="Settings">Settings</div>
+      <div class="id">settings</div>
+    </div></div>
+    </section>
+    <section id="sec-p1-money-shop" class="sec" data-new="0" data-sec="p1-money-shop">
+      <div class="sec-head">
+        <h2>Page 1 — Money &amp; Shopping </h2>
+        <span class="sec-count">32 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="cred" data-name="cred cred" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/cred.webp" alt="CRED official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/cred.png" alt="CRED"/>
+      </div>
+      <div class="name" title="CRED">CRED</div>
+      <div class="id">cred</div>
+    </div>
+    <div class="card" data-id="simpl" data-name="simpl simpl" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/simpl.webp" alt="Simpl official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/simpl.png" alt="Simpl"/>
+      </div>
+      <div class="name" title="Simpl">Simpl</div>
+      <div class="id">simpl</div>
+    </div>
+    <div class="card" data-id="upstox" data-name="upstox upstox" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/upstox.webp" alt="Upstox official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/upstox.png" alt="Upstox"/>
+      </div>
+      <div class="name" title="Upstox">Upstox</div>
+      <div class="id">upstox</div>
+    </div>
+    <div class="card" data-id="stable_money" data-name="stable money stable_money" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/stable_money.webp" alt="Stable Money official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/stable_money.png" alt="Stable Money"/>
+      </div>
+      <div class="name" title="Stable Money">Stable Money</div>
+      <div class="id">stable_money</div>
+    </div>
+    <div class="card" data-id="axis_mobile" data-name="axis mobile axis_mobile" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/axis_mobile.webp" alt="Axis Mobile official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/axis_mobile.png" alt="Axis Mobile"/>
+      </div>
+      <div class="name" title="Axis Mobile">Axis Mobile</div>
+      <div class="id">axis_mobile</div>
+    </div>
+    <div class="card" data-id="yono_sbi" data-name="yono sbi yono_sbi" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/yono_sbi.webp" alt="YONO SBI official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/yono_sbi.png" alt="YONO SBI"/>
+      </div>
+      <div class="name" title="YONO SBI">YONO SBI</div>
+      <div class="id">yono_sbi</div>
+    </div>
+    <div class="card" data-id="hsbc_india" data-name="hsbc india hsbc_india" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/hsbc_india.webp" alt="HSBC India official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/hsbc_india.png" alt="HSBC India"/>
+      </div>
+      <div class="name" title="HSBC India">HSBC India</div>
+      <div class="id">hsbc_india</div>
+    </div>
+    <div class="card" data-id="idfc_first" data-name="idfc first idfc_first" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/idfc_first.webp" alt="IDFC FIRST official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/idfc_first.png" alt="IDFC FIRST"/>
+      </div>
+      <div class="name" title="IDFC FIRST">IDFC FIRST</div>
+      <div class="id">idfc_first</div>
+    </div>
+    <div class="card" data-id="imobile_pay" data-name="imobile pay imobile_pay" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/imobile_pay.webp" alt="iMobile Pay official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/imobile_pay.png" alt="iMobile Pay"/>
+      </div>
+      <div class="name" title="iMobile Pay">iMobile Pay</div>
+      <div class="id">imobile_pay</div>
+    </div>
+    <div class="card" data-id="sbi_card" data-name="sbi card sbi_card" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/sbi_card.webp" alt="SBI Card official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/sbi_card.png" alt="SBI Card"/>
+      </div>
+      <div class="name" title="SBI Card">SBI Card</div>
+      <div class="id">sbi_card</div>
+    </div>
+    <div class="card" data-id="bobcard" data-name="bobcard bobcard" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/bobcard.webp" alt="BOBCARD official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/bobcard.png" alt="BOBCARD"/>
+      </div>
+      <div class="name" title="BOBCARD">BOBCARD</div>
+      <div class="id">bobcard</div>
+    </div>
+    <div class="card" data-id="slice" data-name="slice slice" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/slice.webp" alt="slice official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/slice.png" alt="slice"/>
+      </div>
+      <div class="name" title="slice">slice</div>
+      <div class="id">slice</div>
+    </div>
+    <div class="card" data-id="phonepe" data-name="phonepe phonepe" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/phonepe.webp" alt="PhonePe official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/phonepe.png" alt="PhonePe"/>
+      </div>
+      <div class="name" title="PhonePe">PhonePe</div>
+      <div class="id">phonepe</div>
+    </div>
+    <div class="card" data-id="gpay" data-name="gpay gpay" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/gpay.webp" alt="GPay official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/gpay.png" alt="GPay"/>
+      </div>
+      <div class="name" title="GPay">GPay</div>
+      <div class="id">gpay</div>
+    </div>
+    <div class="card" data-id="hubble" data-name="hubble hubble" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/hubble.webp" alt="Hubble official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/hubble.png" alt="Hubble"/>
+      </div>
+      <div class="name" title="Hubble">Hubble</div>
+      <div class="id">hubble</div>
+    </div>
+    <div class="card" data-id="amazon" data-name="amazon amazon" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/amazon.webp" alt="Amazon official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/amazon.png" alt="Amazon"/>
+      </div>
+      <div class="name" title="Amazon">Amazon</div>
+      <div class="id">amazon</div>
+    </div>
+    <div class="card" data-id="flipkart" data-name="flipkart flipkart" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/flipkart.webp" alt="Flipkart official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/flipkart.png" alt="Flipkart"/>
+      </div>
+      <div class="name" title="Flipkart">Flipkart</div>
+      <div class="id">flipkart</div>
+    </div>
+    <div class="card" data-id="ikea" data-name="ikea ikea" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/ikea.webp" alt="IKEA official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/ikea.png" alt="IKEA"/>
+      </div>
+      <div class="name" title="IKEA">IKEA</div>
+      <div class="id">ikea</div>
+    </div>
+    <div class="card" data-id="myntra" data-name="myntra myntra" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/myntra.webp" alt="Myntra official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/myntra.png" alt="Myntra"/>
+      </div>
+      <div class="name" title="Myntra">Myntra</div>
+      <div class="id">myntra</div>
+    </div>
+    <div class="card" data-id="ajio" data-name="ajio ajio" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/ajio.webp" alt="AJIO official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/ajio.png" alt="AJIO"/>
+      </div>
+      <div class="name" title="AJIO">AJIO</div>
+      <div class="id">ajio</div>
+    </div>
+    <div class="card" data-id="hm" data-name="h&amp;m hm" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/hm.webp" alt="H&amp;M official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/hm.png" alt="H&amp;M"/>
+      </div>
+      <div class="name" title="H&amp;M">H&amp;M</div>
+      <div class="id">hm</div>
+    </div>
+    <div class="card" data-id="zara" data-name="zara zara" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/zara.webp" alt="ZARA official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/zara.png" alt="ZARA"/>
+      </div>
+      <div class="name" title="ZARA">ZARA</div>
+      <div class="id">zara</div>
+    </div>
+    <div class="card" data-id="lifestyle" data-name="lifestyle lifestyle" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/lifestyle.webp" alt="Lifestyle official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/lifestyle.png" alt="Lifestyle"/>
+      </div>
+      <div class="name" title="Lifestyle">Lifestyle</div>
+      <div class="id">lifestyle</div>
+    </div>
+    <div class="card" data-id="house_of_rare" data-name="house of rare house_of_rare" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/house_of_rare.webp" alt="HOUSE OF RARE official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/house_of_rare.png" alt="HOUSE OF RARE"/>
+      </div>
+      <div class="name" title="HOUSE OF RARE">HOUSE OF RARE</div>
+      <div class="id">house_of_rare</div>
+    </div>
+    <div class="card" data-id="uniqlo" data-name="uniqlo uniqlo" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/uniqlo.webp" alt="UNIQLO official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/uniqlo.png" alt="UNIQLO"/>
+      </div>
+      <div class="name" title="UNIQLO">UNIQLO</div>
+      <div class="id">uniqlo</div>
+    </div>
+    <div class="card" data-id="snitch" data-name="snitch snitch" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/snitch.webp" alt="SNITCH official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/snitch.png" alt="SNITCH"/>
+      </div>
+      <div class="name" title="SNITCH">SNITCH</div>
+      <div class="id">snitch</div>
+    </div>
+    <div class="card" data-id="tata_cliq" data-name="tata cliq tata_cliq" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/tata_cliq.webp" alt="Tata CLiQ official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/tata_cliq.png" alt="Tata CLiQ"/>
+      </div>
+      <div class="name" title="Tata CLiQ">Tata CLiQ</div>
+      <div class="id">tata_cliq</div>
+    </div>
+    <div class="card" data-id="nykaa_fashion" data-name="nykaa fashion nykaa_fashion" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/nykaa_fashion.webp" alt="Nykaa Fashion official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/nykaa_fashion.png" alt="Nykaa Fashion"/>
+      </div>
+      <div class="name" title="Nykaa Fashion">Nykaa Fashion</div>
+      <div class="id">nykaa_fashion</div>
+    </div>
+    <div class="card" data-id="nykaa" data-name="nykaa nykaa" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/nykaa.webp" alt="Nykaa official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/nykaa.png" alt="Nykaa"/>
+      </div>
+      <div class="name" title="Nykaa">Nykaa</div>
+      <div class="id">nykaa</div>
+    </div>
+    <div class="card" data-id="purplle" data-name="purplle purplle" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/purplle.webp" alt="Purplle official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/purplle.png" alt="Purplle"/>
+      </div>
+      <div class="name" title="Purplle">Purplle</div>
+      <div class="id">purplle</div>
+    </div>
+    <div class="card" data-id="tira" data-name="tira tira" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/tira.webp" alt="Tira official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/tira.png" alt="Tira"/>
+      </div>
+      <div class="name" title="Tira">Tira</div>
+      <div class="id">tira</div>
+    </div>
+    <div class="card" data-id="decathlon" data-name="decathlon decathlon" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/decathlon.webp" alt="Decathlon official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/decathlon.png" alt="Decathlon"/>
+      </div>
+      <div class="name" title="Decathlon">Decathlon</div>
+      <div class="id">decathlon</div>
+    </div></div>
+    </section>
+    <section id="sec-p1-food-travel" class="sec" data-new="0" data-sec="p1-food-travel">
+      <div class="sec-head">
+        <h2>Page 1 — Food &amp; Travel </h2>
+        <span class="sec-count">25 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="eazydiner" data-name="eazydiner eazydiner" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/eazydiner.webp" alt="EazyDiner official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/eazydiner.png" alt="EazyDiner"/>
+      </div>
+      <div class="name" title="EazyDiner">EazyDiner</div>
+      <div class="id">eazydiner</div>
+    </div>
+    <div class="card" data-id="swiggy" data-name="swiggy swiggy" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/swiggy.webp" alt="Swiggy official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/swiggy.png" alt="Swiggy"/>
+      </div>
+      <div class="name" title="Swiggy">Swiggy</div>
+      <div class="id">swiggy</div>
+    </div>
+    <div class="card" data-id="zomato" data-name="zomato zomato" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/zomato.webp" alt="Zomato official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/zomato.png" alt="Zomato"/>
+      </div>
+      <div class="name" title="Zomato">Zomato</div>
+      <div class="id">zomato</div>
+    </div>
+    <div class="card" data-id="dominos" data-name="domino's dominos" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/dominos.webp" alt="Domino's official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/dominos.png" alt="Domino's"/>
+      </div>
+      <div class="name" title="Domino's">Domino's</div>
+      <div class="id">dominos</div>
+    </div>
+    <div class="card" data-id="third_wave" data-name="third wave third_wave" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/third_wave.webp" alt="Third Wave official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/third_wave.png" alt="Third Wave"/>
+      </div>
+      <div class="name" title="Third Wave">Third Wave</div>
+      <div class="id">third_wave</div>
+    </div>
+    <div class="card" data-id="licious" data-name="licious licious" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/licious.webp" alt="Licious official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/licious.png" alt="Licious"/>
+      </div>
+      <div class="name" title="Licious">Licious</div>
+      <div class="id">licious</div>
+    </div>
+    <div class="card" data-id="district" data-name="district district" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/district.webp" alt="District official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/district.png" alt="District"/>
+      </div>
+      <div class="name" title="District">District</div>
+      <div class="id">district</div>
+    </div>
+    <div class="card" data-id="zepto" data-name="zepto zepto" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/zepto.webp" alt="Zepto official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/zepto.png" alt="Zepto"/>
+      </div>
+      <div class="name" title="Zepto">Zepto</div>
+      <div class="id">zepto</div>
+    </div>
+    <div class="card" data-id="blinkit" data-name="blinkit blinkit" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/blinkit.webp" alt="Blinkit official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/blinkit.png" alt="Blinkit"/>
+      </div>
+      <div class="name" title="Blinkit">Blinkit</div>
+      <div class="id">blinkit</div>
+    </div>
+    <div class="card" data-id="dmart" data-name="dmart dmart" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/dmart.webp" alt="DMart official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/dmart.png" alt="DMart"/>
+      </div>
+      <div class="name" title="DMart">DMart</div>
+      <div class="id">dmart</div>
+    </div>
+    <div class="card" data-id="bigbasket" data-name="bigbasket bigbasket" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/bigbasket.webp" alt="bigbasket official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/bigbasket.png" alt="bigbasket"/>
+      </div>
+      <div class="name" title="bigbasket">bigbasket</div>
+      <div class="id">bigbasket</div>
+    </div>
+    <div class="card" data-id="foodbook" data-name="foodbook foodbook" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/foodbook.webp" alt="Foodbook official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/foodbook.png" alt="Foodbook"/>
+      </div>
+      <div class="name" title="Foodbook">Foodbook</div>
+      <div class="id">foodbook</div>
+    </div>
+    <div class="card" data-id="goibibo" data-name="goibibo goibibo" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/goibibo.webp" alt="Goibibo official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/goibibo.png" alt="Goibibo"/>
+      </div>
+      <div class="name" title="Goibibo">Goibibo</div>
+      <div class="id">goibibo</div>
+    </div>
+    <div class="card" data-id="cleartrip" data-name="cleartrip cleartrip" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/cleartrip.webp" alt="Cleartrip official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/cleartrip.png" alt="Cleartrip"/>
+      </div>
+      <div class="name" title="Cleartrip">Cleartrip</div>
+      <div class="id">cleartrip</div>
+    </div>
+    <div class="card" data-id="makemytrip" data-name="makemytrip makemytrip" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/makemytrip.webp" alt="MakeMyTrip official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/makemytrip.png" alt="MakeMyTrip"/>
+      </div>
+      <div class="name" title="MakeMyTrip">MakeMyTrip</div>
+      <div class="id">makemytrip</div>
+    </div>
+    <div class="card" data-id="easemytrip" data-name="easemytrip easemytrip" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/easemytrip.webp" alt="EaseMyTrip official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/easemytrip.png" alt="EaseMyTrip"/>
+      </div>
+      <div class="name" title="EaseMyTrip">EaseMyTrip</div>
+      <div class="id">easemytrip</div>
+    </div>
+    <div class="card" data-id="indigo" data-name="indigo indigo" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/indigo.webp" alt="IndiGo official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/indigo.png" alt="IndiGo"/>
+      </div>
+      <div class="name" title="IndiGo">IndiGo</div>
+      <div class="id">indigo</div>
+    </div>
+    <div class="card" data-id="ixigo" data-name="ixigo ixigo" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/ixigo.webp" alt="ixigo official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/ixigo.png" alt="ixigo"/>
+      </div>
+      <div class="name" title="ixigo">ixigo</div>
+      <div class="id">ixigo</div>
+    </div>
+    <div class="card" data-id="irctc" data-name="irctc irctc" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/irctc.webp" alt="IRCTC official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/irctc.png" alt="IRCTC"/>
+      </div>
+      <div class="name" title="IRCTC">IRCTC</div>
+      <div class="id">irctc</div>
+    </div>
+    <div class="card" data-id="skyscanner" data-name="skyscanner skyscanner" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/skyscanner.webp" alt="Skyscanner official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/skyscanner.png" alt="Skyscanner"/>
+      </div>
+      <div class="name" title="Skyscanner">Skyscanner</div>
+      <div class="id">skyscanner</div>
+    </div>
+    <div class="card" data-id="airbnb" data-name="airbnb airbnb" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/airbnb.webp" alt="Airbnb official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/airbnb.png" alt="Airbnb"/>
+      </div>
+      <div class="name" title="Airbnb">Airbnb</div>
+      <div class="id">airbnb</div>
+    </div>
+    <div class="card" data-id="bikephone" data-name="bikephone bikephone" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/bikephone.webp" alt="BikePhone official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/bikephone.png" alt="BikePhone"/>
+      </div>
+      <div class="name" title="BikePhone">BikePhone</div>
+      <div class="id">bikephone</div>
+    </div>
+    <div class="card" data-id="uber" data-name="uber uber" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/uber.webp" alt="Uber official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/uber.png" alt="Uber"/>
+      </div>
+      <div class="name" title="Uber">Uber</div>
+      <div class="id">uber</div>
+    </div>
+    <div class="card" data-id="namma_yatri" data-name="namma yatri namma_yatri" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/namma_yatri.webp" alt="Namma Yatri official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/namma_yatri.png" alt="Namma Yatri"/>
+      </div>
+      <div class="name" title="Namma Yatri">Namma Yatri</div>
+      <div class="id">namma_yatri</div>
+    </div>
+    <div class="card" data-id="rapido" data-name="rapido rapido" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/rapido.webp" alt="Rapido official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/rapido.png" alt="Rapido"/>
+      </div>
+      <div class="name" title="Rapido">Rapido</div>
+      <div class="id">rapido</div>
+    </div></div>
+    </section>
+    <section id="sec-p1-home-ai-util" class="sec" data-new="0" data-sec="p1-home-ai-util">
+      <div class="sec-head">
+        <h2>Page 1 — Home, AI &amp; Utilities </h2>
+        <span class="sec-count">19 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="mygate" data-name="mygate mygate" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/mygate.webp" alt="MyGate official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/mygate.png" alt="MyGate"/>
+      </div>
+      <div class="name" title="MyGate">MyGate</div>
+      <div class="id">mygate</div>
+    </div>
+    <div class="card" data-id="belong" data-name="belong belong" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/belong.webp" alt="BeLong official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/belong.png" alt="BeLong"/>
+      </div>
+      <div class="name" title="BeLong">BeLong</div>
+      <div class="id">belong</div>
+    </div>
+    <div class="card" data-id="ecovacs" data-name="ecovacs ecovacs" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/ecovacs.webp" alt="Ecovacs official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/ecovacs.png" alt="Ecovacs"/>
+      </div>
+      <div class="name" title="Ecovacs">Ecovacs</div>
+      <div class="id">ecovacs</div>
+    </div>
+    <div class="card" data-id="wiz" data-name="wiz wiz" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/wiz.webp" alt="WiZ official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/wiz.png" alt="WiZ"/>
+      </div>
+      <div class="name" title="WiZ">WiZ</div>
+      <div class="id">wiz</div>
+    </div>
+    <div class="card" data-id="smartthings" data-name="smartthings smartthings" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/smartthings.webp" alt="SmartThings official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/smartthings.png" alt="SmartThings"/>
+      </div>
+      <div class="name" title="SmartThings">SmartThings</div>
+      <div class="id">smartthings</div>
+    </div>
+    <div class="card" data-id="wipro_next" data-name="wipro next wipro_next" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/wipro_next.webp" alt="Wipro Next official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/wipro_next.png" alt="Wipro Next"/>
+      </div>
+      <div class="name" title="Wipro Next">Wipro Next</div>
+      <div class="id">wipro_next</div>
+    </div>
+    <div class="card" data-id="atomberg" data-name="atomberg atomberg" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/atomberg.webp" alt="Atomberg official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/atomberg.png" alt="Atomberg"/>
+      </div>
+      <div class="name" title="Atomberg">Atomberg</div>
+      <div class="id">atomberg</div>
+    </div>
+    <div class="card" data-id="miraie" data-name="miraie miraie" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/miraie.webp" alt="MirAIe official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/miraie.png" alt="MirAIe"/>
+      </div>
+      <div class="name" title="MirAIe">MirAIe</div>
+      <div class="id">miraie</div>
+    </div>
+    <div class="card" data-id="alexa" data-name="alexa alexa" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/alexa.webp" alt="Alexa official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/alexa.png" alt="Alexa"/>
+      </div>
+      <div class="name" title="Alexa">Alexa</div>
+      <div class="id">alexa</div>
+    </div>
+    <div class="card" data-id="google_home" data-name="google home google_home" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_home.webp" alt="Google Home official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_home.png" alt="Google Home"/>
+      </div>
+      <div class="name" title="Google Home">Google Home</div>
+      <div class="id">google_home</div>
+    </div>
+    <div class="card" data-id="chatgpt" data-name="chatgpt chatgpt" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/chatgpt.webp" alt="ChatGPT official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/chatgpt.png" alt="ChatGPT"/>
+      </div>
+      <div class="name" title="ChatGPT">ChatGPT</div>
+      <div class="id">chatgpt</div>
+    </div>
+    <div class="card" data-id="claude" data-name="claude claude" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/claude.webp" alt="Claude official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/claude.png" alt="Claude"/>
+      </div>
+      <div class="name" title="Claude">Claude</div>
+      <div class="id">claude</div>
+    </div>
+    <div class="card" data-id="grok" data-name="grok grok" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/grok.webp" alt="Grok official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/grok.png" alt="Grok"/>
+      </div>
+      <div class="name" title="Grok">Grok</div>
+      <div class="id">grok</div>
+    </div>
+    <div class="card" data-id="gemini" data-name="gemini gemini" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/gemini.webp" alt="Gemini official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/gemini.png" alt="Gemini"/>
+      </div>
+      <div class="name" title="Gemini">Gemini</div>
+      <div class="id">gemini</div>
+    </div>
+    <div class="card" data-id="gmail" data-name="gmail gmail" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/gmail.webp" alt="Gmail official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/gmail.png" alt="Gmail"/>
+      </div>
+      <div class="name" title="Gmail">Gmail</div>
+      <div class="id">gmail</div>
+    </div>
+    <div class="card" data-id="yahoo_mail" data-name="yahoo mail yahoo_mail" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/yahoo_mail.webp" alt="Yahoo Mail official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/yahoo_mail.png" alt="Yahoo Mail"/>
+      </div>
+      <div class="name" title="Yahoo Mail">Yahoo Mail</div>
+      <div class="id">yahoo_mail</div>
+    </div>
+    <div class="card" data-id="truecaller" data-name="truecaller truecaller" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/truecaller.webp" alt="Truecaller official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/truecaller.png" alt="Truecaller"/>
+      </div>
+      <div class="name" title="Truecaller">Truecaller</div>
+      <div class="id">truecaller</div>
+    </div>
+    <div class="card" data-id="vip_access" data-name="vip access vip_access" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/vip_access.webp" alt="VIP Access official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/vip_access.png" alt="VIP Access"/>
+      </div>
+      <div class="name" title="VIP Access">VIP Access</div>
+      <div class="id">vip_access</div>
+    </div>
+    <div class="card" data-id="canon_print" data-name="canon print canon_print" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/canon_print.webp" alt="Canon Print official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/canon_print.png" alt="Canon Print"/>
+      </div>
+      <div class="name" title="Canon Print">Canon Print</div>
+      <div class="id">canon_print</div>
+    </div></div>
+    </section>
+    <section id="sec-p2-vault" class="sec" data-new="0" data-sec="p2-vault">
+      <div class="sec-head">
+        <h2>Page 2 — Health, Gov &amp; Vault </h2>
+        <span class="sec-count">13 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="apollo_247" data-name="apollo 24/7 apollo_247" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/apollo_247.webp" alt="Apollo 24/7 official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/apollo_247.png" alt="Apollo 24/7"/>
+      </div>
+      <div class="name" title="Apollo 24/7">Apollo 24/7</div>
+      <div class="id">apollo_247</div>
+    </div>
+    <div class="card" data-id="practo" data-name="practo practo" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/practo.webp" alt="Practo official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/practo.png" alt="Practo"/>
+      </div>
+      <div class="name" title="Practo">Practo</div>
+      <div class="id">practo</div>
+    </div>
+    <div class="card" data-id="medibuddy" data-name="medibuddy medibuddy" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/medibuddy.webp" alt="MediBuddy official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/medibuddy.png" alt="MediBuddy"/>
+      </div>
+      <div class="name" title="MediBuddy">MediBuddy</div>
+      <div class="id">medibuddy</div>
+    </div>
+    <div class="card" data-id="here_hdfc_ergo" data-name="here ergo here_hdfc_ergo" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/here_hdfc_ergo.webp" alt="HERE ERGO official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/here_hdfc_ergo.png" alt="HERE ERGO"/>
+      </div>
+      <div class="name" title="HERE ERGO">HERE ERGO</div>
+      <div class="id">here_hdfc_ergo</div>
+    </div>
+    <div class="card" data-id="pixel_watch" data-name="pixel watch pixel_watch" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/pixel_watch.webp" alt="Pixel Watch official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/pixel_watch.png" alt="Pixel Watch"/>
+      </div>
+      <div class="name" title="Pixel Watch">Pixel Watch</div>
+      <div class="id">pixel_watch</div>
+    </div>
+    <div class="card" data-id="fitbit" data-name="fitbit fitbit" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/fitbit.webp" alt="Fitbit official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/fitbit.png" alt="Fitbit"/>
+      </div>
+      <div class="name" title="Fitbit">Fitbit</div>
+      <div class="id">fitbit</div>
+    </div>
+    <div class="card" data-id="fitdays" data-name="fitdays fitdays" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/fitdays.webp" alt="Fitdays official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/fitdays.png" alt="Fitdays"/>
+      </div>
+      <div class="name" title="Fitdays">Fitdays</div>
+      <div class="id">fitdays</div>
+    </div>
+    <div class="card" data-id="digilocker" data-name="digilocker digilocker" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/digilocker.webp" alt="DigiLocker official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/digilocker.png" alt="DigiLocker"/>
+      </div>
+      <div class="name" title="DigiLocker">DigiLocker</div>
+      <div class="id">digilocker</div>
+    </div>
+    <div class="card" data-id="digiyatra" data-name="digiyatra digiyatra" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/digiyatra.webp" alt="DigiYatra official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/digiyatra.png" alt="DigiYatra"/>
+      </div>
+      <div class="name" title="DigiYatra">DigiYatra</div>
+      <div class="id">digiyatra</div>
+    </div>
+    <div class="card" data-id="maadhaar" data-name="maadhaar maadhaar" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/maadhaar.webp" alt="mAadhaar official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/maadhaar.png" alt="mAadhaar"/>
+      </div>
+      <div class="name" title="mAadhaar">mAadhaar</div>
+      <div class="id">maadhaar</div>
+    </div>
+    <div class="card" data-id="bescom" data-name="bescom bescom" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/bescom.webp" alt="BESCOM official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/bescom.png" alt="BESCOM"/>
+      </div>
+      <div class="name" title="BESCOM">BESCOM</div>
+      <div class="id">bescom</div>
+    </div>
+    <div class="card" data-id="wateron" data-name="wateron wateron" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/wateron.webp" alt="WaterOn official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/wateron.png" alt="WaterOn"/>
+      </div>
+      <div class="name" title="WaterOn">WaterOn</div>
+      <div class="id">wateron</div>
+    </div>
+    <div class="card" data-id="gail_gas" data-name="gail gas gail_gas" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/gail_gas.webp" alt="GAIL Gas official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/gail_gas.png" alt="GAIL Gas"/>
+      </div>
+      <div class="name" title="GAIL Gas">GAIL Gas</div>
+      <div class="id">gail_gas</div>
+    </div></div>
+    </section>
+    <section id="sec-p2-photo-dev-google" class="sec" data-new="0" data-sec="p2-photo-dev-google">
+      <div class="sec-head">
+        <h2>Page 2 — Photo, Dev &amp; Google </h2>
+        <span class="sec-count">25 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="google_photos" data-name="photos google_photos" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_photos.webp" alt="Photos official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_photos.png" alt="Photos"/>
+      </div>
+      <div class="name" title="Photos">Photos</div>
+      <div class="id">google_photos</div>
+    </div>
+    <div class="card" data-id="remini" data-name="remini remini" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/remini.webp" alt="Remini official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/remini.png" alt="Remini"/>
+      </div>
+      <div class="name" title="Remini">Remini</div>
+      <div class="id">remini</div>
+    </div>
+    <div class="card" data-id="snapseed" data-name="snapseed snapseed" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/snapseed.webp" alt="Snapseed official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/snapseed.png" alt="Snapseed"/>
+      </div>
+      <div class="name" title="Snapseed">Snapseed</div>
+      <div class="id">snapseed</div>
+    </div>
+    <div class="card" data-id="picsart" data-name="picsart picsart" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/picsart.webp" alt="Picsart official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/picsart.png" alt="Picsart"/>
+      </div>
+      <div class="name" title="Picsart">Picsart</div>
+      <div class="id">picsart</div>
+    </div>
+    <div class="card" data-id="storyart" data-name="storyart storyart" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/storyart.webp" alt="StoryArt official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/storyart.png" alt="StoryArt"/>
+      </div>
+      <div class="name" title="StoryArt">StoryArt</div>
+      <div class="id">storyart</div>
+    </div>
+    <div class="card" data-id="game_assistant" data-name="game assistant game_assistant" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/game_assistant.webp" alt="Game Assistant official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/game_assistant.png" alt="Game Assistant"/>
+      </div>
+      <div class="name" title="Game Assistant">Game Assistant</div>
+      <div class="id">game_assistant</div>
+    </div>
+    <div class="card" data-id="peek" data-name="peek peek" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/peek.webp" alt="Peek official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/peek.png" alt="Peek"/>
+      </div>
+      <div class="name" title="Peek">Peek</div>
+      <div class="id">peek</div>
+    </div>
+    <div class="card" data-id="coverstory" data-name="cover story coverstory" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/coverstory.webp" alt="Cover Story official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/coverstory.png" alt="Cover Story"/>
+      </div>
+      <div class="name" title="Cover Story">Cover Story</div>
+      <div class="id">coverstory</div>
+    </div>
+    <div class="card" data-id="proactive_assistant" data-name="proactive assistant proactive_assistant" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/proactive_assistant.webp" alt="Proactive Assistant official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/proactive_assistant.png" alt="Proactive Assistant"/>
+      </div>
+      <div class="name" title="Proactive Assistant">Proactive Assistant</div>
+      <div class="id">proactive_assistant</div>
+    </div>
+    <div class="card" data-id="play_console" data-name="play console play_console" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/play_console.webp" alt="Play Console official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/play_console.png" alt="Play Console"/>
+      </div>
+      <div class="name" title="Play Console">Play Console</div>
+      <div class="id">play_console</div>
+    </div>
+    <div class="card" data-id="notebooklm" data-name="notebooklm notebooklm" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/notebooklm.webp" alt="NotebookLM official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/notebooklm.png" alt="NotebookLM"/>
+      </div>
+      <div class="name" title="NotebookLM">NotebookLM</div>
+      <div class="id">notebooklm</div>
+    </div>
+    <div class="card" data-id="lightroom" data-name="lightroom lightroom" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/lightroom.webp" alt="Lightroom official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/lightroom.png" alt="Lightroom"/>
+      </div>
+      <div class="name" title="Lightroom">Lightroom</div>
+      <div class="id">lightroom</div>
+    </div>
+    <div class="card" data-id="porter" data-name="porter porter" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/porter.webp" alt="Porter official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/porter.png" alt="Porter"/>
+      </div>
+      <div class="name" title="Porter">Porter</div>
+      <div class="id">porter</div>
+    </div>
+    <div class="card" data-id="delhivery" data-name="delhivery delhivery" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/delhivery.webp" alt="Delhivery official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/delhivery.png" alt="Delhivery"/>
+      </div>
+      <div class="name" title="Delhivery">Delhivery</div>
+      <div class="id">delhivery</div>
+    </div>
+    <div class="card" data-id="google_search" data-name="google google_search" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_search.webp" alt="Google official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_search.png" alt="Google"/>
+      </div>
+      <div class="name" title="Google">Google</div>
+      <div class="id">google_search</div>
+    </div>
+    <div class="card" data-id="google_drive" data-name="drive google_drive" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_drive.webp" alt="Drive official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_drive.png" alt="Drive"/>
+      </div>
+      <div class="name" title="Drive">Drive</div>
+      <div class="id">google_drive</div>
+    </div>
+    <div class="card" data-id="google_one" data-name="google one google_one" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_one.webp" alt="Google One official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_one.png" alt="Google One"/>
+      </div>
+      <div class="name" title="Google One">Google One</div>
+      <div class="id">google_one</div>
+    </div>
+    <div class="card" data-id="google_tv" data-name="google tv google_tv" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_tv.webp" alt="Google TV official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_tv.png" alt="Google TV"/>
+      </div>
+      <div class="name" title="Google TV">Google TV</div>
+      <div class="id">google_tv</div>
+    </div>
+    <div class="card" data-id="google_wallet" data-name="wallet google_wallet" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_wallet.webp" alt="Wallet official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_wallet.png" alt="Wallet"/>
+      </div>
+      <div class="name" title="Wallet">Wallet</div>
+      <div class="id">google_wallet</div>
+    </div>
+    <div class="card" data-id="google_lens" data-name="lens google_lens" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_lens.webp" alt="Lens official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_lens.png" alt="Lens"/>
+      </div>
+      <div class="name" title="Lens">Lens</div>
+      <div class="id">google_lens</div>
+    </div>
+    <div class="card" data-id="google_contacts" data-name="contacts google_contacts" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_contacts.webp" alt="Contacts official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_contacts.png" alt="Contacts"/>
+      </div>
+      <div class="name" title="Contacts">Contacts</div>
+      <div class="id">google_contacts</div>
+    </div>
+    <div class="card" data-id="find_hub" data-name="find hub find_hub" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/find_hub.webp" alt="Find Hub official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/find_hub.png" alt="Find Hub"/>
+      </div>
+      <div class="name" title="Find Hub">Find Hub</div>
+      <div class="id">find_hub</div>
+    </div>
+    <div class="card" data-id="personal_safety" data-name="safety personal_safety" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/personal_safety.webp" alt="Safety official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/personal_safety.png" alt="Safety"/>
+      </div>
+      <div class="name" title="Safety">Safety</div>
+      <div class="id">personal_safety</div>
+    </div>
+    <div class="card" data-id="google_meet" data-name="meet google_meet" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_meet.webp" alt="Meet official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_meet.png" alt="Meet"/>
+      </div>
+      <div class="name" title="Meet">Meet</div>
+      <div class="id">google_meet</div>
+    </div>
+    <div class="card" data-id="files_by_google" data-name="files files_by_google" data-new="0">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/files_by_google.webp" alt="Files official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/files_by_google.png" alt="Files"/>
+      </div>
+      <div class="name" title="Files">Files</div>
+      <div class="id">files_by_google</div>
+    </div></div>
+    </section>
+    <section id="sec-drawer-coloros" class="sec" data-new="1" data-sec="drawer-coloros">
+      <div class="sec-head">
+        <h2>Drawer — ColorOS Core Utilities <span class="badge-new">NEW</span></h2>
+        <span class="sec-count">16 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="calculator" data-name="calculator calculator" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/calculator.webp" alt="Calculator official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/calculator.png" alt="Calculator"/>
+      </div>
+      <div class="name" title="Calculator">Calculator</div>
+      <div class="id">calculator</div>
+    </div>
+    <div class="card" data-id="calendar_coloros" data-name="calendar calendar_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/calendar_coloros.webp" alt="Calendar official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/calendar_coloros.png" alt="Calendar"/>
+      </div>
+      <div class="name" title="Calendar">Calendar</div>
+      <div class="id">calendar_coloros</div>
+    </div>
+    <div class="card" data-id="clock_coloros" data-name="clock clock_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/clock_coloros.webp" alt="Clock official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/clock_coloros.png" alt="Clock"/>
+      </div>
+      <div class="name" title="Clock">Clock</div>
+      <div class="id">clock_coloros</div>
+    </div>
+    <div class="card" data-id="compass_coloros" data-name="compass compass_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/compass_coloros.webp" alt="Compass official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/compass_coloros.png" alt="Compass"/>
+      </div>
+      <div class="name" title="Compass">Compass</div>
+      <div class="id">compass_coloros</div>
+    </div>
+    <div class="card" data-id="my_files_coloros" data-name="my files my_files_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/my_files_coloros.webp" alt="My Files official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/my_files_coloros.png" alt="My Files"/>
+      </div>
+      <div class="name" title="My Files">My Files</div>
+      <div class="id">my_files_coloros</div>
+    </div>
+    <div class="card" data-id="photos_coloros" data-name="photos photos_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/photos_coloros.webp" alt="Photos official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/photos_coloros.png" alt="Photos"/>
+      </div>
+      <div class="name" title="Photos">Photos</div>
+      <div class="id">photos_coloros</div>
+    </div>
+    <div class="card" data-id="notes_coloros" data-name="notes notes_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/notes_coloros.webp" alt="Notes official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/notes_coloros.png" alt="Notes"/>
+      </div>
+      <div class="name" title="Notes">Notes</div>
+      <div class="id">notes_coloros</div>
+    </div>
+    <div class="card" data-id="recorder_coloros" data-name="recorder recorder_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/recorder_coloros.webp" alt="Recorder official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/recorder_coloros.png" alt="Recorder"/>
+      </div>
+      <div class="name" title="Recorder">Recorder</div>
+      <div class="id">recorder_coloros</div>
+    </div>
+    <div class="card" data-id="videos_coloros" data-name="videos videos_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/videos_coloros.webp" alt="Videos official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/videos_coloros.png" alt="Videos"/>
+      </div>
+      <div class="name" title="Videos">Videos</div>
+      <div class="id">videos_coloros</div>
+    </div>
+    <div class="card" data-id="clone_phone" data-name="clone phone clone_phone" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/clone_phone.webp" alt="Clone Phone official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/clone_phone.png" alt="Clone Phone"/>
+      </div>
+      <div class="name" title="Clone Phone">Clone Phone</div>
+      <div class="id">clone_phone</div>
+    </div>
+    <div class="card" data-id="osee_scanner" data-name="osee osee_scanner" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/osee_scanner.webp" alt="OSee official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/osee_scanner.png" alt="OSee"/>
+      </div>
+      <div class="name" title="OSee">OSee</div>
+      <div class="id">osee_scanner</div>
+    </div>
+    <div class="card" data-id="translate_coloros" data-name="translate translate_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/translate_coloros.webp" alt="Translate official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/translate_coloros.png" alt="Translate"/>
+      </div>
+      <div class="name" title="Translate">Translate</div>
+      <div class="id">translate_coloros</div>
+    </div>
+    <div class="card" data-id="screen_lock" data-name="screen lock screen_lock" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/screen_lock.webp" alt="Screen Lock official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/screen_lock.png" alt="Screen Lock"/>
+      </div>
+      <div class="name" title="Screen Lock">Screen Lock</div>
+      <div class="id">screen_lock</div>
+    </div>
+    <div class="card" data-id="phone_manager" data-name="phone manager phone_manager" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/phone_manager.webp" alt="Phone Manager official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/phone_manager.png" alt="Phone Manager"/>
+      </div>
+      <div class="name" title="Phone Manager">Phone Manager</div>
+      <div class="id">phone_manager</div>
+    </div>
+    <div class="card" data-id="messages_coloros" data-name="messages messages_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/messages_coloros.webp" alt="Messages official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/messages_coloros.png" alt="Messages"/>
+      </div>
+      <div class="name" title="Messages">Messages</div>
+      <div class="id">messages_coloros</div>
+    </div>
+    <div class="card" data-id="contacts_coloros" data-name="contacts contacts_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/contacts_coloros.webp" alt="Contacts official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/contacts_coloros.png" alt="Contacts"/>
+      </div>
+      <div class="name" title="Contacts">Contacts</div>
+      <div class="id">contacts_coloros</div>
+    </div></div>
+    </section>
+    <section id="sec-drawer-oppo-ai" class="sec" data-new="1" data-sec="drawer-oppo-ai">
+      <div class="sec-head">
+        <h2>Drawer — Oppo AI, Ecosystem &amp; SIM <span class="badge-new">NEW</span></h2>
+        <span class="sec-count">14 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="airtel_alert_stk" data-name="airtel alert airtel_alert_stk" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/airtel_alert_stk.webp" alt="Airtel Alert official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/airtel_alert_stk.png" alt="Airtel Alert"/>
+      </div>
+      <div class="name" title="Airtel Alert">Airtel Alert</div>
+      <div class="id">airtel_alert_stk</div>
+    </div>
+    <div class="card" data-id="ai_studio" data-name="ai studio ai_studio" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/ai_studio.webp" alt="AI Studio official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/ai_studio.png" alt="AI Studio"/>
+      </div>
+      <div class="name" title="AI Studio">AI Studio</div>
+      <div class="id">ai_studio</div>
+    </div>
+    <div class="card" data-id="mind_pilot" data-name="mind pilot mind_pilot" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/mind_pilot.webp" alt="Mind Pilot official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/mind_pilot.png" alt="Mind Pilot"/>
+      </div>
+      <div class="name" title="Mind Pilot">Mind Pilot</div>
+      <div class="id">mind_pilot</div>
+    </div>
+    <div class="card" data-id="mind_space" data-name="mind space mind_space" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/mind_space.webp" alt="Mind Space official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/mind_space.png" alt="Mind Space"/>
+      </div>
+      <div class="name" title="Mind Space">Mind Space</div>
+      <div class="id">mind_space</div>
+    </div>
+    <div class="card" data-id="ocloud" data-name="ocloud ocloud" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/ocloud.webp" alt="OCloud official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/ocloud.png" alt="OCloud"/>
+      </div>
+      <div class="name" title="OCloud">OCloud</div>
+      <div class="id">ocloud</div>
+    </div>
+    <div class="card" data-id="music_coloros" data-name="music music_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/music_coloros.webp" alt="Music official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/music_coloros.png" alt="Music"/>
+      </div>
+      <div class="name" title="Music">Music</div>
+      <div class="id">music_coloros</div>
+    </div>
+    <div class="card" data-id="oppo_store" data-name="oppo store oppo_store" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/oppo_store.webp" alt="OPPO Store official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/oppo_store.png" alt="OPPO Store"/>
+      </div>
+      <div class="name" title="OPPO Store">OPPO Store</div>
+      <div class="id">oppo_store</div>
+    </div>
+    <div class="card" data-id="my_oppo" data-name="my oppo my_oppo" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/my_oppo.webp" alt="My OPPO official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/my_oppo.png" alt="My OPPO"/>
+      </div>
+      <div class="name" title="My OPPO">My OPPO</div>
+      <div class="id">my_oppo</div>
+    </div>
+    <div class="card" data-id="theme_store" data-name="theme store theme_store" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/theme_store.webp" alt="Theme Store official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/theme_store.png" alt="Theme Store"/>
+      </div>
+      <div class="name" title="Theme Store">Theme Store</div>
+      <div class="id">theme_store</div>
+    </div>
+    <div class="card" data-id="tips_coloros" data-name="tips tips_coloros" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/tips_coloros.webp" alt="Tips official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/tips_coloros.png" alt="Tips"/>
+      </div>
+      <div class="name" title="Tips">Tips</div>
+      <div class="id">tips_coloros</div>
+    </div>
+    <div class="card" data-id="ir_remote" data-name="ir remote ir_remote" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/ir_remote.webp" alt="IR Remote official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/ir_remote.png" alt="IR Remote"/>
+      </div>
+      <div class="name" title="IR Remote">IR Remote</div>
+      <div class="id">ir_remote</div>
+    </div>
+    <div class="card" data-id="zen_space" data-name="zen space zen_space" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/zen_space.webp" alt="Zen Space official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/zen_space.png" alt="Zen Space"/>
+      </div>
+      <div class="name" title="Zen Space">Zen Space</div>
+      <div class="id">zen_space</div>
+    </div>
+    <div class="card" data-id="oroaming" data-name="oroaming oroaming" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/oroaming.webp" alt="ORoaming official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/oroaming.png" alt="ORoaming"/>
+      </div>
+      <div class="name" title="ORoaming">ORoaming</div>
+      <div class="id">oroaming</div>
+    </div>
+    <div class="card" data-id="documents_oplus" data-name="documents documents_oplus" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/documents_oplus.webp" alt="Documents official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/documents_oplus.png" alt="Documents"/>
+      </div>
+      <div class="name" title="Documents">Documents</div>
+      <div class="id">documents_oplus</div>
+    </div></div>
+    </section>
+    <section id="sec-drawer-google-prod" class="sec" data-new="1" data-sec="drawer-google-prod">
+      <div class="sec-head">
+        <h2>Drawer — Google Suite &amp; Productivity <span class="badge-new">NEW</span></h2>
+        <span class="sec-count">16 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="google_messages" data-name="google messages google_messages" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_messages.webp" alt="Google Messages official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_messages.png" alt="Google Messages"/>
+      </div>
+      <div class="name" title="Google Messages">Google Messages</div>
+      <div class="id">google_messages</div>
+    </div>
+    <div class="card" data-id="google_authenticator" data-name="authenticator google_authenticator" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_authenticator.webp" alt="Authenticator official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_authenticator.png" alt="Authenticator"/>
+      </div>
+      <div class="name" title="Authenticator">Authenticator</div>
+      <div class="id">google_authenticator</div>
+    </div>
+    <div class="card" data-id="google_calendar" data-name="calendar google_calendar" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_calendar.webp" alt="Calendar official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_calendar.png" alt="Calendar"/>
+      </div>
+      <div class="name" title="Calendar">Calendar</div>
+      <div class="id">google_calendar</div>
+    </div>
+    <div class="card" data-id="google_docs" data-name="docs google_docs" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_docs.webp" alt="Docs official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_docs.png" alt="Docs"/>
+      </div>
+      <div class="name" title="Docs">Docs</div>
+      <div class="id">google_docs</div>
+    </div>
+    <div class="card" data-id="google_keep" data-name="keep notes google_keep" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_keep.webp" alt="Keep Notes official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_keep.png" alt="Keep Notes"/>
+      </div>
+      <div class="name" title="Keep Notes">Keep Notes</div>
+      <div class="id">google_keep</div>
+    </div>
+    <div class="card" data-id="play_games" data-name="play games play_games" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/play_games.webp" alt="Play Games official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/play_games.png" alt="Play Games"/>
+      </div>
+      <div class="name" title="Play Games">Play Games</div>
+      <div class="id">play_games</div>
+    </div>
+    <div class="card" data-id="remote_desktop" data-name="remote desktop remote_desktop" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/remote_desktop.webp" alt="Remote Desktop official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/remote_desktop.png" alt="Remote Desktop"/>
+      </div>
+      <div class="name" title="Remote Desktop">Remote Desktop</div>
+      <div class="id">remote_desktop</div>
+    </div>
+    <div class="card" data-id="google_rewards" data-name="rewards google_rewards" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/google_rewards.webp" alt="Rewards official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/google_rewards.png" alt="Rewards"/>
+      </div>
+      <div class="name" title="Rewards">Rewards</div>
+      <div class="id">google_rewards</div>
+    </div>
+    <div class="card" data-id="notion" data-name="notion notion" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/notion.webp" alt="Notion official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/notion.png" alt="Notion"/>
+      </div>
+      <div class="name" title="Notion">Notion</div>
+      <div class="id">notion</div>
+    </div>
+    <div class="card" data-id="teams" data-name="teams teams" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/teams.webp" alt="Teams official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/teams.png" alt="Teams"/>
+      </div>
+      <div class="name" title="Teams">Teams</div>
+      <div class="id">teams</div>
+    </div>
+    <div class="card" data-id="swiftkey" data-name="microsoft swiftkey swiftkey" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/swiftkey.webp" alt="Microsoft SwiftKey official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/swiftkey.png" alt="Microsoft SwiftKey"/>
+      </div>
+      <div class="name" title="Microsoft SwiftKey">Microsoft SwiftKey</div>
+      <div class="id">swiftkey</div>
+    </div>
+    <div class="card" data-id="todoery" data-name="todoery todoery" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/todoery.webp" alt="Todoery official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/todoery.png" alt="Todoery"/>
+      </div>
+      <div class="name" title="Todoery">Todoery</div>
+      <div class="id">todoery</div>
+    </div>
+    <div class="card" data-id="splitwise" data-name="splitwise splitwise" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/splitwise.webp" alt="Splitwise official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/splitwise.png" alt="Splitwise"/>
+      </div>
+      <div class="name" title="Splitwise">Splitwise</div>
+      <div class="id">splitwise</div>
+    </div>
+    <div class="card" data-id="obsidian_launcher" data-name="obsidian launcher obsidian_launcher" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/obsidian_launcher.webp" alt="Obsidian Launcher official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/obsidian_launcher.png" alt="Obsidian Launcher"/>
+      </div>
+      <div class="name" title="Obsidian Launcher">Obsidian Launcher</div>
+      <div class="id">obsidian_launcher</div>
+    </div>
+    <div class="card" data-id="iconpack_pixelcity" data-name="nocturne 8-bit icons iconpack_pixelcity" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/iconpack_pixelcity.webp" alt="Nocturne 8-Bit Icons official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/iconpack_pixelcity.png" alt="Nocturne 8-Bit Icons"/>
+      </div>
+      <div class="name" title="Nocturne 8-Bit Icons">Nocturne 8-Bit Icons</div>
+      <div class="id">iconpack_pixelcity</div>
+    </div>
+    <div class="card" data-id="iconpack_thickglass" data-name="obsidian thick glass iconpack_thickglass" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/iconpack_thickglass.webp" alt="Obsidian Thick Glass official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/iconpack_thickglass.png" alt="Obsidian Thick Glass"/>
+      </div>
+      <div class="name" title="Obsidian Thick Glass">Obsidian Thick Glass</div>
+      <div class="id">iconpack_thickglass</div>
+    </div></div>
+    </section>
+    <section id="sec-drawer-social-india" class="sec" data-new="1" data-sec="drawer-social-india">
+      <div class="sec-head">
+        <h2>Drawer — Social, Comms &amp; India Services <span class="badge-new">NEW</span></h2>
+        <span class="sec-count">14 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="discord" data-name="discord discord" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/discord.webp" alt="Discord official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/discord.png" alt="Discord"/>
+      </div>
+      <div class="name" title="Discord">Discord</div>
+      <div class="id">discord</div>
+    </div>
+    <div class="card" data-id="linkedin" data-name="linkedin linkedin" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/linkedin.webp" alt="LinkedIn official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/linkedin.png" alt="LinkedIn"/>
+      </div>
+      <div class="name" title="LinkedIn">LinkedIn</div>
+      <div class="id">linkedin</div>
+    </div>
+    <div class="card" data-id="reddit" data-name="reddit reddit" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/reddit.webp" alt="Reddit official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/reddit.png" alt="Reddit"/>
+      </div>
+      <div class="name" title="Reddit">Reddit</div>
+      <div class="id">reddit</div>
+    </div>
+    <div class="card" data-id="telegram" data-name="telegram telegram" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/telegram.webp" alt="Telegram official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/telegram.png" alt="Telegram"/>
+      </div>
+      <div class="name" title="Telegram">Telegram</div>
+      <div class="id">telegram</div>
+    </div>
+    <div class="card" data-id="x_twitter" data-name="x x_twitter" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/x_twitter.webp" alt="X official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/x_twitter.png" alt="X"/>
+      </div>
+      <div class="name" title="X">X</div>
+      <div class="id">x_twitter</div>
+    </div>
+    <div class="card" data-id="zoom" data-name="zoom zoom" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/zoom.webp" alt="Zoom official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/zoom.png" alt="Zoom"/>
+      </div>
+      <div class="name" title="Zoom">Zoom</div>
+      <div class="id">zoom</div>
+    </div>
+    <div class="card" data-id="airtel" data-name="airtel airtel" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/airtel.webp" alt="Airtel official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/airtel.png" alt="Airtel"/>
+      </div>
+      <div class="name" title="Airtel">Airtel</div>
+      <div class="id">airtel</div>
+    </div>
+    <div class="card" data-id="bookmyshow" data-name="bookmyshow bookmyshow" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/bookmyshow.webp" alt="BookMyShow official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/bookmyshow.png" alt="BookMyShow"/>
+      </div>
+      <div class="name" title="BookMyShow">BookMyShow</div>
+      <div class="id">bookmyshow</div>
+    </div>
+    <div class="card" data-id="yatra" data-name="yatra yatra" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/yatra.webp" alt="Yatra official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/yatra.png" alt="Yatra"/>
+      </div>
+      <div class="name" title="Yatra">Yatra</div>
+      <div class="id">yatra</div>
+    </div>
+    <div class="card" data-id="urban_company" data-name="urban company urban_company" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/urban_company.webp" alt="Urban Company official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/urban_company.png" alt="Urban Company"/>
+      </div>
+      <div class="name" title="Urban Company">Urban Company</div>
+      <div class="id">urban_company</div>
+    </div>
+    <div class="card" data-id="sbi_rewardz" data-name="sbi rewardz sbi_rewardz" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/sbi_rewardz.webp" alt="SBI Rewardz official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/sbi_rewardz.png" alt="SBI Rewardz"/>
+      </div>
+      <div class="name" title="SBI Rewardz">SBI Rewardz</div>
+      <div class="id">sbi_rewardz</div>
+    </div>
+    <div class="card" data-id="shell_asia" data-name="shell asia shell_asia" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/shell_asia.webp" alt="Shell Asia official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/shell_asia.png" alt="Shell Asia"/>
+      </div>
+      <div class="name" title="Shell Asia">Shell Asia</div>
+      <div class="id">shell_asia</div>
+    </div>
+    <div class="card" data-id="luzo" data-name="luzo luzo" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/luzo.webp" alt="LUZO official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/luzo.png" alt="LUZO"/>
+      </div>
+      <div class="name" title="LUZO">LUZO</div>
+      <div class="id">luzo</div>
+    </div>
+    <div class="card" data-id="diskwala" data-name="diskwala diskwala" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/diskwala.webp" alt="DiskWala official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/diskwala.png" alt="DiskWala"/>
+      </div>
+      <div class="name" title="DiskWala">DiskWala</div>
+      <div class="id">diskwala</div>
+    </div></div>
+    </section>
+    <section id="sec-drawer-tools-games" class="sec" data-new="1" data-sec="drawer-tools-games">
+      <div class="sec-head">
+        <h2>Drawer — Hardware, Niche Tools &amp; Games <span class="badge-new">NEW</span></h2>
+        <span class="sec-count">13 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="bebird" data-name="bebird bebird" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/bebird.webp" alt="Bebird official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/bebird.png" alt="Bebird"/>
+      </div>
+      <div class="name" title="Bebird">Bebird</div>
+      <div class="id">bebird</div>
+    </div>
+    <div class="card" data-id="imaging_edge" data-name="imaging edge mobile imaging_edge" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/imaging_edge.webp" alt="Imaging Edge Mobile official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/imaging_edge.png" alt="Imaging Edge Mobile"/>
+      </div>
+      <div class="name" title="Imaging Edge Mobile">Imaging Edge Mobile</div>
+      <div class="id">imaging_edge</div>
+    </div>
+    <div class="card" data-id="tplink_tether" data-name="tether tplink_tether" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/tplink_tether.webp" alt="Tether official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/tplink_tether.png" alt="Tether"/>
+      </div>
+      <div class="name" title="Tether">Tether</div>
+      <div class="id">tplink_tether</div>
+    </div>
+    <div class="card" data-id="triumph_india" data-name="triumph india triumph_india" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/triumph_india.webp" alt="Triumph India official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/triumph_india.png" alt="Triumph India"/>
+      </div>
+      <div class="name" title="Triumph India">Triumph India</div>
+      <div class="id">triumph_india</div>
+    </div>
+    <div class="card" data-id="phone_battery_comp" data-name="phone battery complication phone_battery_comp" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/phone_battery_comp.webp" alt="Phone Battery Complication official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/phone_battery_comp.png" alt="Phone Battery Complication"/>
+      </div>
+      <div class="name" title="Phone Battery Complication">Phone Battery Complication</div>
+      <div class="id">phone_battery_comp</div>
+    </div>
+    <div class="card" data-id="smart_kalimba" data-name="smart kalimba smart_kalimba" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/smart_kalimba.webp" alt="Smart Kalimba official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/smart_kalimba.png" alt="Smart Kalimba"/>
+      </div>
+      <div class="name" title="Smart Kalimba">Smart Kalimba</div>
+      <div class="id">smart_kalimba</div>
+    </div>
+    <div class="card" data-id="wallstack" data-name="wallstack wallstack" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/wallstack.webp" alt="WallStack official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/wallstack.png" alt="WallStack"/>
+      </div>
+      <div class="name" title="WallStack">WallStack</div>
+      <div class="id">wallstack</div>
+    </div>
+    <div class="card" data-id="vera_iconpack" data-name="vera vera_iconpack" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/vera_iconpack.webp" alt="Vera official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/vera_iconpack.png" alt="Vera"/>
+      </div>
+      <div class="name" title="Vera">Vera</div>
+      <div class="id">vera_iconpack</div>
+    </div>
+    <div class="card" data-id="game_center" data-name="game center game_center" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/game_center.webp" alt="Game Center official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/game_center.png" alt="Game Center"/>
+      </div>
+      <div class="name" title="Game Center">Game Center</div>
+      <div class="id">game_center</div>
+    </div>
+    <div class="card" data-id="master_duel" data-name="master duel master_duel" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/master_duel.webp" alt="Master Duel official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/master_duel.png" alt="Master Duel"/>
+      </div>
+      <div class="name" title="Master Duel">Master Duel</div>
+      <div class="id">master_duel</div>
+    </div>
+    <div class="card" data-id="stumble_guys" data-name="stumble guys stumble_guys" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/stumble_guys.webp" alt="Stumble Guys official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/stumble_guys.png" alt="Stumble Guys"/>
+      </div>
+      <div class="name" title="Stumble Guys">Stumble Guys</div>
+      <div class="id">stumble_guys</div>
+    </div>
+    <div class="card" data-id="sugar_and_spice" data-name="sugar and spice sugar_and_spice" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/sugar_and_spice.webp" alt="Sugar and Spice official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/sugar_and_spice.png" alt="Sugar and Spice"/>
+      </div>
+      <div class="name" title="Sugar and Spice">Sugar and Spice</div>
+      <div class="id">sugar_and_spice</div>
+    </div>
+    <div class="card" data-id="xcom_2" data-name="xcom 2 xcom_2" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/xcom_2.webp" alt="XCOM 2 official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/xcom_2.png" alt="XCOM 2"/>
+      </div>
+      <div class="name" title="XCOM 2">XCOM 2</div>
+      <div class="id">xcom_2</div>
+    </div></div>
+    </section>
+    <section id="sec-drawer-system" class="sec" data-new="1" data-sec="drawer-system">
+      <div class="sec-head">
+        <h2>System — Share, Connectivity &amp; Print <span class="badge-new">NEW</span></h2>
+        <span class="sec-count">7 icons</span>
+      </div>
+      <div class="grid">
+    <div class="card" data-id="quick_share" data-name="quick share quick_share" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/quick_share.webp" alt="Quick Share official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/quick_share.png" alt="Quick Share"/>
+      </div>
+      <div class="name" title="Quick Share">Quick Share</div>
+      <div class="id">quick_share</div>
+    </div>
+    <div class="card" data-id="bluetooth" data-name="bluetooth bluetooth" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/bluetooth.webp" alt="Bluetooth official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/bluetooth.png" alt="Bluetooth"/>
+      </div>
+      <div class="name" title="Bluetooth">Bluetooth</div>
+      <div class="id">bluetooth</div>
+    </div>
+    <div class="card" data-id="print_service" data-name="print print_service" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/print_service.webp" alt="Print official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/print_service.png" alt="Print"/>
+      </div>
+      <div class="name" title="Print">Print</div>
+      <div class="id">print_service</div>
+    </div>
+    <div class="card" data-id="oppo_share" data-name="oppo share oppo_share" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/oppo_share.webp" alt="Oppo Share official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/oppo_share.png" alt="Oppo Share"/>
+      </div>
+      <div class="name" title="Oppo Share">Oppo Share</div>
+      <div class="id">oppo_share</div>
+    </div>
+    <div class="card" data-id="link_to_windows" data-name="link to windows link_to_windows" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/link_to_windows.webp" alt="Link to Windows official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/link_to_windows.png" alt="Link to Windows"/>
+      </div>
+      <div class="name" title="Link to Windows">Link to Windows</div>
+      <div class="id">link_to_windows</div>
+    </div>
+    <div class="card" data-id="instamart" data-name="instamart instamart" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/instamart.webp" alt="Instamart official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/instamart.png" alt="Instamart"/>
+      </div>
+      <div class="name" title="Instamart">Instamart</div>
+      <div class="id">instamart</div>
+    </div>
+    <div class="card" data-id="package_installer" data-name="package installer package_installer" data-new="1">
+      <div class="img-wrap">
+        <img class="ref" src="/app/src/main/assets/themes/thick_glass/icons/package_installer.webp" alt="Package Installer official ref"/>
+        <img class="px" src="/app/src/main/assets/themes/pixel_city/icons/package_installer.png" alt="Package Installer"/>
+      </div>
+      <div class="name" title="Package Installer">Package Installer</div>
+      <div class="id">package_installer</div>
+    </div></div>
+    </section>
+  <div class="empty" id="empty-state">No icons match your current filter/search.</div>
+</main>
+<script>
+  (function () {
+    const searchEl = document.getElementById('search');
+    const filterBtns = Array.from(document.querySelectorAll('[data-filter]'));
+    const compareBtn = document.getElementById('compare-btn');
+    const sections = Array.from(document.querySelectorAll('.sec'));
+    const countEl = document.getElementById('visible-count');
+    const emptyEl = document.getElementById('empty-state');
+    const total = 208;
+    let mode = 'all';
+
+    function apply() {
+      const q = searchEl.value.trim().toLowerCase();
+      let shown = 0;
+      sections.forEach((sec) => {
+        const isNew = sec.dataset.new === '1';
+        const modeOk = mode === 'all' || (mode === 'new' && isNew) || (mode === 'home' && !isNew);
+        let secShown = 0;
+        sec.querySelectorAll('.card').forEach((card) => {
+          const hit = modeOk && (!q || card.dataset.name.includes(q));
+          card.classList.toggle('hidden', !hit);
+          if (hit) { secShown++; shown++; }
+        });
+        sec.classList.toggle('hidden', secShown === 0);
+        const sc = sec.querySelector('.sec-count');
+        if (sc) sc.textContent = secShown + (secShown === 1 ? ' icon' : ' icons');
+        const pill = document.querySelector('[data-sec-pill="' + sec.dataset.sec + '"]');
+        if (pill) pill.classList.toggle('hidden', secShown === 0);
+      });
+      countEl.textContent = 'Showing ' + shown + ' of ' + total + ' · 192×192 lossless PNGs';
+      emptyEl.classList.toggle('visible', shown === 0);
+    }
+
+    searchEl.addEventListener('input', apply);
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        mode = btn.dataset.filter;
+        filterBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        apply();
+      });
+    });
+    compareBtn.addEventListener('click', () => {
+      const on = document.body.classList.toggle('compare');
+      compareBtn.classList.toggle('active', on);
+      compareBtn.textContent = on ? 'Hide Official Ref' : 'Compare Official Ref';
+    });
+  })();
+</script>
+</body>
+</html>

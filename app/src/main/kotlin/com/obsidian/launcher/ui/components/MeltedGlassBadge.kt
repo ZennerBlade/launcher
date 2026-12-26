@@ -16,8 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -480,6 +482,20 @@ fun BadgedAppIcon(
     }
 
     val badgeText = formatBadgeCount(badgeCount)
+
+    if (LocalLauncherTheme.current.surfaces.usePixelChrome) {
+        PixelCityBadgedAppIcon(
+            bitmap = bitmap,
+            label = label,
+            size = size,
+            cornerRadius = cornerRadius,
+            badgeText = badgeText,
+            badgeStyle = badgeStyle,
+            isMini = isMini,
+            modifier = modifier
+        )
+        return
+    }
 
     if (isThickGlass) {
         val isLightGlass = LocalLauncherTheme.current.surfaces.isLightGlass
@@ -1171,4 +1187,206 @@ private fun ObsidianBadgedAppIcon(
             }
         }
     }
+}
+
+@Composable
+private fun PixelCityBadgedAppIcon(
+    bitmap: ImageBitmap?,
+    label: String,
+    size: Dp,
+    cornerRadius: Dp,
+    badgeText: String,
+    badgeStyle: BadgeStyle,
+    isMini: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val sizePx = with(density) { size.toPx() }
+    val showDot = isMini || badgeStyle == BadgeStyle.DOT
+
+    Box(modifier = modifier.size(size)) {
+        AppIconImage(
+            bitmap = bitmap,
+            label = label,
+            size = size,
+            cornerRadius = cornerRadius
+        )
+
+        if (showDot) {
+            val dotSize = if (isMini) (size * 0.30f).coerceIn(5.5.dp, 8.dp) else 9.5.dp
+            val cutPx = with(density) { 1.dp.toPx() }
+            val inkPx = with(density) { 1.25.dp.toPx() }
+            val shadowX = with(density) { 1.2.dp.toPx() }
+            val shadowY = with(density) { 1.6.dp.toPx() }
+            val bevelPx = with(density) { 1.dp.toPx() }
+            Box(
+                modifier = Modifier
+                    .layout { measurable, _ ->
+                        val placeable = measurable.measure(Constraints())
+                        layout(0, 0) {
+                            val x = (sizePx * 0.88f - placeable.width / 2f).roundToInt()
+                            val y = (sizePx * 0.12f - placeable.height / 2f).roundToInt()
+                            placeable.place(x, y)
+                        }
+                    }
+                    .size(dotSize)
+                    .drawBehind {
+                        val w = this.size.width
+                        val h = this.size.height
+                        // Ambient + crisp offset cast shadow
+                        drawChamferedRect(
+                            left = shadowX - 0.5f,
+                            top = shadowY - 0.5f,
+                            w = w + 1f,
+                            h = h + 1f,
+                            cut = cutPx,
+                            color = Color(0x5204060E)
+                        )
+                        drawChamferedRect(
+                            left = shadowX,
+                            top = shadowY,
+                            w = w,
+                            h = h,
+                            cut = cutPx,
+                            color = Color(0xD804060E)
+                        )
+                        // Outer pixel ink contour
+                        drawChamferedRect(
+                            left = 0f,
+                            top = 0f,
+                            w = w,
+                            h = h,
+                            cut = cutPx,
+                            color = Color(0xFF070A14)
+                        )
+                        // 3D gold enamel fill
+                        val inW = (w - inkPx * 2f).coerceAtLeast(1f)
+                        val inH = (h - inkPx * 2f).coerceAtLeast(1f)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color(0xFFFFD466), Color(0xFFE6A335)),
+                                startY = inkPx,
+                                endY = inkPx + inH
+                            ),
+                            topLeft = Offset(inkPx, inkPx),
+                            size = Size(inW, inH)
+                        )
+                        // Highlight & shade bevel edges
+                        drawRect(Color(0xFFFFF6C2), Offset(inkPx, inkPx), Size(inW, bevelPx))
+                        drawRect(Color(0xFFFFF6C2), Offset(inkPx, inkPx), Size(bevelPx, inH))
+                        drawRect(Color(0xFF9E6618), Offset(inkPx, inkPx + inH - bevelPx), Size(inW, bevelPx))
+                        drawRect(Color(0xFF9E6618), Offset(inkPx + inW - bevelPx, inkPx), Size(bevelPx, inH))
+                    }
+            )
+        } else {
+            val fontSizeSp = with(density) {
+                (sizePx * (if (badgeText.length >= 3) 0.165f else 0.195f)).toSp()
+            }
+            val cutPx = with(density) { 1.5.dp.toPx() }
+            val inkPx = with(density) { 1.5.dp.toPx() }
+            val bevelPx = with(density) { 1.2.dp.toPx() }
+            val shadowX = with(density) { 1.5.dp.toPx() }
+            val shadowY = with(density) { 2.dp.toPx() }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .layout { measurable, _ ->
+                        val placeable = measurable.measure(Constraints())
+                        layout(0, 0) {
+                            val x = (sizePx * 0.88f - placeable.width / 2f).roundToInt()
+                            val y = (sizePx * 0.11f - placeable.height / 2f).roundToInt()
+                            placeable.place(x, y)
+                        }
+                    }
+                    .drawBehind {
+                        val w = this.size.width
+                        val h = this.size.height
+                        // Subtle wider ambient shadow + hard crisp pixel drop shadow
+                        drawChamferedRect(
+                            left = shadowX - 1f,
+                            top = shadowY - 0.5f,
+                            w = w + 2f,
+                            h = h + 1.5f,
+                            cut = cutPx,
+                            color = Color(0x5204060E)
+                        )
+                        drawChamferedRect(
+                            left = shadowX,
+                            top = shadowY,
+                            w = w,
+                            h = h,
+                            cut = cutPx,
+                            color = Color(0xD804060E)
+                        )
+                        // Chamfered outer ink contour (#070A14)
+                        drawChamferedRect(
+                            left = 0f,
+                            top = 0f,
+                            w = w,
+                            h = h,
+                            cut = cutPx,
+                            color = Color(0xFF070A14)
+                        )
+                        // Rich crimson enamel interior gradient
+                        val inW = (w - inkPx * 2f).coerceAtLeast(1f)
+                        val inH = (h - inkPx * 2f).coerceAtLeast(1f)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color(0xFFE84B59), Color(0xFFC72E40)),
+                                startY = inkPx,
+                                endY = inkPx + inH
+                            ),
+                            topLeft = Offset(inkPx, inkPx),
+                            size = Size(inW, inH)
+                        )
+                        // 16-bit specular top/left + deep bottom/right bevel
+                        drawRect(Color(0xFFFF8590), Offset(inkPx, inkPx), Size(inW, bevelPx))
+                        drawRect(Color(0xFFFF8590), Offset(inkPx, inkPx), Size(bevelPx, inH))
+                        drawRect(Color(0xFF871B2A), Offset(inkPx, inkPx + inH - bevelPx), Size(inW, bevelPx))
+                        drawRect(Color(0xFF871B2A), Offset(inkPx + inW - bevelPx, inkPx), Size(bevelPx, inH))
+                    }
+                    .padding(horizontal = if (badgeText.length == 1) 6.dp else 6.5.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = badgeText,
+                    color = Color(0xFFFFF8EB),
+                    maxLines = 1,
+                    softWrap = false,
+                    style = TextStyle(
+                        fontSize = fontSizeSp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                        shadow = Shadow(
+                            color = Color(0xC0070A14),
+                            offset = Offset(0f, 1.5f),
+                            blurRadius = 0f
+                        )
+                    )
+                )
+            }
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChamferedRect(
+    left: Float,
+    top: Float,
+    w: Float,
+    h: Float,
+    cut: Float,
+    color: Color
+) {
+    val c = cut.coerceAtMost(minOf(w, h) * 0.4f)
+    val path = Path().apply {
+        moveTo(left + c, top)
+        lineTo(left + w - c, top)
+        lineTo(left + w, top + c)
+        lineTo(left + w, top + h - c)
+        lineTo(left + w - c, top + h)
+        lineTo(left + c, top + h)
+        lineTo(left, top + h - c)
+        lineTo(left, top + c)
+        close()
+    }
+    drawPath(path = path, color = color)
 }

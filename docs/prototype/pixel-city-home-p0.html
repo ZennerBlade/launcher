@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obsidian Launcher — Theme #2: Nocturne 8-Bit (Home Page 0)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       STUDIO WORKBENCH — MATTE SLATE PIXEL-ART INSPECTION BENCH
+       ========================================================================= */
+    :root {
+      --bench-bg: #10131C;
+      --bench-surface: #171B28;
+      --bench-surface-elevated: #1E2333;
+      --bench-border: rgba(168, 184, 224, 0.13);
+      --bench-border-strong: rgba(168, 184, 224, 0.26);
+      --bench-ink: #EEF2FF;
+      --bench-ink-secondary: #A6B2D1;
+      --bench-ink-muted: #707C9C;
+      --bench-amber: #F5B951;
+      --bench-amber-soft: rgba(245, 185, 81, 0.14);
+
+      --font-pixel: 'Silkscreen', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+      --font-ui: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, Menlo, Consolas, monospace;
+
+      --step-sm: polygon(
+        0 3px, 3px 3px, 3px 0,
+        calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px,
+        100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%,
+        3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px)
+      );
+      --step-md: polygon(
+        0 4px, 4px 4px, 4px 0,
+        calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+        100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%,
+        4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)
+      );
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-ui);
+      color: var(--bench-ink);
+      background:
+        radial-gradient(960px 640px at 14% 10%, rgba(44, 58, 104, 0.32), transparent 62%),
+        radial-gradient(840px 580px at 88% 82%, rgba(214, 134, 62, 0.10), transparent 60%),
+        var(--bench-bg);
+      line-height: 1.45;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--bench-amber);
+      outline-offset: 2px;
+    }
+
+    /* =========================================================================
+       RESPONSIVE TWO-COLUMN LAYOUT
+       ========================================================================= */
+    .studio-shell {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 26px 32px 64px;
+      display: grid;
+      grid-template-columns: 422px minmax(0, 1fr);
+      gap: 40px;
+      align-items: start;
+    }
+
+    /* =========================================================================
+       LEFT STICKY PHONE STAGE (390 × 844 OPPO FIND X9 PRO)
+       ========================================================================= */
+    .phone-stage-col {
+      position: sticky;
+      top: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .device-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 410px;
+      padding: 0 6px;
+      font-size: 12px;
+      color: var(--bench-ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .device-caption strong {
+      color: var(--bench-ink);
+      font-weight: 600;
+    }
+
+    .phone-chassis {
+      position: relative;
+      padding: 10px;
+      border-radius: 52px;
+      background: linear-gradient(155deg, #2C3142 0%, #141720 45%, #202433 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.16) inset,
+        0 0 0 2px rgba(0, 0, 0, 0.55),
+        0 34px 72px -18px rgba(0, 0, 0, 0.65);
+      user-select: none;
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 42px;
+      overflow: hidden;
+      background: #060810;
+      display: flex;
+      flex-direction: column;
+      isolation: isolate;
+    }
+
+    /* Live 195×422 indexed CLUT canvas upscaled exact 2× nearest-neighbor */
+    #pixelCityCanvas {
+      position: absolute;
+      inset: 0;
+      width: 390px;
+      height: 844px;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      z-index: 0;
+    }
+
+    /* Optional subtle CRT scanlines */
+    .scanlines-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.24) 0px,
+        rgba(0, 0, 0, 0.24) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      transition: opacity 180ms ease;
+    }
+
+    .phone-screen[data-scanlines="subtle"] .scanlines-overlay {
+      opacity: 0.72;
+    }
+
+    /* Punch hole */
+    .punch-hole {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      width: 11px;
+      height: 11px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: #040508;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+      z-index: 20;
+    }
+
+    /* =========================================================================
+       BAND 1: STATUS BAR + AT A GLANCE PIXEL HUD
+       ========================================================================= */
+    .status-bar {
+      position: relative;
+      z-index: 5;
+      height: 42px;
+      padding: 6px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      letter-spacing: 0.02em;
+      color: #F4F7FF;
+      text-shadow: 1px 1px 0 rgba(6, 8, 18, 0.85);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .phone-screen[data-time="day"] .status-bar {
+      color: #FFFFFF;
+      text-shadow: 1px 1px 0 rgba(20, 42, 74, 0.80);
+    }
+
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-right svg {
+      display: block;
+      shape-rendering: crispEdges;
+      filter: drop-shadow(1px 1px 0 rgba(6, 8, 18, 0.75));
+    }
+
+    .at-a-glance-wrap {
+      position: relative;
+      z-index: 5;
+      padding: 8px 18px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .at-a-glance-hud {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 2px;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+
+    .weather-sprite {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 2px 0 rgba(6, 8, 18, 0.72));
+    }
+
+    .weather-sprite svg {
+      width: 28px;
+      height: 28px;
+      display: block;
+      shape-rendering: crispEdges;
+    }
+
+    .glance-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      line-height: 1;
+    }
+
+    .glance-date {
+      font-family: var(--font-pixel);
+      font-size: 13px;
+      color: #F8FAFF;
+      text-shadow: 0 2px 0 rgba(6, 8, 18, 0.85), 1px 1px 0 rgba(6, 8, 18, 0.85);
+      letter-spacing: 0.02em;
+    }
+
+    .glance-sub {
+      font-family: var(--font-pixel);
+      font-size: 9.5px;
+      color: #FFE094;
+      text-shadow: 0 1px 0 rgba(6, 8, 18, 0.90), 1px 1px 0 rgba(6, 8, 18, 0.90);
+      letter-spacing: 0.04em;
+    }
+
+    .phone-screen[data-time="day"] .glance-date {
+      color: #FFFFFF;
+      text-shadow: 0 2px 0 rgba(18, 42, 74, 0.78);
+    }
+
+    .phone-screen[data-time="day"] .glance-sub {
+      color: #FFF4BA;
+      text-shadow: 0 1px 0 rgba(18, 42, 74, 0.85);
+    }
+
+    /* =========================================================================
+       BAND 2: OPEN SKYLINE MIDDLE ZONE (100% UNOBSTRUCTED)
+       ========================================================================= */
+    .middle-skyline-zone {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-height: 0;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       BAND 3: DARK FOREGROUND CLIFF SHELVES, PAGE PILL & DOCK
+       ========================================================================= */
+    .shelves-stack {
+      position: relative;
+      z-index: 5;
+      padding: 0 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Chrome Variant 1 (Default): Clean Pixel (refined translucent basalt frame for diegetic objects) */
+    .pixel-shelf {
+      position: relative;
+      padding: 9px 7px 10px;
+      background: rgba(10, 13, 24, 0.62);
+      border: 1px solid rgba(176, 192, 235, 0.18);
+      box-shadow:
+        inset 0 1px 0 rgba(244, 236, 216, 0.10),
+        0 3px 0 rgba(4, 6, 12, 0.52);
+      clip-path: var(--step-sm);
+      transition: background 180ms ease, border-color 180ms ease;
+    }
+
+    /* Chrome Variant 2: RPG Double Frame */
+    .phone-screen[data-chrome="rpg"] .pixel-shelf {
+      background: rgba(12, 16, 36, 0.94);
+      border: 2px solid #DCE4FA;
+      box-shadow:
+        inset 0 0 0 2px #090C18,
+        inset 0 0 0 4px #566494,
+        0 4px 0 rgba(4, 6, 12, 0.85);
+      clip-path: var(--step-sm);
+    }
+
+    /* Chrome Variant 3: Minimal Cliff (no frame box — pure icons on dark cliff) */
+    .phone-screen[data-chrome="minimal"] .pixel-shelf {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      padding: 4px 6px 6px;
+      clip-path: none;
+    }
+
+    .shelf-title {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8E9DC7;
+      margin: 0 2px 7px;
+      text-shadow: 1px 1px 0 rgba(4, 6, 12, 0.9);
+      line-height: 1;
+    }
+
+    .phone-screen[data-chrome="rpg"] .shelf-title {
+      color: #FFD98A;
+    }
+
+    .shelf-grid {
+      display: grid;
+      gap: 4px;
+    }
+
+    .shelf-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .shelf-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .shelf-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .bento-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .bento-shelf-3 { flex: 3; min-width: 0; }
+    .bento-shelf-2 { flex: 2; min-width: 0; }
+
+    /* Pixel App Slot */
+    .phone-app-btn {
+      position: relative;
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 2px 1px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      color: #EEF2FF;
+      min-width: 0;
+      transition: transform 80ms steps(2);
+    }
+
+    .phone-app-btn:hover {
+      transform: translateY(-3px);
+    }
+
+    .phone-app-btn:active {
+      transform: translateY(1px);
+    }
+
+    .phone-icon-wrap {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .bento-row .phone-icon-wrap {
+      width: 50px;
+      height: 50px;
+    }
+
+    .phone-icon-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 3px 0 rgba(4, 6, 12, 0.72));
+    }
+
+    .phone-icon-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      shape-rendering: crispEdges;
+    }
+
+    .phone-app-label {
+      width: 100%;
+      font-family: var(--font-ui);
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.15;
+      text-align: center;
+      color: #EDE6D6;
+      text-shadow: 0 1px 0 #04060E, 1px 1px 0 #04060E;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bento-row .phone-app-label {
+      font-size: 9px;
+      letter-spacing: -0.03em;
+    }
+
+    /* Crisp 8-Bit Notification Badges */
+    .pixel-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      z-index: 6;
+      min-width: 18px;
+      height: 16px;
+      padding: 0 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      line-height: 1;
+      color: #FFF6E5;
+      background: #D94352;
+      border: 2px solid #070A14;
+      box-shadow: inset 0 1px 0 #FF9E94, 0 2px 0 rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+    }
+
+    .pixel-badge.is-dot {
+      min-width: 10px;
+      width: 10px;
+      height: 10px;
+      padding: 0;
+      top: -2px;
+      right: -2px;
+      background: #F2BA5A;
+      box-shadow: inset 0 1px 0 #FFF3C4, 0 2px 0 rgba(0, 0, 0, 0.65);
+    }
+
+    /* Page Indicator Pill */
+    .page-pill-wrap {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      justify-content: center;
+      padding: 10px 0 8px;
+    }
+
+    .page-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 24px;
+      padding: 0 11px;
+      background: rgba(14, 19, 36, 0.90);
+      border: 2px solid #39456E;
+      box-shadow: inset 0 1px 0 rgba(168, 190, 245, 0.2), 0 2px 0 rgba(4, 6, 12, 0.72);
+      clip-path: var(--step-sm);
+      color: #DCE4FA;
+    }
+
+    .phone-screen[data-chrome="rpg"] .page-pill {
+      border-color: #DCE4FA;
+      background: rgba(12, 16, 36, 0.95);
+    }
+
+    .phone-screen[data-chrome="minimal"] .page-pill {
+      background: rgba(8, 11, 20, 0.65);
+      border-color: rgba(142, 157, 199, 0.28);
+    }
+
+    .pill-divider {
+      width: 2px;
+      height: 10px;
+      background: #39456E;
+    }
+
+    .pill-dot {
+      width: 5px;
+      height: 5px;
+      background: #61709C;
+      display: inline-block;
+    }
+
+    .pill-home-active {
+      width: 12px;
+      height: 5px;
+      background: #F5B951;
+      display: inline-block;
+    }
+
+    /* 5-Slot Pixel Dock */
+    .dock-zone {
+      position: relative;
+      z-index: 5;
+      padding: 0 12px 6px;
+    }
+
+    .pixel-dock {
+      height: 76px;
+      padding: 0 10px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: center;
+      gap: 4px;
+      background: rgba(11, 15, 28, 0.80);
+      border: 1px solid rgba(168, 190, 245, 0.28);
+      box-shadow:
+        inset 0 1px 0 rgba(214, 228, 255, 0.16),
+        0 3px 0 rgba(4, 6, 12, 0.65);
+      clip-path: var(--step-sm);
+    }
+
+    .phone-screen[data-chrome="rpg"] .pixel-dock {
+      background: rgba(12, 16, 36, 0.96);
+      border: 2px solid #DCE4FA;
+      box-shadow:
+        inset 0 0 0 2px #090C18,
+        inset 0 0 0 4px #566494,
+        0 4px 0 rgba(4, 6, 12, 0.9);
+      clip-path: var(--step-sm);
+    }
+
+    .phone-screen[data-chrome="minimal"] .pixel-dock {
+      background: rgba(8, 11, 20, 0.56);
+      border: 2px solid rgba(122, 138, 184, 0.22);
+      box-shadow: none;
+    }
+
+    .gesture-bar-wrap {
+      position: relative;
+      z-index: 5;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gesture-bar {
+      width: 112px;
+      height: 4px;
+      background: rgba(220, 228, 250, 0.45);
+    }
+
+    /* Live telemetry strip below phone */
+    .telemetry-strip {
+      width: 410px;
+      padding: 8px 12px;
+      background: var(--bench-surface);
+      border: 1px solid var(--bench-border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--bench-ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .telemetry-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      background: #34D399;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .telemetry-dot.paused {
+      background: var(--bench-amber);
+    }
+
+    /* =========================================================================
+       RIGHT COLUMN — STUDIO HEADER, CONTROLS & 14-ICON GALLERY
+       ========================================================================= */
+    .studio-main {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-width: 0;
+    }
+
+    .studio-header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .studio-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .theme-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: var(--bench-amber-soft);
+      border: 1px solid rgba(245, 185, 81, 0.30);
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      color: var(--bench-amber);
+      letter-spacing: 0.04em;
+    }
+
+    .spec-pill {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--bench-ink-muted);
+    }
+
+    .studio-header h1 {
+      margin: 0;
+      font-family: var(--font-pixel);
+      font-size: 28px;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      line-height: 1.22;
+      color: #F6F8FF;
+    }
+
+    .studio-lead {
+      margin: 0;
+      max-width: 68ch;
+      font-size: 14.5px;
+      color: var(--bench-ink-secondary);
+      line-height: 1.55;
+    }
+
+    /* Controls Panel */
+    .controls-panel {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      padding: 18px;
+      background: var(--bench-surface);
+      border: 1px solid var(--bench-border);
+      border-radius: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .control-group.span-2 {
+      grid-column: span 2;
+    }
+
+    .control-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--bench-ink-muted);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .segmented {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .seg-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--bench-border);
+      background: var(--bench-surface-elevated);
+      color: var(--bench-ink-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+    }
+
+    .seg-btn:hover {
+      border-color: var(--bench-border-strong);
+      color: var(--bench-ink);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: #28314D;
+      border-color: var(--bench-amber);
+      color: #FFFDF7;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    }
+
+    .action-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 185, 81, 0.35);
+      background: var(--bench-amber-soft);
+      color: var(--bench-amber);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .action-btn:hover {
+      background: rgba(245, 185, 81, 0.22);
+    }
+
+    /* 3-Band Architecture Legend */
+    .band-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .band-card {
+      padding: 12px 14px;
+      background: var(--bench-surface);
+      border: 1px solid var(--bench-border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .band-title {
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      color: var(--bench-amber);
+    }
+
+    .band-range {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--bench-ink-muted);
+    }
+
+    .band-desc {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--bench-ink-secondary);
+      line-height: 1.4;
+    }
+
+    /* 14-Icon Pixel Gallery */
+    .gallery-root {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .gallery-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .gallery-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--bench-border);
+      padding-bottom: 6px;
+    }
+
+    .gallery-header h2 {
+      margin: 0;
+      font-family: var(--font-pixel);
+      font-size: 13px;
+      font-weight: 400;
+      color: #F4F7FF;
+    }
+
+    .gallery-header span {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--bench-ink-muted);
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(182px, 1fr));
+      gap: 12px;
+    }
+
+    .icon-card {
+      appearance: none;
+      text-align: left;
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--bench-border);
+      background: var(--bench-surface);
+      color: var(--bench-ink);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 120ms ease, transform 120ms ease, background 120ms ease;
+    }
+
+    .icon-card:hover {
+      border-color: var(--bench-amber);
+      background: var(--bench-surface-elevated);
+      transform: translateY(-2px);
+    }
+
+    .card-preview-box {
+      height: 88px;
+      border-radius: 8px;
+      background: #080B14;
+      border: 1px solid rgba(168, 184, 224, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-preview-svg {
+      width: 72px;
+      height: 72px;
+      display: block;
+    }
+
+    .card-preview-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      shape-rendering: crispEdges;
+    }
+
+    .card-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .card-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #F6F8FF;
+    }
+
+    .card-tint-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--bench-ink-muted);
+    }
+
+    .tint-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    }
+
+    .card-notes {
+      margin: 0;
+      font-size: 11.8px;
+      color: var(--bench-ink-secondary);
+      line-height: 1.38;
+    }
+
+    /* =========================================================================
+       180PX PIXEL ZOOM INSPECTOR MODAL
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(5, 7, 14, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 760px;
+      border-radius: 16px;
+      background: var(--bench-surface);
+      border: 1px solid var(--bench-border-strong);
+      box-shadow: 0 32px 72px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--bench-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-family: var(--font-pixel);
+      font-size: 16px;
+      font-weight: 400;
+      color: #F6F8FF;
+    }
+
+    .modal-badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--bench-ink-secondary);
+    }
+
+    .modal-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .modal-btn {
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--bench-border);
+      background: var(--bench-surface-elevated);
+      color: var(--bench-ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .modal-btn[aria-pressed="true"] {
+      border-color: var(--bench-amber);
+      color: var(--bench-amber);
+      background: var(--bench-amber-soft);
+    }
+
+    .modal-compare {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      padding: 20px;
+    }
+
+    .compare-stage {
+      position: relative;
+      height: 256px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--bench-border);
+    }
+
+    .compare-stage.stage-cliff {
+      background: #080B14;
+    }
+
+    .compare-stage.stage-sky {
+      background: linear-gradient(180deg, #101634 0%, #2B3569 100%);
+    }
+
+    .stage-label {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--bench-ink-secondary);
+    }
+
+    .modal-icon-box {
+      position: relative;
+      width: 192px;
+      height: 192px;
+    }
+
+    .modal-icon-box svg {
+      width: 192px;
+      height: 192px;
+      display: block;
+      shape-rendering: crispEdges;
+    }
+
+    .pixel-grid-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 2px 2px;
+    }
+
+    .modal-dialog.show-grid .pixel-grid-overlay {
+      display: block;
+    }
+
+    .modal-footer {
+      padding: 14px 20px 18px;
+      border-top: 1px solid var(--bench-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--bench-amber);
+    }
+
+    .modal-notes {
+      margin: 0;
+      font-size: 13px;
+      color: var(--bench-ink-secondary);
+    }
+
+    /* Responsive fallback */
+    @media (max-width: 980px) {
+      .studio-shell {
+        grid-template-columns: 1fr;
+        padding: 18px;
+        gap: 28px;
+      }
+      .phone-stage-col {
+        position: static;
+      }
+      .band-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .controls-panel {
+        grid-template-columns: 1fr;
+      }
+      .control-group.span-2 {
+        grid-column: span 1;
+      }
+      .modal-compare {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- =====================================================================
+         LEFT STICKY PHONE PREVIEW (OPPO FIND X9 PRO · 390 × 844)
+         ===================================================================== -->
+    <aside class="phone-stage-col" aria-label="Interactive Phone Preview">
+      <div class="device-caption">
+        <span><strong>Oppo Find X9 Pro</strong> · Home Page 0</span>
+        <span>195×422 → 2× (390×844)</span>
+      </div>
+
+      <div class="phone-chassis">
+        <div
+          id="phoneScreen"
+          class="phone-screen"
+          data-time="night"
+          data-weather="clear"
+          data-chrome="bevel"
+          data-scanlines="off"
+        >
+          <!-- Live Procedural Indexed Palette-Cycling Pixel City -->
+          <canvas id="pixelCityCanvas" width="195" height="422" aria-label="Live high-detail pixel art city skyline"></canvas>
+          <div class="scanlines-overlay" aria-hidden="true"></div>
+          <div class="punch-hole" aria-hidden="true"></div>
+
+          <!-- Band 1: Status Bar -->
+          <header class="status-bar" aria-label="Phone status bar">
+            <span id="statusClock">23:20</span>
+            <div class="status-right" aria-hidden="true">
+              <svg width="14" height="10" viewBox="0 0 14 10" fill="none">
+                <rect x="0" y="7" width="2" height="3" fill="currentColor"/>
+                <rect x="4" y="5" width="2" height="5" fill="currentColor"/>
+                <rect x="8" y="3" width="2" height="7" fill="currentColor"/>
+                <rect x="12" y="0" width="2" height="10" fill="currentColor"/>
+              </svg>
+              <svg width="12" height="10" viewBox="0 0 12 10" fill="none">
+                <rect x="2" y="1" width="8" height="2" fill="currentColor"/>
+                <rect x="0" y="3" width="2" height="2" fill="currentColor"/>
+                <rect x="10" y="3" width="2" height="2" fill="currentColor"/>
+                <rect x="3" y="5" width="6" height="2" fill="currentColor"/>
+                <rect x="5" y="8" width="2" height="2" fill="currentColor"/>
+              </svg>
+              <svg width="18" height="10" viewBox="0 0 18 10" fill="none">
+                <rect x="0" y="1" width="15" height="8" stroke="currentColor" stroke-width="2" fill="none"/>
+                <rect x="3" y="3" width="9" height="4" fill="currentColor"/>
+                <rect x="16" y="3" width="2" height="4" fill="currentColor"/>
+              </svg>
+              <span>84%</span>
+            </div>
+          </header>
+
+          <!-- Band 1: At a Glance Pixel HUD -->
+          <div class="at-a-glance-wrap">
+            <div class="at-a-glance-hud" aria-label="At a Glance weather and date">
+              <span class="weather-sprite" id="weatherSprite" aria-hidden="true"></span>
+              <div class="glance-copy">
+                <span class="glance-date" id="glanceDate">Thu, 24 Dec</span>
+                <span class="glance-sub" id="glanceSub">21°C · CLEAR NIGHT</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Band 2: Unobstructed Living City Skyline & Bay -->
+          <section class="middle-skyline-zone" aria-label="Open skyline viewport"></section>
+
+          <!-- Band 3: Calm Dark Basalt Cliff Shelves -->
+          <div class="shelves-stack">
+            <section class="pixel-shelf" aria-label="Social shelf">
+              <div class="shelf-title">Social</div>
+              <div class="shelf-grid cols-4" id="phoneSocialGrid"></div>
+            </section>
+
+            <div class="bento-row">
+              <section class="pixel-shelf bento-shelf-3" aria-label="On the Move shelf">
+                <div class="shelf-title">On the Move</div>
+                <div class="shelf-grid cols-3" id="phoneMoveGrid"></div>
+              </section>
+              <section class="pixel-shelf bento-shelf-2" aria-label="Quick shelf">
+                <div class="shelf-title">Quick</div>
+                <div class="shelf-grid cols-2" id="phoneQuickGrid"></div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Pixel Page Indicator Pill -->
+          <div class="page-pill-wrap" aria-label="Page indicator">
+            <div class="page-pill">
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" shape-rendering="crispEdges" aria-hidden="true">
+                <rect x="0" y="0" width="4" height="4" fill="#8E9DC7"/>
+                <rect x="6" y="0" width="4" height="4" fill="#8E9DC7"/>
+                <rect x="0" y="6" width="4" height="4" fill="#8E9DC7"/>
+                <rect x="6" y="6" width="4" height="4" fill="#8E9DC7"/>
+              </svg>
+              <span class="pill-divider" aria-hidden="true"></span>
+              <span class="pill-home-active" aria-hidden="true"></span>
+              <span class="pill-dot" aria-hidden="true"></span>
+              <span class="pill-dot" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <!-- 5-Slot Pixel Dock -->
+          <div class="dock-zone">
+            <nav class="pixel-dock" id="phoneDockGrid" aria-label="Pinned dock"></nav>
+          </div>
+
+          <div class="gesture-bar-wrap" aria-hidden="true">
+            <div class="gesture-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="telemetry-strip" aria-live="polite">
+        <span><span class="telemetry-dot" id="telemetryDot"></span><span id="telemetryText">195×422 · 96 CLUT · 8 FPS</span></span>
+        <span id="telemetryTick">tick 0 · 0.00ms</span>
+      </div>
+    </aside>
+
+    <!-- =====================================================================
+         RIGHT COLUMN — DIRECTION, LIVE ENGINE CONTROLS & 14-ICON GALLERY
+         ===================================================================== -->
+    <main class="studio-main">
+      <header class="studio-header">
+        <div class="studio-top-bar">
+          <span class="theme-pill">THEME #2 · BRANCH: theme-pixel-city</span>
+          <span class="spec-pill">14 Diegetic Objects · 96×96 crispEdges · Nocturne Gamut</span>
+        </div>
+        <h1>Nocturne 8-Bit</h1>
+        <p class="studio-lead">
+          A living painterly pixel-art overlook powered by a <strong>real 96-color indexed palette-cycling buffer</strong>.
+          Stars twinkle, apartment lights breathe, a monorail glides across the arched bay bridge, lush foliage frames
+          the foreground cliff, and weather falls cleanly in front of buildings — above an ultra-dark basalt dock zone.
+        </p>
+      </header>
+
+      <!-- Live Prototype Controls -->
+      <section class="controls-panel" aria-label="Live pixel engine controls">
+        <div class="control-group span-2">
+          <span class="control-label">Time of Day (CLUT Preset + Status Clock)</span>
+          <div class="segmented" role="group" aria-label="Time of Day">
+            <button type="button" class="seg-btn" data-control="time" data-value="night" aria-pressed="true">
+              <span class="swatch" style="background:linear-gradient(135deg,#101634,#E8AE4C);"></span>Night (23:20)
+            </button>
+            <button type="button" class="seg-btn" data-control="time" data-value="midnight" aria-pressed="false">
+              <span class="swatch" style="background:linear-gradient(135deg,#03040A,#283660);"></span>Midnight (02:15)
+            </button>
+            <button type="button" class="seg-btn" data-control="time" data-value="dawn" aria-pressed="false">
+              <span class="swatch" style="background:linear-gradient(135deg,#22274D,#E8A579);"></span>Dawn (06:15)
+            </button>
+            <button type="button" class="seg-btn" data-control="time" data-value="day" aria-pressed="false">
+              <span class="swatch" style="background:linear-gradient(135deg,#3678C4,#D6ECFA);"></span>Day (13:30)
+            </button>
+            <button type="button" class="seg-btn" data-control="time" data-value="sunset" aria-pressed="false">
+              <span class="swatch" style="background:linear-gradient(135deg,#5E2B5C,#F5B062);"></span>Sunset (18:10)
+            </button>
+            <button type="button" class="action-btn" id="autoCycleBtn">Auto Cycle: Off</button>
+          </div>
+        </div>
+
+        <div class="control-group span-2">
+          <span class="control-label">Weather Layer</span>
+          <div class="segmented" role="group" aria-label="Weather">
+            <button type="button" class="seg-btn" data-control="weather" data-value="clear" aria-pressed="true">Clear</button>
+            <button type="button" class="seg-btn" data-control="weather" data-value="cloudy" aria-pressed="false">Cloudy</button>
+            <button type="button" class="seg-btn" data-control="weather" data-value="rain" aria-pressed="false">Rain</button>
+            <button type="button" class="seg-btn" data-control="weather" data-value="storm" aria-pressed="false">Storm</button>
+            <button type="button" class="seg-btn" data-control="weather" data-value="snow" aria-pressed="false">Snow</button>
+          </div>
+        </div>
+
+        <div class="control-group span-2">
+          <span class="control-label">Shelf &amp; Dock Chrome</span>
+          <div class="segmented" role="group" aria-label="Shelf Chrome">
+            <button type="button" class="seg-btn" data-control="chrome" data-value="bevel" aria-pressed="true">Clean Pixel</button>
+            <button type="button" class="seg-btn" data-control="chrome" data-value="rpg" aria-pressed="false">RPG Frame</button>
+            <button type="button" class="seg-btn" data-control="chrome" data-value="minimal" aria-pressed="false">Minimal Cliff</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Tick Rate (LTPO Battery Preview)</span>
+          <div class="segmented" role="group" aria-label="Tick Rate">
+            <button type="button" class="seg-btn" data-control="fps" data-value="4" aria-pressed="false">4 FPS</button>
+            <button type="button" class="seg-btn" data-control="fps" data-value="8" aria-pressed="true">8 FPS</button>
+            <button type="button" class="seg-btn" data-control="fps" data-value="12" aria-pressed="false">12 FPS</button>
+            <button type="button" class="seg-btn" data-control="fps" data-value="0" aria-pressed="false">Pause</button>
+            <button type="button" class="action-btn" id="stepTickBtn">+1 Tick</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Badges &amp; Display</span>
+          <div class="segmented" role="group" aria-label="Badges and Display">
+            <button type="button" class="seg-btn" data-control="badge" data-value="count" aria-pressed="true">Count</button>
+            <button type="button" class="seg-btn" data-control="badge" data-value="dot" aria-pressed="false">Dot</button>
+            <button type="button" class="seg-btn" data-control="badge" data-value="off" aria-pressed="false">Off</button>
+            <button type="button" class="seg-btn" data-control="scanlines" data-value="subtle" aria-pressed="false">Scanlines</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3-Band Spatial Calibration Summary -->
+      <section class="band-strip" aria-label="Three-band vertical calibration">
+        <div class="band-card">
+          <span class="band-title">BAND 1 · SKY CANOPY</span>
+          <span class="band-range">py 0..136 · calm dither</span>
+          <p class="band-desc">Status bar &amp; At a Glance sit in calm Bayer-dithered sky; moon/sun stays tucked upper-right.</p>
+        </div>
+        <div class="band-card">
+          <span class="band-title">BAND 2 · CITY &amp; BAY</span>
+          <span class="band-range">py 96..234 · live cycle</span>
+          <p class="band-desc">Spires, water tower, marquee, monorail, weather &amp; bay shimmer fill the open middle zone.</p>
+        </div>
+        <div class="band-card">
+          <span class="band-title">BAND 3 · BASALT CLIFF</span>
+          <span class="band-range">py 234..422 · always dark</span>
+          <p class="band-desc">Locked ultra-dark cliff ground guarantees icons, labels &amp; Dock never clash even in Day mode.</p>
+        </div>
+      </section>
+
+      <!-- 14-Icon Review Gallery -->
+      <div class="gallery-root" id="galleryRoot" aria-label="14-Icon Pixel Art Gallery"></div>
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       192PX PIXEL ZOOM INSPECTOR MODAL (WITH 24×24 GRID TOGGLE)
+       ======================================================================= -->
+  <div class="modal-backdrop" id="zoomModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+    <div class="modal-dialog" id="modalDialog" role="document">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modalTitle">Icon</h2>
+          <span class="modal-badge" id="modalGroup">group</span>
+        </div>
+        <div class="modal-nav">
+          <button type="button" class="modal-btn" id="toggleGridBtn" aria-pressed="false">96×96 Grid</button>
+          <button type="button" class="modal-btn" id="modalPrev" aria-label="Previous icon">←</button>
+          <button type="button" class="modal-btn" id="modalNext" aria-label="Next icon">→</button>
+          <button type="button" class="modal-btn" id="modalClose" aria-label="Close inspector">Close</button>
+        </div>
+      </div>
+
+      <div class="modal-compare">
+        <div class="compare-stage stage-cliff">
+          <span class="stage-label">Cliff Basalt (#080B14) · 192px (2× exact)</span>
+          <div class="modal-icon-box">
+            <span id="modalSvgCliff"></span>
+            <div class="pixel-grid-overlay" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="compare-stage stage-sky">
+          <span class="stage-label">Sky Indigo (#101634→#2B3569) · 192px (2× exact)</span>
+          <div class="modal-icon-box">
+            <span id="modalSvgSky"></span>
+            <div class="pixel-grid-overlay" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <span class="modal-meta" id="modalMeta"></span>
+        <p class="modal-notes" id="modalNotes"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="./pixel_city_engine.js"></script>
+  <script src="./pixel_city_sprite_lib.js"></script>
+  <script src="./pixel_city_p0_icons.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const TIME_META = {
+        night:    { clock: '23:20', date: 'Thu, 24 Dec', label: 'NIGHT' },
+        midnight: { clock: '02:15', date: 'Fri, 25 Dec', label: 'MIDNIGHT' },
+        dawn:     { clock: '06:15', date: 'Fri, 25 Dec', label: 'DAWN' },
+        day:      { clock: '13:30', date: 'Fri, 25 Dec', label: 'DAY' },
+        sunset:   { clock: '18:10', date: 'Fri, 25 Dec', label: 'SUNSET' }
+      };
+
+      const WEATHER_META = {
+        clear:  { tempDay: '27°C', tempNight: '21°C', label: 'CLEAR' },
+        cloudy: { tempDay: '24°C', tempNight: '20°C', label: 'CLOUDY' },
+        rain:   { tempDay: '22°C', tempNight: '19°C', label: 'RAIN' },
+        storm:  { tempDay: '21°C', tempNight: '18°C', label: 'STORM' },
+        snow:   { tempDay: '1°C',  tempNight: '-1°C', label: 'SNOW' }
+      };
+
+      const SAMPLE_BADGES = {
+        whatsapp: 3,
+        instagram: 12,
+        truecaller_messages: 2,
+        phone: 1
+      };
+
+      const GROUPS = [
+        { key: 'social',      title: 'Social',      hint: '4-column cliff shelf' },
+        { key: 'on_the_move', title: 'On the Move', hint: 'Bento left shelf (flex 3)' },
+        { key: 'quick',       title: 'Quick',       hint: 'Bento right shelf (flex 2)' },
+        { key: 'dock',        title: 'Dock',        hint: '5-slot pinned pixel dock' }
+      ];
+
+      /* Crisp 12×12 pixel weather HUD sprites */
+      function weatherSpriteSvg(time, weather) {
+        if (weather === 'rain' || weather === 'storm') {
+          const bolt = weather === 'storm'
+            ? '<rect x="6" y="7" width="2" height="2" fill="#FFE27A"/><rect x="5" y="9" width="2" height="2" fill="#FFE27A"/>'
+            : '<rect x="3" y="8" width="1" height="2" fill="#7DD3FC"/><rect x="6" y="9" width="1" height="2" fill="#7DD3FC"/><rect x="9" y="8" width="1" height="2" fill="#7DD3FC"/>';
+          return `<svg viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="6" height="4" fill="#94A3B8"/><rect x="2" y="4" width="8" height="3" fill="#CBD5E1"/><rect x="4" y="2" width="3" height="1" fill="#E2E8F0"/>${bolt}</svg>`;
+        }
+        if (weather === 'snow') {
+          return '<svg viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="2" width="6" height="4" fill="#CBD5E1"/><rect x="2" y="3" width="8" height="3" fill="#F1F5F9"/><rect x="3" y="8" width="1" height="1" fill="#FFFFFF"/><rect x="6" y="9" width="1" height="1" fill="#FFFFFF"/><rect x="9" y="8" width="1" height="1" fill="#FFFFFF"/><rect x="5" y="10" width="1" height="1" fill="#BFDBFE"/></svg>';
+        }
+        if (weather === 'cloudy') {
+          return '<svg viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="5" height="4" fill="#CBD5E1"/><rect x="2" y="5" width="8" height="3" fill="#F1F5F9"/><rect x="5" y="3" width="3" height="1" fill="#FFFFFF"/></svg>';
+        }
+        if (time === 'day' || time === 'sunset') {
+          const core = time === 'sunset' ? '#FB923C' : '#FACC15';
+          return `<svg viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="4" height="4" fill="${core}"/><rect x="3" y="5" width="6" height="2" fill="${core}"/><rect x="5" y="3" width="2" height="6" fill="${core}"/><rect x="5" y="1" width="2" height="1" fill="#FEF08A"/><rect x="5" y="10" width="2" height="1" fill="#FEF08A"/><rect x="1" y="5" width="1" height="2" fill="#FEF08A"/><rect x="10" y="5" width="1" height="2" fill="#FEF08A"/></svg>`;
+        }
+        // Crescent moon
+        return '<svg viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="2" width="4" height="1" fill="#EBF0FF"/><rect x="3" y="3" width="3" height="1" fill="#EBF0FF"/><rect x="2" y="4" width="3" height="4" fill="#EBF0FF"/><rect x="3" y="8" width="3" height="1" fill="#EBF0FF"/><rect x="4" y="9" width="4" height="1" fill="#C9D4EF"/><rect x="8" y="3" width="1" height="1" fill="#FFE293"/><rect x="9" y="6" width="1" height="1" fill="#FFE293"/></svg>';
+      }
+
+      /* Read initial state from URL params for clean previewing & screenshots */
+      const params = new URLSearchParams(window.location.search);
+      const state = {
+        time: TIME_META[params.get('time')] ? params.get('time') : 'night',
+        weather: WEATHER_META[params.get('weather')] ? params.get('weather') : 'clear',
+        chrome: ['bevel', 'rpg', 'minimal'].includes(params.get('chrome')) ? params.get('chrome') : 'bevel',
+        badge: ['count', 'dot', 'off'].includes(params.get('badge')) ? params.get('badge') : 'count',
+        scanlines: params.get('scanlines') === 'subtle' ? 'subtle' : 'off',
+        fps: params.has('fps') ? Number(params.get('fps')) : 8
+      };
+
+      const phoneScreen = document.getElementById('phoneScreen');
+      const canvas = document.getElementById('pixelCityCanvas');
+      const statusClock = document.getElementById('statusClock');
+      const glanceDate = document.getElementById('glanceDate');
+      const glanceSub = document.getElementById('glanceSub');
+      const weatherSprite = document.getElementById('weatherSprite');
+      const telemetryDot = document.getElementById('telemetryDot');
+      const telemetryText = document.getElementById('telemetryText');
+      const telemetryTick = document.getElementById('telemetryTick');
+
+      const icons = window.PIXEL_CITY_P0_ICONS || [];
+      const engine = window.PixelCityEngine.createEngine(canvas, {
+        time: state.time,
+        weather: state.weather,
+        fps: state.fps
+      });
+
+      function updateHud() {
+        const tm = TIME_META[state.time];
+        const wm = WEATHER_META[state.weather];
+        phoneScreen.dataset.time = state.time;
+        phoneScreen.dataset.weather = state.weather;
+        phoneScreen.dataset.chrome = state.chrome;
+        phoneScreen.dataset.scanlines = state.scanlines;
+
+        statusClock.textContent = tm.clock;
+        glanceDate.textContent = tm.date;
+        const temp = (state.time === 'day' || state.time === 'sunset') ? wm.tempDay : wm.tempNight;
+        glanceSub.textContent = `${temp} · ${wm.label} ${tm.label}`;
+        weatherSprite.innerHTML = weatherSpriteSvg(state.time, state.weather);
+
+        telemetryDot.classList.toggle('paused', state.fps <= 0);
+        telemetryText.textContent = state.fps > 0
+          ? `195×422 · 96 CLUT · ${state.fps} FPS`
+          : `195×422 · 96 CLUT · PAUSED`;
+      }
+
+      function renderBadge(id) {
+        if (state.badge === 'off' || !SAMPLE_BADGES[id]) return '';
+        if (state.badge === 'dot') return '<span class="pixel-badge is-dot" aria-hidden="true"></span>';
+        return `<span class="pixel-badge" aria-label="${SAMPLE_BADGES[id]} notifications">${SAMPLE_BADGES[id]}</span>`;
+      }
+
+      function renderPhoneApps() {
+        const byGroup = { social: [], on_the_move: [], quick: [], dock: [] };
+        icons.forEach((ic) => {
+          if (byGroup[ic.group]) byGroup[ic.group].push(ic);
+        });
+        const renderGroup = (elId, list, showLabel) => {
+          const el = document.getElementById(elId);
+          el.innerHTML = list.map((ic) => `
+            <button type="button" class="phone-app-btn" data-inspect-id="${ic.id}" title="Inspect ${ic.name}">
+              <span class="phone-icon-wrap">
+                <span class="phone-icon-svg">${ic.svg}</span>
+                ${renderBadge(ic.id)}
+              </span>
+              ${showLabel ? `<span class="phone-app-label">${ic.name}</span>` : ''}
+            </button>
+          `).join('');
+        };
+        renderGroup('phoneSocialGrid', byGroup.social, true);
+        renderGroup('phoneMoveGrid', byGroup.on_the_move, true);
+        renderGroup('phoneQuickGrid', byGroup.quick, true);
+        renderGroup('phoneDockGrid', byGroup.dock, false);
+      }
+
+      function renderGallery() {
+        const root = document.getElementById('galleryRoot');
+        root.innerHTML = GROUPS.map((g) => {
+          const list = icons.filter((ic) => ic.group === g.key);
+          return `
+            <section class="gallery-section">
+              <div class="gallery-header">
+                <h2>${g.title} (${list.length})</h2>
+                <span>${g.hint}</span>
+              </div>
+              <div class="gallery-grid">
+                ${list.map((ic) => `
+                  <button type="button" class="icon-card" data-inspect-id="${ic.id}">
+                    <div class="card-preview-box">
+                      <span class="card-preview-svg">${ic.svg}</span>
+                    </div>
+                    <div class="card-meta">
+                      <span class="card-name">${ic.name}</span>
+                      <span class="card-tint-row">
+                        <span class="tint-dot" style="background:${ic.tintHex};"></span>
+                        ${ic.tintName} · ${ic.tintHex}
+                      </span>
+                      <p class="card-notes">${ic.notes}</p>
+                    </div>
+                  </button>
+                `).join('')}
+              </div>
+            </section>
+          `;
+        }).join('');
+      }
+
+      function syncButtons() {
+        document.querySelectorAll('.seg-btn[data-control]').forEach((btn) => {
+          const key = btn.dataset.control;
+          const val = btn.dataset.value;
+          if (key === 'scanlines') {
+            btn.setAttribute('aria-pressed', state.scanlines === 'subtle' ? 'true' : 'false');
+          } else {
+            btn.setAttribute('aria-pressed', String(state[key]) === String(val) ? 'true' : 'false');
+          }
+        });
+      }
+
+      /* Wire control buttons */
+      document.querySelectorAll('.seg-btn[data-control]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.control;
+          const val = btn.dataset.value;
+          if (key === 'scanlines') {
+            state.scanlines = state.scanlines === 'subtle' ? 'off' : 'subtle';
+          } else if (key === 'fps') {
+            state.fps = Number(val);
+            engine.setState({ fps: state.fps });
+          } else if (key === 'badge') {
+            state.badge = val;
+            renderPhoneApps();
+          } else if (key === 'chrome') {
+            state.chrome = val;
+          } else {
+            state[key] = val;
+            engine.setState({ [key]: val });
+          }
+          updateHud();
+          syncButtons();
+        });
+      });
+
+      document.getElementById('stepTickBtn').addEventListener('click', () => {
+        engine.stepOnce();
+        const st = engine.getStats();
+        telemetryTick.textContent = `tick ${st.tick} · ${st.blitMs}ms`;
+      });
+
+      /* Auto time-of-day cycling toggle */
+      const timeOrder = ['night', 'midnight', 'dawn', 'day', 'sunset'];
+      let autoCycleTimer = null;
+      const autoCycleBtn = document.getElementById('autoCycleBtn');
+      autoCycleBtn.addEventListener('click', () => {
+        if (autoCycleTimer) {
+          clearInterval(autoCycleTimer);
+          autoCycleTimer = null;
+          autoCycleBtn.textContent = 'Auto Cycle: Off';
+        } else {
+          autoCycleBtn.textContent = 'Auto Cycle: On';
+          autoCycleTimer = setInterval(() => {
+            const idx = (timeOrder.indexOf(state.time) + 1) % timeOrder.length;
+            state.time = timeOrder[idx];
+            engine.setState({ time: state.time });
+            updateHud();
+            syncButtons();
+          }, 2200);
+        }
+      });
+
+      /* Live telemetry readout (lightweight 4Hz UI poll) */
+      setInterval(() => {
+        const st = engine.getStats();
+        telemetryTick.textContent = `tick ${st.tick} · ${st.blitMs}ms`;
+      }, 250);
+
+      /* Zoom Inspector Modal */
+      const zoomModal = document.getElementById('zoomModal');
+      const modalDialog = document.getElementById('modalDialog');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalGroup = document.getElementById('modalGroup');
+      const modalSvgCliff = document.getElementById('modalSvgCliff');
+      const modalSvgSky = document.getElementById('modalSvgSky');
+      const modalMeta = document.getElementById('modalMeta');
+      const modalNotes = document.getElementById('modalNotes');
+      const toggleGridBtn = document.getElementById('toggleGridBtn');
+      let modalIdx = -1;
+
+      function openInspectorByIndex(idx) {
+        if (!icons.length) return;
+        modalIdx = (idx + icons.length) % icons.length;
+        const ic = icons[modalIdx];
+        modalTitle.textContent = ic.name;
+        modalGroup.textContent = `${ic.group} · ${modalIdx + 1}/${icons.length}`;
+        modalSvgCliff.innerHTML = ic.svg;
+        modalSvgSky.innerHTML = ic.svg;
+        modalMeta.textContent = `96×96 crispEdges · ${ic.tintName} (${ic.tintHex}) · ${Object.keys(ic.palette).length} colors`;
+        modalNotes.textContent = ic.notes;
+        zoomModal.classList.add('is-open');
+        zoomModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeInspector() {
+        zoomModal.classList.remove('is-open');
+        zoomModal.setAttribute('aria-hidden', 'true');
+      }
+
+      document.body.addEventListener('click', (e) => {
+        const target = e.target.closest('[data-inspect-id]');
+        if (target) {
+          const idx = icons.findIndex((x) => x.id === target.dataset.inspectId);
+          if (idx >= 0) openInspectorByIndex(idx);
+        }
+      });
+
+      document.getElementById('modalPrev').addEventListener('click', () => openInspectorByIndex(modalIdx - 1));
+      document.getElementById('modalNext').addEventListener('click', () => openInspectorByIndex(modalIdx + 1));
+      document.getElementById('modalClose').addEventListener('click', closeInspector);
+      zoomModal.addEventListener('click', (e) => {
+        if (e.target === zoomModal) closeInspector();
+      });
+      toggleGridBtn.addEventListener('click', () => {
+        const on = modalDialog.classList.toggle('show-grid');
+        toggleGridBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (!zoomModal.classList.contains('is-open')) return;
+        if (e.key === 'Escape') closeInspector();
+        else if (e.key === 'ArrowLeft') openInspectorByIndex(modalIdx - 1);
+        else if (e.key === 'ArrowRight') openInspectorByIndex(modalIdx + 1);
+      });
+
+      /* Initial render */
+      renderPhoneApps();
+      renderGallery();
+      updateHud();
+      syncButtons();
+
+      if (params.get('sheet') === '1') {
+        const g = document.getElementById('galleryRoot');
+        if (g) g.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }
+      if (params.get('grid') === '1') {
+        modalDialog.classList.add('show-grid');
+        toggleGridBtn.setAttribute('aria-pressed', 'true');
+      }
+      if (params.get('inspect')) {
+        const idx = icons.findIndex((x) => x.id === params.get('inspect'));
+        if (idx >= 0) openInspectorByIndex(idx);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -39,6 +39,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 
+class DrawerDragBridge {
+    var onStart: ((com.obsidian.launcher.core.model.AppEntry, Offset) -> Unit)? = null
+    var onMove: ((Offset, Float) -> Unit)? = null
+    var onEnd: (() -> Unit)? = null
+    var onCancel: (() -> Unit)? = null
+}
+
 private class LayoutCoordsHolder {
     var coords: LayoutCoordinates? = null
 }

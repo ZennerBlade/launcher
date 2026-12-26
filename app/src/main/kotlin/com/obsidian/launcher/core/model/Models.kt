@@ -112,6 +112,12 @@ data class LauncherSettings(
     val activeThemeId: String = ThemeRegistry.DEFAULT_THEME_ID,
     val themeGlassFrost: Float = 0.0f,
     val themeGlassPolarity: String = "auto",
+    val themePixelTime: String = "auto",
+    val themePixelWeather: String = "auto",
+    val themePixelChrome: String = "clean",
+    val themePixelHoliday: String = "auto",
+    val themePixelTodoMode: String = "both",
+    val themePixelQuestOpacity: Float = 0.85f,
     val badgeStyle: String = "count"
 )
 

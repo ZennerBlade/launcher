@@ -15,12 +15,14 @@ enum class ThemeWidgetMode {
 
 enum class PageTransitionStyle {
     NONE,
-    CRYSTAL_PRISM
+    CRYSTAL_PRISM,
+    PIXEL_SLIDE
 }
 
 enum class UnlockRevealStyle {
     NONE,
-    CRYSTAL_BLOOM
+    CRYSTAL_BLOOM,
+    CITY_LIGHTS_WAKE
 }
 
 @Immutable
@@ -52,6 +54,8 @@ data class ThemeSurfaces(
     val shelfCornerRadius: Dp = 24.dp,
     val spatialFillTop: Color = Color(0xAD18181D),
     val spatialFillBottom: Color = Color(0xBD101014),
+    val stackedSpatialFillTop: Color = Color(0xC7141419),
+    val stackedSpatialFillBottom: Color = Color(0xD40E0E12),
     val spatialRimStops: List<Pair<Float, Color>> = listOf(
         0.00f to Color(0x68FFFFFF),
         0.40f to Color(0x1AFFFFFF),
@@ -192,7 +196,11 @@ data class ThemeSurfaces(
     // Thick Molded 3D Glass flags (Encased Thick Glass theme)
     val useThickMoldedGlass: Boolean = false,
     val glassFrostLevel: Float = 0f,
-    val isLightGlass: Boolean = false
+    val isLightGlass: Boolean = false,
+
+    // Pixel City chrome flags (Nocturne 8-Bit theme)
+    val usePixelChrome: Boolean = false,
+    val pixelChromeStyle: String = "clean"
 )
 
 @Immutable
@@ -213,7 +221,8 @@ data class ThemeGlassOptics(
 @Immutable
 data class ThemeIconSpec(
     val defaultCornerRadius: Dp = 14.dp,
-    val overridesUserIconPack: Boolean = false
+    val overridesUserIconPack: Boolean = false,
+    val useNearestFilter: Boolean = false
 )
 
 @Immutable
