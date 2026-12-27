@@ -92,12 +92,13 @@ import com.obsidian.launcher.core.model.IconPackInfo
 import com.obsidian.launcher.core.notifications.NotificationBadgeStore
 import com.obsidian.launcher.core.smarthome.WizLightController
 import com.obsidian.launcher.core.system.HomeRoleHelper
-import com.obsidian.launcher.core.system.ScreenLockAccessibilityService
+import com.obsidian.launcher.core.system.SystemActions
 import com.obsidian.launcher.ui.components.BadgeStyle
 import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityAtmosphereStore
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityChrome
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityHoliday
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityLiveWallpaperService
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTimeOfDay
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTodoMode
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityWeather
@@ -152,7 +153,9 @@ fun SettingsSheet(
     }
 
     val isDefaultHome = remember(refreshTick) { HomeRoleHelper.isDefaultHome(context) }
-    val isAccessibilityEnabled = remember(refreshTick) { ScreenLockAccessibilityService.isServiceEnabled(context) }
+    val hasColorOsOneKeyLock = remember(refreshTick) { SystemActions.isColorOsOneKeyLockAvailable(context) }
+    val canWriteSettings = remember(refreshTick) { HomeRoleHelper.canWriteSettings(context) }
+    val isPixelLiveWallpaperActive = remember(refreshTick) { PixelCityLiveWallpaperService.isActiveLiveWallpaper(context) }
     val isNotificationAccessEnabled = remember(refreshTick) { NotificationBadgeStore.isListenerEnabled(context) }
     val isIgnoringBattery = remember(refreshTick) { HomeRoleHelper.isIgnoringBatteryOptimizations(context) }
     val hasRefractionAccess = remember(refreshTick) { SystemWallpaperOpticalStore.hasDirectReadPermission(context) }
@@ -386,7 +389,11 @@ fun SettingsSheet(
                     )
                     SettingsToggleRow(
                         title = "Double-Tap Empty Space to Lock",
-                        subtitle = "Biometric-safe lock via Accessibility Service",
+                        subtitle = if (hasColorOsOneKeyLock) {
+                            "Instant ColorOS native lock (zero Accessibility · UPI & banking safe)"
+                        } else {
+                            "Biometric-safe black-screen sleep (UPI & banking safe)"
+                        },
                         checked = settings.doubleTapLock,
                         onCheckedChange = { checked ->
                             settingsRepository.update { it.copy(doubleTapLock = checked) }
@@ -596,6 +603,22 @@ fun SettingsSheet(
                                                             Toast.LENGTH_SHORT
                                                         ).show()
                                                     }
+                                                }
+                                            }
+                                        )
+                                        SetupChecklistRow(
+                                            title = "Lock Screen Live Vista",
+                                            subtitle = "Animated distant metropolis behind ColorOS Lock Screen (0% idle battery)",
+                                            isComplete = isPixelLiveWallpaperActive,
+                                            actionLabel = if (isPixelLiveWallpaperActive) "Active" else "Apply",
+                                            onActionClick = {
+                                                val ok = PixelCityLiveWallpaperService.openLiveWallpaperPicker(context)
+                                                if (!ok) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Open ColorOS Wallpaper settings to select Nocturne 8-Bit",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
                                                 }
                                             }
                                         )
@@ -847,15 +870,26 @@ fun SettingsSheet(
                             }
                         }
                     )
-                    SetupChecklistRow(
-                        title = "Double-Tap Lock Accessibility",
-                        subtitle = "ColorOS 17: App Info > Allow Restricted Settings if blocked",
-                        isComplete = isAccessibilityEnabled,
-                        actionLabel = if (isAccessibilityEnabled) "Manage" else "Enable",
-                        onActionClick = {
-                            HomeRoleHelper.openAccessibilitySettings(context)
-                        }
-                    )
+                    if (hasColorOsOneKeyLock) {
+                        SetupChecklistRow(
+                            title = "Double-Tap Lock (ColorOS Native)",
+                            subtitle = "Uses built-in ColorOS One-Key Lock — zero Accessibility, safe for Google Pay",
+                            isComplete = true,
+                            actionLabel = "Ready",
+                            actionEnabled = false,
+                            onActionClick = {}
+                        )
+                    } else {
+                        SetupChecklistRow(
+                            title = "Modify System Settings (Double-Tap)",
+                            subtitle = "Biometric-safe sleep lock without Accessibility Service (safe for Google Pay / UPI)",
+                            isComplete = canWriteSettings,
+                            actionLabel = if (canWriteSettings) "Ready" else "Enable",
+                            onActionClick = {
+                                HomeRoleHelper.openWriteSettings(context)
+                            }
+                        )
+                    }
                     SetupChecklistRow(
                         title = "Ignore Battery Optimization",
                         subtitle = "Prevents ColorOS from killing widget host & state",

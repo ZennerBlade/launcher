@@ -1,0 +1,1447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Nocturne 8-Bit — Distant Lock Screen, Zoom-In Unlock &amp; 3-Depth Rain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #070A12;
+    --panel: #0E1320;
+    --card: #12192A;
+    --border: #232E4D;
+    --gold: #F2BA5A;
+    --gold-hi: #FFE293;
+    --emerald: #34D399;
+    --cyan: #8CE2FF;
+    --text: #F2ECDE;
+    --muted: #93A2C7;
+    --dim: #667396;
+    --font-pixel: 'Silkscreen', ui-monospace, monospace;
+    --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+    --font-ui: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 520px at 18% 0%, rgba(36, 54, 110, 0.28), transparent 60%),
+      radial-gradient(800px 500px at 84% 12%, rgba(242, 186, 90, 0.08), transparent 58%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(7, 10, 18, 0.94);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+  }
+  .header-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--font-pixel);
+    font-size: 13.5px;
+    letter-spacing: 0.4px;
+    color: var(--gold);
+  }
+  .subtitle {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .controls-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .ctrl-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 3px;
+  }
+  .ctrl-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 0 5px 0 7px;
+  }
+  button.chip {
+    font-family: var(--font-ui);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 5px 8.5px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  button.chip:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+  button.chip.active {
+    background: rgba(242, 186, 90, 0.16);
+    border-color: rgba(242, 186, 90, 0.55);
+    color: var(--gold-hi);
+    font-weight: 600;
+  }
+  button.chip.cyan.active {
+    background: rgba(140, 226, 255, 0.16);
+    border-color: rgba(140, 226, 255, 0.58);
+    color: #D2F4FF;
+  }
+  button.unlock-btn {
+    font-family: var(--font-pixel);
+    font-size: 11px;
+    background: var(--gold);
+    color: #070A14;
+    border: 1px solid #FFE293;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(242, 186, 90, 0.25);
+    transition: transform 0.1s ease, filter 0.14s ease;
+  }
+  button.unlock-btn:hover { filter: brightness(1.06); }
+  button.unlock-btn:active { transform: scale(0.97); }
+  button.unlock-btn.unlocked {
+    background: var(--card);
+    color: var(--emerald);
+    border-color: rgba(52, 211, 153, 0.5);
+    box-shadow: none;
+  }
+
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 22px 20px 56px;
+  }
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 820px) {
+    .compare-grid { grid-template-columns: 1fr; }
+  }
+  .option-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 13px;
+  }
+  .option-head {
+    width: 100%;
+    max-width: 344px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .option-title { font-size: 15px; font-weight: 700; color: var(--text); }
+  .option-sub {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .status-pill {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .status-pill.static {
+    background: rgba(52, 211, 153, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    color: #A7F3D0;
+  }
+  .status-pill.live {
+    background: rgba(140, 226, 255, 0.14);
+    border: 1px solid rgba(140, 226, 255, 0.42);
+    color: #C7F2FF;
+  }
+  .pulse-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .pulse-dot.static { background: var(--emerald); }
+  .pulse-dot.live {
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+    animation: livePulse 1.4s ease-in-out infinite;
+  }
+  @keyframes livePulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  /* Oppo Find X9 Pro Phone Frame */
+  .phone-frame {
+    position: relative;
+    width: 316px;
+    height: 688px;
+    border-radius: 40px;
+    overflow: hidden;
+    background: #04060D;
+    border: 4px solid #283250;
+    box-shadow:
+      0 26px 60px rgba(0, 0, 0, 0.65),
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.65);
+    user-select: none;
+  }
+  .punch-hole {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #020307;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.08);
+    z-index: 30;
+  }
+  .city-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    transform-origin: 50% 72%;
+    will-change: transform, opacity;
+  }
+  /* Distant skyline canvas zooms forward into the city on unlock! */
+  .distant-canvas {
+    z-index: 1;
+    opacity: 1;
+    transform: scale(1);
+    transition:
+      transform 0.66s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.44s ease-out 0.16s;
+  }
+  .phone-frame.unlocked .distant-canvas {
+    transform: scale(2.38);
+    opacity: 0;
+  }
+  /* Close-up Home city starts slightly pulled back and settles cleanly to 1.0 */
+  .home-canvas {
+    z-index: 2;
+    opacity: 0;
+    transform: scale(0.84);
+    transition:
+      transform 0.66s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.42s ease-out 0.08s;
+  }
+  .phone-frame.unlocked .home-canvas {
+    opacity: 1;
+    transform: scale(1);
+  }
+  /* Dedicated atmospheric rain overlay removed — real pixel_city_engine.js now renders 3-depth occluded rain! */
+
+  .sync-badge {
+    position: absolute;
+    top: 40px;
+    right: 12px;
+    z-index: 28;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    color: #A7F3D0;
+    background: rgba(7, 20, 18, 0.85);
+    border: 1px solid rgba(52, 211, 153, 0.5);
+    border-radius: 6px;
+    padding: 3px 6px;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    pointer-events: none;
+  }
+  .sync-badge.show { opacity: 1; transform: translateY(0); }
+
+  /* ColorOS 17 Lock Screen Layer (crystal-clear over calm distant sky) */
+  .lock-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 18px 16px;
+    transition:
+      opacity 0.28s ease-out,
+      transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-frame.unlocked .lock-layer {
+    opacity: 0;
+    transform: scale(1.08);
+    pointer-events: none;
+  }
+  .os-statusbar {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+    margin-bottom: 18px;
+  }
+  .status-icons { font-size: 9px; opacity: 0.92; }
+  .lock-glyph {
+    width: 15px;
+    height: 15px;
+    opacity: 0.78;
+    margin-bottom: 14px;
+  }
+  .clock-block {
+    text-align: center;
+    color: #FFFFFF;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.38);
+  }
+  .clock-date {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    opacity: 0.88;
+    margin-bottom: 3px;
+  }
+  .clock-time {
+    font-size: 62px;
+    font-weight: 600;
+    line-height: 0.98;
+    letter-spacing: -2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock-block.style-mono .clock-time {
+    font-family: var(--font-mono);
+    font-size: 56px;
+    font-weight: 600;
+    letter-spacing: -1.5px;
+  }
+  .clock-block.style-mono .clock-date {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+  }
+  .clock-block.style-stacked .clock-time {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 66px;
+    font-weight: 700;
+    line-height: 0.88;
+  }
+  .clock-meta {
+    margin-top: 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: rgba(235, 241, 255, 0.88);
+    background: rgba(12, 18, 34, 0.46);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    padding: 3px 10px;
+  }
+  .notif-stack {
+    margin-top: 20px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .notif-pill {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 11px;
+    border-radius: 14px;
+    background: rgba(14, 20, 36, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(12px);
+  }
+  .notif-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-pixel);
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #070A14;
+    flex-shrink: 0;
+  }
+  .notif-text { flex: 1; min-width: 0; }
+  .notif-app { font-size: 10px; font-weight: 700; color: rgba(255, 255, 255, 0.94); }
+  .notif-body {
+    font-size: 10.5px;
+    color: rgba(226, 234, 252, 0.84);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lock-spacer { flex: 1; }
+  .fp-zone {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0 6px 4px;
+  }
+  .lock-shortcut {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(8, 12, 24, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: grid;
+    place-items: center;
+    color: #EEF2FF;
+  }
+  .fp-ring {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(8, 12, 24, 0.56);
+    border: 1.5px solid rgba(255, 255, 255, 0.42);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.05);
+    transition: transform 0.14s ease, border-color 0.14s ease;
+  }
+  .fp-ring:hover { transform: scale(1.06); border-color: var(--gold); }
+  .home-bar {
+    width: 96px;
+    height: 3.5px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.72);
+    margin-top: 8px;
+  }
+
+  /* Unlocked Home Page 0 Layer */
+  .home-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    padding: 12px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+    transition:
+      opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.24s,
+      transform 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.22s;
+    pointer-events: none;
+  }
+  .phone-frame.unlocked .home-layer {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .hud-aag {
+    margin-top: 10px;
+    padding: 0 4px;
+  }
+  .hud-date {
+    font-family: var(--font-pixel);
+    font-size: 13px;
+    color: #FFF6E0;
+    text-shadow: 1px 2px 0 #070A14;
+  }
+  .hud-sub {
+    font-family: var(--font-pixel);
+    font-size: 9px;
+    color: #CBD7F5;
+    text-shadow: 1px 1.5px 0 #070A14;
+    margin-top: 2px;
+  }
+  .home-spacer { flex: 1; }
+  .quest-plaque {
+    background: rgba(9, 13, 28, 0.85);
+    border: 1.5px solid #4A5A8C;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    font-family: var(--font-pixel);
+    font-size: 9px;
+    color: #F4ECD8;
+  }
+  .quest-plaque .qhead {
+    color: var(--gold);
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .quest-row { display: flex; align-items: center; gap: 6px; padding: 2.5px 0; color: #E2E9FB; }
+  .qbox { width: 9px; height: 9px; border: 1.5px solid var(--gold); background: #070A14; flex-shrink: 0; }
+  .shelf-mock {
+    background: rgba(9, 13, 28, 0.82);
+    border: 1px solid rgba(176, 192, 235, 0.35);
+    border-radius: 8px;
+    padding: 8px;
+    margin-bottom: 10px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .mini-icon {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: linear-gradient(145deg, #243058, #10162B);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-pixel);
+    font-size: 8px;
+    color: #E9EFFD;
+  }
+  .dock-mock {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    padding: 6px 4px 4px;
+  }
+  .dock-mock .mini-icon {
+    border-radius: 10px;
+    background: linear-gradient(145deg, #2B3B6B, #11182E);
+    border-color: rgba(242, 186, 90, 0.25);
+  }
+  .handoff-tag {
+    position: absolute;
+    bottom: 66px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(7, 10, 20, 0.88);
+    border: 1px solid rgba(242, 186, 90, 0.45);
+    color: var(--gold-hi);
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.3s ease 0.35s;
+    pointer-events: none;
+  }
+  .phone-frame.unlocked .handoff-tag { opacity: 1; }
+
+  .spec-card {
+    width: 100%;
+    max-width: 344px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px 15px;
+  }
+  .spec-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6.5px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #D7E0F6;
+  }
+  .spec-list li { display: flex; gap: 8px; align-items: flex-start; }
+  .spec-list .mark { font-family: var(--font-mono); font-weight: 700; flex-shrink: 0; width: 14px; text-align: center; }
+  .mark.ok { color: var(--emerald); }
+  .mark.warn { color: var(--gold); }
+  .spec-foot {
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .rain-explainer {
+    margin-top: 22px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: rgba(14, 19, 32, 0.92);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .rain-explainer strong { color: var(--text); }
+  .rain-explainer code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--cyan);
+    background: rgba(140, 226, 255, 0.1);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="title-row">
+      <div>
+        <h1>NOCTURNE 8-BIT · DISTANT VISTA &amp; ZOOM-IN UNLOCK</h1>
+        <p class="subtitle">Obscure far-away skyline outline keeps ColorOS clock &amp; notifications ultra-readable — unlocking zooms smoothly into the living city.</p>
+      </div>
+      <button id="unlockToggle" class="unlock-btn" type="button">Simulate Fingerprint Unlock</button>
+    </div>
+    <div class="controls-grid">
+      <div class="ctrl-group" id="timeGroup">
+        <span class="ctrl-label">Time</span>
+        <button class="chip" data-time="dawn" data-min="385">Dawn</button>
+        <button class="chip" data-time="day" data-min="600">Morning</button>
+        <button class="chip" data-time="sunset" data-min="1085">Sunset</button>
+        <button class="chip active" data-time="night" data-min="1182">Night</button>
+        <button class="chip" data-time="midnight" data-min="60">Midnight</button>
+      </div>
+      <div class="ctrl-group" id="weatherGroup">
+        <span class="ctrl-label">Weather</span>
+        <button class="chip" data-weather="clear">Clear</button>
+        <button class="chip" data-weather="cloudy">Cloudy</button>
+        <button class="chip active" data-weather="rain">Rain</button>
+        <button class="chip" data-weather="storm">Storm</button>
+        <button class="chip" data-weather="snow">Snow</button>
+      </div>
+      <div class="ctrl-group" id="holidayGroup">
+        <span class="ctrl-label">Holiday</span>
+        <button class="chip active" data-holiday="none">None</button>
+        <button class="chip" data-holiday="christmas">Christmas</button>
+        <button class="chip" data-holiday="new_year">New Year</button>
+      </div>
+      <div class="ctrl-group" id="clockGroup">
+        <span class="ctrl-label">Clock</span>
+        <button class="chip" data-clock="sans">Sans</button>
+        <button class="chip active" data-clock="mono">Mono</button>
+        <button class="chip" data-clock="stacked">Stacked</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="compare-grid">
+    <!-- OPTION A: Auto-Synced Distant Silhouette FLAG_LOCK -->
+    <section class="option-col">
+      <div class="option-head">
+        <div>
+          <div class="option-title">Option A · Distant Vista (Static)</div>
+          <div class="option-sub">WallpaperManager.FLAG_LOCK (0 FPS)</div>
+        </div>
+        <span class="status-pill static"><span class="pulse-dot static"></span>STATIC</span>
+      </div>
+
+      <div class="phone-frame" id="phoneA">
+        <div class="punch-hole"></div>
+        <canvas class="city-canvas distant-canvas" id="distantA"></canvas>
+        <canvas class="city-canvas home-canvas" id="homeA"></canvas>
+        <div class="sync-badge" id="syncBadgeA">FLAG_LOCK SYNCED</div>
+
+        <div class="lock-layer">
+          <div class="os-statusbar"><span>5G</span><span class="status-icons">VoLTE · Wi-Fi · 84%</span></div>
+          <svg class="lock-glyph" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          </svg>
+          <div class="clock-block style-mono" data-clock-target>
+            <div class="clock-date">SUN, DEC 27</div>
+            <div class="clock-time" data-time-label>19:42</div>
+            <div class="clock-meta" data-weather-label>16°C · RAIN</div>
+          </div>
+          <div class="notif-stack">
+            <div class="notif-pill">
+              <div class="notif-dot" style="background:#34D399;">W</div>
+              <div class="notif-text">
+                <div class="notif-app">WhatsApp · 2m</div>
+                <div class="notif-body">Dinner at 8:30? Bringing umbrella.</div>
+              </div>
+            </div>
+            <div class="notif-pill">
+              <div class="notif-dot" style="background:#F2BA5A;">T</div>
+              <div class="notif-text">
+                <div class="notif-app">Obsidian ToDo · Today</div>
+                <div class="notif-body">Take Vitamin D · Order air filters</div>
+              </div>
+            </div>
+          </div>
+          <div class="lock-spacer"></div>
+          <div class="fp-zone">
+            <div class="lock-shortcut"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12Z"/><line x1="6" y1="6" x2="18" y2="6"/></svg></div>
+            <button class="fp-ring" type="button" data-fp-btn title="Zoom into city">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
+            </button>
+            <div class="lock-shortcut"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+
+        <div class="home-layer">
+          <div class="os-statusbar"><span>19:42</span><span class="status-icons">Wi-Fi · 84%</span></div>
+          <div class="hud-aag">
+            <div class="hud-date">SUN, 27 DEC</div>
+            <div class="hud-sub" data-home-weather>16°C · RAIN</div>
+          </div>
+          <div class="home-spacer"></div>
+          <div class="quest-plaque">
+            <div class="qhead"><span>QUEST LOG</span><span>2 OPEN</span></div>
+            <div class="quest-row"><span class="qbox"></span>Vitamin D</div>
+            <div class="quest-row"><span class="qbox"></span>Order filters</div>
+          </div>
+          <div class="shelf-mock"><div class="mini-icon">IO</div><div class="mini-icon">AI</div><div class="mini-icon">HC</div><div class="mini-icon">GO</div><div class="mini-icon">EC</div></div>
+          <div class="dock-mock"><div class="mini-icon">PH</div><div class="mini-icon">WA</div><div class="mini-icon">MU</div><div class="mini-icon">YT</div><div class="mini-icon">CA</div></div>
+        </div>
+        <div class="handoff-tag" data-rain-tag>Zoom-in arrival · 3-depth rain</div>
+      </div>
+
+      <div class="spec-card">
+        <ul class="spec-list">
+          <li><span class="mark ok">✓</span><span><strong>Ultra-clean readability:</strong> Calm atmospheric sky behind clock &amp; notifications; tiny distant skyline outline far across the bay.</span></li>
+          <li><span class="mark ok">✓</span><span><strong>100% ColorOS 17 reliable:</strong> 1 toggle in Settings via <code>FLAG_LOCK</code> — zero picker steps, 0% idle battery.</span></li>
+          <li><span class="mark ok">✓</span><span><strong>Zoom-in unlock synergy:</strong> Pairs naturally with our pre-armed <code>CITY_LIGHTS_WAKE</code> unlock reveal into the living close-up harbor.</span></li>
+          <li><span class="mark warn">~</span><span><strong>Tradeoff:</strong> Far rain, drifting mist &amp; blinking tower beacon stay still until you unlock.</span></li>
+        </ul>
+        <div class="spec-foot"><span>Lock FPS: 0 (static)</span><span>Auto-syncs time/weather/moon</span></div>
+      </div>
+    </section>
+
+    <!-- OPTION B: Live Animated Distant Vista WallpaperService -->
+    <section class="option-col">
+      <div class="option-head">
+        <div>
+          <div class="option-title">Option B · Distant Vista (Live)</div>
+          <div class="option-sub">Built-in WallpaperService (10–12 FPS)</div>
+        </div>
+        <span class="status-pill live"><span class="pulse-dot live"></span>LIVE 10 FPS</span>
+      </div>
+
+      <div class="phone-frame" id="phoneB">
+        <div class="punch-hole"></div>
+        <canvas class="city-canvas distant-canvas" id="distantB"></canvas>
+        <canvas class="city-canvas home-canvas" id="homeB"></canvas>
+
+        <div class="lock-layer">
+          <div class="os-statusbar"><span>5G</span><span class="status-icons">VoLTE · Wi-Fi · 84%</span></div>
+          <svg class="lock-glyph" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          </svg>
+          <div class="clock-block style-mono" data-clock-target>
+            <div class="clock-date">SUN, DEC 27</div>
+            <div class="clock-time" data-time-label>19:42</div>
+            <div class="clock-meta" data-weather-label>16°C · RAIN</div>
+          </div>
+          <div class="notif-stack">
+            <div class="notif-pill">
+              <div class="notif-dot" style="background:#34D399;">W</div>
+              <div class="notif-text">
+                <div class="notif-app">WhatsApp · 2m</div>
+                <div class="notif-body">Dinner at 8:30? Bringing umbrella.</div>
+              </div>
+            </div>
+            <div class="notif-pill">
+              <div class="notif-dot" style="background:#F2BA5A;">T</div>
+              <div class="notif-text">
+                <div class="notif-app">Obsidian ToDo · Today</div>
+                <div class="notif-body">Take Vitamin D · Order air filters</div>
+              </div>
+            </div>
+          </div>
+          <div class="lock-spacer"></div>
+          <div class="fp-zone">
+            <div class="lock-shortcut"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12Z"/><line x1="6" y1="6" x2="18" y2="6"/></svg></div>
+            <button class="fp-ring" type="button" data-fp-btn title="Zoom into city">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
+            </button>
+            <div class="lock-shortcut"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+
+        <div class="home-layer">
+          <div class="os-statusbar"><span>19:42</span><span class="status-icons">Wi-Fi · 84%</span></div>
+          <div class="hud-aag">
+            <div class="hud-date">SUN, 27 DEC</div>
+            <div class="hud-sub" data-home-weather>16°C · RAIN</div>
+          </div>
+          <div class="home-spacer"></div>
+          <div class="quest-plaque">
+            <div class="qhead"><span>QUEST LOG</span><span>2 OPEN</span></div>
+            <div class="quest-row"><span class="qbox"></span>Vitamin D</div>
+            <div class="quest-row"><span class="qbox"></span>Order filters</div>
+          </div>
+          <div class="shelf-mock"><div class="mini-icon">IO</div><div class="mini-icon">AI</div><div class="mini-icon">HC</div><div class="mini-icon">GO</div><div class="mini-icon">EC</div></div>
+          <div class="dock-mock"><div class="mini-icon">PH</div><div class="mini-icon">WA</div><div class="mini-icon">MU</div><div class="mini-icon">YT</div><div class="mini-icon">CA</div></div>
+        </div>
+        <div class="handoff-tag" data-rain-tag>Zoom-in arrival · 3-depth rain</div>
+      </div>
+
+      <div class="spec-card">
+        <ul class="spec-list">
+          <li><span class="mark ok">✓</span><span><strong>Subtle breathing horizon:</strong> Quiet blinking red spire beacon, gentle water shimmer, drifting mist &amp; soft distant drizzle — zero distraction behind notifications.</span></li>
+          <li><span class="mark ok">✓</span><span><strong>Cinematic zoom-in on unlock:</strong> Same animated distant city rushes forward into the live close-up harbor!</span></li>
+          <li><span class="mark ok">✓</span><span><strong>0% GPU when screen off:</strong> Android pauses the wallpaper service automatically while asleep.</span></li>
+          <li><span class="mark warn">~</span><span><strong>Tradeoff:</strong> Requires 1-time tap in system wallpaper picker (we'll verify ColorOS 17 Lock+Home behavior on your Find X9 Pro).</span></li>
+        </ul>
+        <div class="spec-foot"><span>Lock FPS: 10 (pauses off)</span><span>1-time picker apply</span></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="rain-explainer">
+    <strong>Edge-to-Edge Metropolis, Cloud-Anchored Weather &amp; Thunderstorms:</strong>
+    The city now spans <strong>100% left-to-right</strong> with far mountains, a continuous background skyline layer, flanking urban districts, and our <strong>8 exact <code>HERO_TOWERS</code> centered</strong> so unlocking zooms straight into the heart of town. In <strong>Rain</strong>, <strong>Storm</strong>, and <strong>Snow</strong>, staggered edge-to-edge clouds form a seamless overcast deck (pure starry sky above!), and <em>every single drop/flake</em> falls strictly from <code>cloudBottom[x]</code> across the full width. Click <strong>Storm</strong> to preview thunderstorms on both Lock Screen and unlocked Home!
+  </div>
+</main>
+
+<script src="./pixel_city_engine.js"></script>
+<script>
+(function () {
+  const W = 195, H = 422;
+  const BAYER4 = [0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5];
+
+  const DISTANT_PALETTES = {
+    night:    { sky: ['#04060F', '#070B19', '#0B1126', '#111A36', '#18244A', '#222F58'], mist: '#2A3866', sil: '#090D1C', silEdge: '#1B2547', water: '#060914', win: '#E8B152', beacon: '#FF5E6A', moon: '#D8E3FA', rain: '#8CA7D6', snow: '#DCE8FF', stars: '#7E92C4', cloudBody: '#202B4D', cloudHi: '#3E4E80', cloudSh: '#121933' },
+    midnight: { sky: ['#020308', '#040610', '#060A18', '#0A0F24', '#0E1530', '#141E40'], mist: '#1B264C', sil: '#050711', silEdge: '#131A33', water: '#03050C', win: '#C99848', beacon: '#E04854', moon: '#BFD0F2', rain: '#6D85B5', snow: '#C9DAFF', stars: '#6073A3', cloudBody: '#162040', cloudHi: '#2C3C6B', cloudSh: '#0B1126' },
+    dawn:     { sky: ['#12162E', '#1F2142', '#352C52', '#5B3D5E', '#8A5262', '#C27A6E'], mist: '#D69B84', sil: '#1A182D', silEdge: '#4D3B56', water: '#101222', win: '#FFE09E', beacon: '#FF706B', moon: '#FFD8A8', rain: '#DEC6D4', snow: '#FFF2F0', stars: '#9E8DA8', cloudBody: '#5E425D', cloudHi: '#C88982', cloudSh: '#31233B' },
+    day:      { sky: ['#1A3B66', '#234C80', '#2E6099', '#3E75B2', '#558EC9', '#75AADE'], mist: '#9BC0E3', sil: '#243C59', silEdge: '#537396', water: '#16283D', win: '#D6ECFA', beacon: '#FF706B', moon: '#FFF8DF', rain: '#DCEEFF', snow: '#FFFFFF', stars: '#558EC9', cloudBody: '#BDD6ED', cloudHi: '#EEF6FF', cloudSh: '#739AC2' },
+    sunset:   { sky: ['#14102B', '#28183F', '#4A244E', '#7A3555', '#A95054', '#D97E58'], mist: '#E89B6B', sil: '#181128', silEdge: '#592E4C', water: '#110C1E', win: '#FFD57E', beacon: '#FF6B66', moon: '#FFE099', rain: '#F2CFC4', snow: '#FFF0E4', stars: '#8B5D7E', cloudBody: '#6E3552', cloudHi: '#EB9D70', cloudSh: '#381B38' }
+  };
+
+  // Staggered edge-to-edge multi-height cloud banks spanning x = 0..195 (ZERO gaps in Rain/Storm/Snow!)
+  const cloudyDeck = [
+    { x: -12, y: 244, w: 46, h: 8, spd: 0.14 },
+    { x: 42,  y: 237, w: 50, h: 9, spd: 0.18 },
+    { x: 100, y: 246, w: 46, h: 8, spd: 0.12 },
+    { x: 152, y: 239, w: 52, h: 9, spd: 0.16 },
+    { x: 74,  y: 256, w: 48, h: 7, spd: 0.15 },
+    { x: 14,  y: 259, w: 42, h: 7, spd: 0.11 }
+  ];
+  const overcastDeck = [
+    // Upper staggered overcast row (completely covers 0..195 with soft rolling tops)
+    { x: -16, y: 230, w: 58, h: 16, spd: 0.12 },
+    { x: 34,  y: 224, w: 62, h: 18, spd: 0.14 },
+    { x: 86,  y: 232, w: 58, h: 16, spd: 0.11 },
+    { x: 136, y: 226, w: 68, h: 18, spd: 0.15 },
+    // Lower dark rain-bearing belly row (seamlessly overlaps side-by-side so rain ALWAYS exits a cloud!)
+    { x: -10, y: 242, w: 60, h: 14, spd: 0.16 },
+    { x: 42,  y: 246, w: 64, h: 13, spd: 0.19 },
+    { x: 96,  y: 241, w: 62, h: 15, spd: 0.15 },
+    { x: 146, y: 245, w: 64, h: 14, spd: 0.18 }
+  ];
+
+  function drawPixelCloud(ctx, cx, cy, w, h, pal, alpha, isStorm, flashAmt) {
+    const x0 = Math.round(cx);
+    const y0 = Math.round(cy);
+    const shCol = isStorm ? (flashAmt > 0 ? '#5D709C' : '#0B0F1E') : pal.cloudSh;
+    const bodyCol = isStorm ? (flashAmt > 0 ? '#3E4D73' : '#161D33') : pal.cloudBody;
+    const hiCol = isStorm ? (flashAmt > 0 ? '#B7CBEF' : '#2E3B61') : pal.cloudHi;
+    const drawBand = (ox, oy, bw, bh, color) => {
+      ctx.fillStyle = color;
+      for (let x = ox; x < ox + bw; x++) {
+        const wx = ((x % W) + W) % W;
+        ctx.fillRect(wx, oy, 1, bh);
+      }
+    };
+    ctx.globalAlpha = alpha;
+    // Flat rain-bearing underside
+    drawBand(x0, y0 + h - 3, w, 3, shCol);
+    // Main cloud volume
+    drawBand(x0 + 2, y0 + 4, w - 4, Math.max(2, h - 6), bodyCol);
+    // Multi-puff staggered silhouette top
+    drawBand(x0 + Math.floor(w * 0.10), y0 + 2, Math.floor(w * 0.28), 4, bodyCol);
+    drawBand(x0 + Math.floor(w * 0.34), y0, Math.floor(w * 0.34), 6, bodyCol);
+    drawBand(x0 + Math.floor(w * 0.64), y0 + 2, Math.floor(w * 0.26), 4, bodyCol);
+    // Subtle sky-lit top edge
+    drawBand(x0 + Math.floor(w * 0.12), y0 + 2, Math.floor(w * 0.24), 1, hiCol);
+    drawBand(x0 + Math.floor(w * 0.36), y0, Math.floor(w * 0.30), 1, hiCol);
+    drawBand(x0 + Math.floor(w * 0.66), y0 + 2, Math.floor(w * 0.22), 1, hiCol);
+    // Storm underside electric rim during lightning flash
+    if (isStorm && flashAmt > 0) {
+      drawBand(x0 + 4, y0 + h - 1, w - 8, 1, '#CFE2FF');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Seeded stars (strictly upper sky), full-width cloud-anchored rain/snow, background skyline & full-width metropolis
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const r = rng(20261227);
+  const stars = Array.from({ length: 64 }, () => ({ x: Math.floor(r() * W), y: Math.floor(12 + r() * 208), p: r() * 6.28, hi: r() > 0.72 }));
+  const fullRain = Array.from({ length: 130 }, (_, i) => ({
+    x: r() * W,
+    y: r() * 90,
+    s: 2.6 + r() * 2.2,
+    len: 2 + Math.floor(r() * 3),
+    back: i % 2 === 0
+  }));
+  const fullSnow = Array.from({ length: 96 }, (_, i) => ({
+    x: r() * W,
+    y: r() * 90,
+    s: 0.45 + r() * 0.55,
+    p: r() * 6.28,
+    back: i % 2 === 0
+  }));
+
+  const HORIZON = 314;
+
+  // Layer B: Continuous distant background skyline across 100% width (gives dense real-city depth!)
+  const bgSkyline = [];
+  let bx = 0;
+  while (bx < W) {
+    const bw = 6 + Math.floor(r() * 9);
+    const bh = 12 + Math.floor(r() * 34);
+    bgSkyline.push({ x: bx, w: bw, h: bh, ant: r() > 0.72, antH: 3 + Math.floor(r() * 7) });
+    bx += bw - 1;
+  }
+  const bgWins = [];
+  bgSkyline.forEach(b => {
+    for (let wx = b.x + 2; wx < b.x + b.w - 1; wx += 3) {
+      for (let wy = HORIZON - b.h + 4; wy < HORIZON - 8; wy += 5) {
+        if (r() > 0.80) bgWins.push({ x: wx, y: wy });
+      }
+    }
+  });
+
+  // Layer C: Seamless edge-to-edge metropolis with 8 EXACT HERO_TOWERS centered at x = 45..151
+  const SCALE_X = 0.54;
+  const OFFSET_X = 45;
+  const SCALE_Y = 0.40;
+  const SRC_HORIZON = 204;
+  const LEFT_FLANK = [
+    { x: 0,  w: 11, h: 12, kind: 'flat' },
+    { x: 10, w: 10, h: 20, kind: 'step' },
+    { x: 19, w: 9,  h: 15, kind: 'flat' },
+    { x: 27, w: 10, h: 24, kind: 'ant' },
+    { x: 36, w: 10, h: 14, kind: 'flat' }
+  ];
+  const HERO_TOWERS_SRC = [
+    { x: 0,   w: 22, top: 136, kind: 'watertower' },
+    { x: 23,  w: 20, top: 114, kind: 'setback' },
+    { x: 45,  w: 24, top: 100, kind: 'spire' },
+    { x: 71,  w: 30, top: 146, kind: 'marquee' },
+    { x: 103, w: 24, top: 108, kind: 'clock' },
+    { x: 129, w: 26, top: 128, kind: 'terrace' },
+    { x: 157, w: 24, top: 112, kind: 'citadel' },
+    { x: 182, w: 14, top: 150, kind: 'harbor' }
+  ];
+  const RIGHT_FLANK = [
+    { x: 151, w: 10, h: 18, kind: 'flat' },
+    { x: 160, w: 11, h: 26, kind: 'step' },
+    { x: 170, w: 9,  h: 16, kind: 'ant' },
+    { x: 178, w: 10, h: 21, kind: 'flat' },
+    { x: 187, w: 9,  h: 13, kind: 'flat' }
+  ];
+  const distantBuildings = [
+    ...LEFT_FLANK,
+    ...HERO_TOWERS_SRC.map(t => ({
+      x: Math.round(OFFSET_X + t.x * SCALE_X),
+      w: Math.max(5, Math.round(t.w * SCALE_X)),
+      h: Math.round((SRC_HORIZON - t.top) * SCALE_Y),
+      kind: t.kind
+    })),
+    ...RIGHT_FLANK
+  ];
+  const distantWins = [];
+  distantBuildings.forEach(b => {
+    for (let wx = b.x + 2; wx < b.x + b.w - 2; wx += 3) {
+      for (let wy = HORIZON - b.h + 4; wy < HORIZON - 3; wy += 4) {
+        if (r() > 0.72) distantWins.push({ x: wx, y: wy, ph: r() });
+      }
+    }
+  });
+
+  function renderDistantVista(canvas, opts, tick) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const pal = DISTANT_PALETTES[opts.time] || DISTANT_PALETTES.night;
+    const isStorm = opts.weather === 'storm';
+    const isOvercast = opts.weather === 'rain' || isStorm || opts.weather === 'snow';
+    const lCycle = tick % 30;
+    const flash = isStorm && (opts.staticMode ? false : (lCycle === 18 || lCycle === 20));
+    const staticStormGlow = isStorm && opts.staticMode;
+
+    // 1. Calm Bayer-dithered sky (darkened moodily in Storm; bright cyan flash on lightning!)
+    const bandCount = pal.sky.length - 1;
+    for (let y = 0; y < HORIZON + 8; y++) {
+      const t = Math.min(1, y / (HORIZON + 4)) * bandCount;
+      const bi = Math.min(bandCount - 1, Math.floor(t));
+      const frac = t - bi;
+      for (let x = 0; x < W; x++) {
+        const thresh = BAYER4[((y & 3) << 2) | (x & 3)] / 16;
+        let col = frac > thresh ? pal.sky[bi + 1] : pal.sky[bi];
+        if (flash && y > 180) col = '#3B4F82';
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+
+    // 2. Pure starry upper sky behind ColorOS clock & notifications (zero clutter!)
+    if (opts.time === 'night' || opts.time === 'midnight' || opts.time === 'dawn') {
+      stars.forEach(s => {
+        const tw = Math.sin(tick * 0.22 + s.p);
+        if (tw < -0.35) return;
+        ctx.globalAlpha = (isStorm ? 0.32 : (isOvercast ? 0.44 : 1.0)) * (s.hi ? 0.62 : 0.34);
+        ctx.fillStyle = pal.stars;
+        ctx.fillRect(s.x, s.y, 1, 1);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // 3. Distant celestial moon/sun (hidden inside heavy overcast/storm, visible in Clear/Cloudy!)
+    if (!isOvercast) {
+      const cx = opts.time === 'day' ? 148 : 150;
+      const cy = opts.time === 'dawn' || opts.time === 'sunset' ? 236 : 206;
+      ctx.globalAlpha = opts.weather === 'cloudy' ? 0.18 : 0.28;
+      ctx.fillStyle = pal.moon;
+      ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = opts.weather === 'cloudy' ? 0.38 : 0.60;
+      ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // 4. Soft distant coastal mountains stretching full width (0..195)
+    ctx.globalAlpha = flash ? 0.45 : (isStorm ? 0.18 : 0.26);
+    ctx.fillStyle = flash ? '#9AB8EB' : pal.mist;
+    ctx.beginPath();
+    ctx.moveTo(0, HORIZON + 2);
+    [[0,298],[24,284],[52,292],[80,278],[110,287],[142,276],[168,288],[195,282]].forEach(([px, py]) => ctx.lineTo(px, py));
+    ctx.lineTo(W, HORIZON + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 5. Distant background skyline layer across 0..195 (gives full dense city silhouette!)
+    const bgCol = flash ? '#2D3E69' : '#121A34';
+    const bgEdge = flash ? '#9AB8EB' : '#26345E';
+    bgSkyline.forEach(b => {
+      const top = HORIZON - b.h;
+      ctx.fillStyle = bgCol;
+      ctx.globalAlpha = isOvercast ? 0.72 : 0.65;
+      ctx.fillRect(b.x, top, b.w, b.h + 2);
+      ctx.fillStyle = bgEdge;
+      ctx.globalAlpha = isOvercast ? 0.46 : 0.38;
+      ctx.fillRect(b.x, top, b.w, 1);
+      if (b.ant) {
+        ctx.fillRect(b.x + Math.floor(b.w / 2), top - b.antH, 1, b.antH);
+      }
+    });
+    ctx.globalAlpha = 0.20;
+    ctx.fillStyle = pal.win;
+    bgWins.forEach(w => ctx.fillRect(w.x, w.y, 1, 1));
+    ctx.globalAlpha = 1;
+
+    // Compute exact cloudBottom[x] so every raindrop/snowflake spawns strictly from a cloud underside!
+    const cloudBottom = new Int16Array(W).fill(254);
+    const activeDeck = isOvercast ? overcastDeck : (opts.weather === 'cloudy' ? cloudyDeck : null);
+    if (activeDeck) {
+      activeDeck.forEach(c => {
+        const bot = c.y + c.h;
+        for (let x = 0; x < W; x++) {
+          const drift = opts.staticMode ? c.x : (c.x + (tick * c.spd) % W);
+          const dx = ((x - drift) % W + W) % W;
+          if (dx >= 0 && dx < c.w) {
+            cloudBottom[x] = Math.min(cloudBottom[x], bot - 2);
+          }
+        }
+      });
+    }
+
+    // 6. Forked thunderstorm lightning bolt descending BEHIND the distant skyline!
+    if (flash || staticStormGlow) {
+      let lx = opts.staticMode ? 118 : (72 + ((Math.floor(tick / 30) * 41) % 74));
+      if (flash) {
+        ctx.fillStyle = '#E8F3FF';
+        for (let ly = 248; ly < HORIZON - 2; ly += 2) {
+          ctx.fillRect(lx, ly, 2, 2);
+          if (ly % 10 === 0) {
+            ctx.fillStyle = '#A8CCFF';
+            ctx.fillRect(lx + 2, ly + 2, 2, 1);
+            ctx.fillRect(lx + 4, ly + 4, 1, 2);
+            ctx.fillStyle = '#E8F3FF';
+          }
+          lx += (ly % 8 === 0) ? 2 : -1;
+        }
+      } else {
+        // Subtle atmospheric storm glow in static Option A snapshot
+        const g = ctx.createRadialGradient(lx, 266, 2, lx, 266, 36);
+        g.addColorStop(0, 'rgba(180, 210, 255, 0.30)');
+        g.addColorStop(1, 'rgba(180, 210, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(lx - 36, 234, 72, 64);
+      }
+    }
+
+    // 7. Full-width REAR rain falling from cloud underside behind hero towers (deep muted horizon slate!)
+    if (opts.weather === 'rain' || isStorm) {
+      ctx.fillStyle = flash ? '#9AB8EB' : (isStorm ? '#445785' : '#566A9E');
+      fullRain.forEach((d, idx) => {
+        if (!d.back) return;
+        const rx = Math.floor((d.x - tick * (isStorm ? 1.5 : 0.9) + W * 6) % W);
+        const startY = cloudBottom[rx];
+        const span = Math.max(8, HORIZON + 4 - startY);
+        const ry = Math.floor(startY + ((d.y + tick * (d.s * 0.72)) % span));
+        const len = 2;
+        for (let s = 0; s < len; s++) {
+          const py = ry - s;
+          if (py >= startY) {
+            ctx.globalAlpha = (isStorm ? 0.22 : 0.16) * (s === 0 ? 1 : 0.55);
+            ctx.fillRect(rx + s, py, 1, 1);
+          }
+        }
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // 8. Soft misty horizon band hugging the base of the skyline across full width
+    const hazeGrad = ctx.createLinearGradient(0, HORIZON - 26, 0, HORIZON + 2);
+    hazeGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    hazeGrad.addColorStop(1, (flash ? '#7A9ED6' : pal.mist) + '4A');
+    ctx.fillStyle = hazeGrad;
+    ctx.fillRect(0, HORIZON - 26, W, 28);
+
+    // 9. Seamless edge-to-edge skyline (flanks + 8 exact centered HERO_TOWERS)
+    distantBuildings.forEach(b => {
+      const top = HORIZON - b.h;
+      ctx.fillStyle = flash ? '#141B33' : pal.sil;
+      ctx.fillRect(b.x, top, b.w, b.h + 2);
+      ctx.fillStyle = flash ? '#CFE2FF' : pal.silEdge;
+      ctx.fillRect(b.x, top, b.w, 1);
+
+      if (b.kind === 'watertower') {
+        ctx.fillStyle = pal.silEdge;
+        ctx.fillRect(b.x + 2, top - 5, 5, 3);
+        ctx.fillRect(b.x + 2, top - 2, 1, 2);
+        ctx.fillRect(b.x + 6, top - 2, 1, 2);
+      } else if (b.kind === 'setback' || b.kind === 'step') {
+        ctx.fillStyle = pal.sil;
+        ctx.fillRect(b.x + 2, top - 4, Math.max(3, b.w - 4), 4);
+        ctx.fillStyle = flash ? '#CFE2FF' : pal.silEdge;
+        ctx.fillRect(b.x + 2, top - 4, Math.max(3, b.w - 4), 1);
+      } else if (b.kind === 'ant') {
+        ctx.fillStyle = pal.silEdge;
+        ctx.fillRect(b.x + Math.floor(b.w / 2), top - 6, 1, 6);
+      } else if (b.kind === 'spire') {
+        const cxS = b.x + Math.floor(b.w / 2);
+        ctx.fillStyle = pal.sil;
+        ctx.fillRect(cxS - 2, top - 5, 5, 5);
+        ctx.fillStyle = flash ? '#FFFFFF' : pal.silEdge;
+        ctx.fillRect(cxS, top - 16, 1, 16);
+        if ((Math.floor(tick / 6) % 2) === 0 || opts.staticMode) {
+          ctx.fillStyle = pal.beacon;
+          ctx.fillRect(cxS, top - 17, 1, 1);
+          ctx.globalAlpha = 0.28;
+          ctx.fillRect(cxS - 1, top - 17, 3, 1);
+          ctx.fillRect(cxS, top - 18, 1, 3);
+          ctx.globalAlpha = 1;
+        }
+      } else if (b.kind === 'marquee') {
+        ctx.fillStyle = pal.win;
+        ctx.globalAlpha = 0.36;
+        ctx.fillRect(b.x + 3, top + 6, b.w - 6, 1);
+        ctx.globalAlpha = 1;
+      } else if (b.kind === 'clock') {
+        const cxC = b.x + Math.floor(b.w / 2) - 1;
+        ctx.fillStyle = pal.win;
+        ctx.globalAlpha = 0.50;
+        ctx.fillRect(cxC, top + 3, 3, 3);
+        ctx.globalAlpha = 1;
+      } else if (b.kind === 'terrace') {
+        ctx.fillStyle = pal.sil;
+        ctx.fillRect(b.x + 3, top - 3, b.w - 5, 3);
+        ctx.fillStyle = flash ? '#CFE2FF' : pal.silEdge;
+        ctx.fillRect(b.x + 3, top - 3, b.w - 5, 1);
+      } else if (b.kind === 'citadel') {
+        ctx.fillStyle = flash ? '#CFE2FF' : pal.silEdge;
+        ctx.fillRect(b.x + 1, top - 4, 2, 4);
+        ctx.fillRect(b.x + b.w - 3, top - 4, 2, 4);
+      }
+    });
+
+    // Minimal distant 1px amber window pinpricks across entire metropolis
+    distantWins.forEach(w => {
+      if (opts.time === 'day' && w.ph < 0.7) return;
+      ctx.fillStyle = pal.win;
+      ctx.globalAlpha = opts.time === 'day' ? 0.14 : (0.28 + 0.18 * w.ph);
+      ctx.fillRect(w.x, w.y, 1, 1);
+    });
+    ctx.globalAlpha = 1;
+
+    // Holiday far-away hints (tiny New Year fireworks right over the city only)
+    if (opts.holiday === 'new_year') {
+      const fx = 52 + ((Math.floor(tick / 18) * 37) % 90);
+      const fy = 264 + ((Math.floor(tick / 18) * 13) % 14);
+      ctx.globalAlpha = 0.52;
+      ctx.fillStyle = '#FFE293';
+      [[0,-3],[3,0],[0,3],[-3,0],[2,-2],[-2,2],[2,2],[-2,-2]].forEach(([dx, dy]) => ctx.fillRect(fx + dx, fy + dy, 1, 1));
+      ctx.globalAlpha = 1;
+    }
+
+    // 10. Full-width arched harbor bridge (x = 0..195)
+    const brY = HORIZON + 3;
+    ctx.fillStyle = flash ? '#141B33' : pal.sil;
+    ctx.fillRect(0, brY, W, 2);
+    for (let x = 8; x < W; x += 18) {
+      ctx.fillRect(x, brY + 2, 1, 7);
+      ctx.fillStyle = pal.win;
+      ctx.globalAlpha = 0.34;
+      ctx.fillRect(x + 9, brY - 1, 1, 1);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = flash ? '#141B33' : pal.sil;
+    }
+
+    // 11. Calm deep bay water fading straight into pure obsidian behind fingerprint ring
+    const waterGrad = ctx.createLinearGradient(0, brY + 2, 0, H);
+    waterGrad.addColorStop(0, flash ? '#1A2848' : pal.water);
+    waterGrad.addColorStop(0.42, '#04060D');
+    waterGrad.addColorStop(1, '#020307');
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(0, brY + 2, W, H - brY - 2);
+
+    // Continuous shimmering reflections under the edge-to-edge skyline
+    distantWins.slice(0, 38).forEach((w, i) => {
+      const shim = Math.sin(tick * 0.35 + i * 1.4);
+      const ry = brY + 5 + (i % 13) * 3;
+      ctx.fillStyle = i % 3 === 0 ? pal.silEdge : pal.win;
+      ctx.globalAlpha = 0.08 + 0.06 * Math.max(0, shim);
+      ctx.fillRect(w.x + Math.round(shim), ry, 2, 1);
+    });
+    ctx.globalAlpha = 1;
+
+    // 12. Sparse FRONT ice-silver rain streaks with tapered tails anchored strictly to cloudBottom[x]
+    if (opts.weather === 'rain' || isStorm) {
+      const frontHead = flash ? '#F0F7FF' : '#B8CEF2';
+      const frontTail = flash ? '#9BC0F5' : '#738EC2';
+      fullRain.forEach((d, idx) => {
+        if (d.back) return;
+        // Sparser front layer so depth reads clearly against muted far rain!
+        if (!isStorm && (idx % 3 !== 1)) return;
+        if (isStorm && (idx % 2 !== 1)) return;
+        const rx = Math.floor((d.x - tick * (isStorm ? 3.1 : 2.1) + W * 6) % W);
+        const startY = cloudBottom[rx];
+        const maxDropY = HORIZON + 26;
+        const span = Math.max(12, maxDropY - startY);
+        const ry = Math.floor(startY + ((d.y + tick * d.s) % span));
+        const fade = ry > HORIZON + 6 ? Math.max(0.18, 1 - (ry - (HORIZON + 6)) / 22) : 1;
+        for (let s = 0; s < d.len; s++) {
+          const py = ry - s;
+          if (py >= startY - 2) {
+            ctx.fillStyle = s === 0 ? frontHead : frontTail;
+            const tailA = s === 0 ? (isStorm ? 0.48 : 0.42) : Math.max(0.12, 0.24 * (1 - s / d.len));
+            ctx.globalAlpha = tailA * fade;
+            ctx.fillRect(rx + s, py, 1, 1);
+          }
+        }
+        // Subtle bay splash ripple
+        if (ry >= brY + 3 && ry <= brY + 14 && (Math.floor(d.x) % 2 === 0)) {
+          ctx.fillStyle = frontTail;
+          ctx.globalAlpha = 0.28 * fade;
+          ctx.fillRect(rx - 1, ry, 1, 1);
+          ctx.fillRect(rx + 2, ry, 1, 1);
+        }
+      });
+      ctx.globalAlpha = 1;
+    } else if (opts.weather === 'snow') {
+      ctx.fillStyle = pal.snow;
+      fullSnow.forEach(s => {
+        const sx = Math.floor((s.x + Math.sin(tick * 0.1 + s.p) * 3.5 + W * 4) % W);
+        const startY = cloudBottom[sx];
+        const maxSnowY = HORIZON + 28;
+        const span = Math.max(12, maxSnowY - startY);
+        const sy = Math.floor(startY + ((s.y + tick * s.s) % span));
+        const fade = sy > HORIZON + 10 ? Math.max(0.20, 1 - (sy - (HORIZON + 10)) / 22) : 1;
+        ctx.globalAlpha = (s.back ? 0.34 : 0.50) * fade;
+        ctx.fillRect(sx, sy, 1, 1);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // 13. Draw staggered edge-to-edge cloud deck LAST on top of rain origins so EVERY drop looks born directly from the clouds!
+    if (activeDeck) {
+      activeDeck.forEach(c => {
+        const driftX = opts.staticMode ? c.x : (c.x + (tick * c.spd) % W);
+        const alpha = isOvercast ? 0.94 : 0.62;
+        drawPixelCloud(ctx, driftX, c.y, c.w, c.h, pal, alpha, isStorm, (flash || staticStormGlow) ? 1 : 0);
+      });
+    }
+  }
+
+  // Dedicated full-height 3-depth atmospheric rain overlay for unlocked Home preview
+  function renderDepthRainOverlay(canvas, mode, weather, tick) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    if (weather !== 'rain' || mode === 'old') return;
+
+    depthDrops.forEach(d => {
+      const rx = Math.floor((d.x - tick * (d.tier === 2 ? 3.2 : 1.9) + W * 8) % W);
+      const maxH = d.tier === 0 ? 225 : (d.tier === 1 ? 305 : H);
+      const ry = Math.floor((d.y + tick * d.spd) % maxH);
+      // Far=subtle hazy tint, Mid=crisp rain, Near=longer streaks extending smoothly down the screen
+      const alpha = d.tier === 0 ? 0.16 : (d.tier === 1 ? 0.32 : (ry > 300 ? 0.20 : 0.48));
+      ctx.fillStyle = d.tier === 2 ? '#DCEBFF' : '#96B0DE';
+      ctx.globalAlpha = alpha;
+      for (let s = 0; s < d.len; s++) {
+        ctx.fillRect(rx + s, ry - s, 1, 1);
+      }
+      // Subtle lower-half mist splash around the cliff/bay line
+      if (d.tier === 1 && ry > 224 && ry < 246) {
+        ctx.globalAlpha = 0.28;
+        ctx.fillRect(rx - 2, ry, 1, 1);
+        ctx.fillRect(rx + 2, ry, 1, 1);
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  const state = { time: 'night', minuteOfDay: 1182, weather: 'rain', holiday: 'none', clock: 'mono' };
+  const weatherTemp = { clear: '21°C', cloudy: '19°C', rain: '16°C', storm: '15°C', snow: '-1°C' };
+  let unlocked = false;
+  let tick = 0;
+
+  const distantA = document.getElementById('distantA');
+  const distantB = document.getElementById('distantB');
+  const phoneA = document.getElementById('phoneA');
+  const phoneB = document.getElementById('phoneB');
+  const unlockBtn = document.getElementById('unlockToggle');
+  const syncBadgeA = document.getElementById('syncBadgeA');
+  let syncTimer = null;
+
+  const homeA = window.PixelCityEngine.createEngine(document.getElementById('homeA'), {
+    time: state.time, minuteOfDay: state.minuteOfDay, weather: state.weather, holiday: state.holiday, moonPhase: 0.54, fps: 0
+  });
+  const homeB = window.PixelCityEngine.createEngine(document.getElementById('homeB'), {
+    time: state.time, minuteOfDay: state.minuteOfDay, weather: state.weather, holiday: state.holiday, moonPhase: 0.54, fps: 0
+  });
+
+  function fmtTime(min) {
+    return String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+  }
+
+  function flashSync() {
+    syncBadgeA.classList.add('show');
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncBadgeA.classList.remove('show'), 1200);
+  }
+
+  function applyState(didSync) {
+    const patch = { time: state.time, minuteOfDay: state.minuteOfDay, weather: state.weather, holiday: state.holiday, moonPhase: 0.54 };
+    homeA.setState({ ...patch, fps: unlocked ? 10 : 0 });
+    homeB.setState({ ...patch, fps: unlocked ? 10 : 0 });
+    renderDistantVista(distantA, { ...state, staticMode: true }, 0);
+    renderDistantVista(distantB, { ...state, staticMode: false }, tick);
+    if (didSync) flashSync();
+
+    const tStr = fmtTime(state.minuteOfDay);
+    const wStr = weatherTemp[state.weather] + ' · ' + state.weather.toUpperCase();
+    document.querySelectorAll('[data-time-label]').forEach(el => {
+      if (state.clock === 'stacked') {
+        const [hh, mm] = tStr.split(':');
+        el.innerHTML = '<span>' + hh + '</span><span>' + mm + '</span>';
+      } else el.textContent = tStr;
+    });
+    document.querySelectorAll('[data-weather-label]').forEach(el => el.textContent = wStr);
+    document.querySelectorAll('[data-home-weather]').forEach(el => {
+      el.textContent = state.holiday === 'christmas' ? weatherTemp[state.weather] + ' · MERRY XMAS' :
+        state.holiday === 'new_year' ? weatherTemp[state.weather] + ' · HAPPY NEW YEAR' : wStr;
+    });
+    document.querySelectorAll('[data-rain-tag]').forEach(el => {
+      el.textContent = state.weather === 'rain'
+        ? 'Zoom-in arrival · True 3-depth occluded rain'
+        : 'Zoom-in arrival · Live harbor city';
+    });
+    document.querySelectorAll('[data-clock-target]').forEach(el => {
+      el.classList.remove('style-sans', 'style-mono', 'style-stacked');
+      el.classList.add('style-' + state.clock);
+    });
+  }
+
+  function setUnlocked(next) {
+    unlocked = next;
+    phoneA.classList.toggle('unlocked', unlocked);
+    phoneB.classList.toggle('unlocked', unlocked);
+    homeA.setState({ fps: unlocked ? 10 : 0 });
+    homeB.setState({ fps: unlocked ? 10 : 0 });
+    unlockBtn.textContent = unlocked ? 'Lock Both Phones' : 'Simulate Fingerprint Unlock';
+    unlockBtn.classList.toggle('unlocked', unlocked);
+  }
+
+  unlockBtn.addEventListener('click', () => setUnlocked(!unlocked));
+  document.querySelectorAll('[data-fp-btn]').forEach(b => b.addEventListener('click', () => setUnlocked(true)));
+
+  function wireGroup(id, fn) {
+    const g = document.getElementById(id);
+    g.querySelectorAll('button.chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        g.querySelectorAll('button.chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        fn(btn);
+        applyState(true);
+      });
+    });
+  }
+  wireGroup('timeGroup', b => { state.time = b.dataset.time; state.minuteOfDay = Number(b.dataset.min); });
+  wireGroup('weatherGroup', b => { state.weather = b.dataset.weather; });
+  wireGroup('holidayGroup', b => { state.holiday = b.dataset.holiday; });
+  wireGroup('clockGroup', b => { state.clock = b.dataset.clock; });
+
+  applyState(false);
+  setInterval(() => {
+    tick++;
+    if (!unlocked) {
+      renderDistantVista(distantB, { ...state, staticMode: false }, tick);
+    }
+  }, 95);
+})();
+</script>
+</body>
+</html>

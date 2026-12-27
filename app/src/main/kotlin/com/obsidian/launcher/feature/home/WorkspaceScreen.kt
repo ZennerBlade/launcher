@@ -131,7 +131,7 @@ import android.widget.Toast
 import com.obsidian.launcher.core.data.HomePlacementResult
 import com.obsidian.launcher.core.model.WorkspacePage
 import com.obsidian.launcher.core.system.HomeRoleHelper
-import com.obsidian.launcher.core.system.ScreenLockAccessibilityService
+import com.obsidian.launcher.core.system.SystemActions
 import com.obsidian.launcher.core.widgets.LauncherWidgetHost
 import com.obsidian.launcher.core.widgets.LauncherWidgetHostView
 import com.obsidian.launcher.core.widgets.ScaledWidgetContainer
@@ -291,6 +291,7 @@ fun HomeWorkspaceScreen(
     sidebarWidgetPickerTrigger: Int = 0,
     onOpenDrawer: () -> Unit,
     onOpenSettings: () -> Unit,
+    onRequestDoubleTapLock: () -> Boolean = { false },
     onRequestAddWidget: (providerInfo: AppWidgetProviderInfo, pageId: Int, col: Int, row: Int) -> Unit,
     onActivatePlaceholderWidget: (widget: GridItem.WidgetItem, providerInfo: AppWidgetProviderInfo) -> Unit = { _, _ -> },
     onRequestConfigureWidget: (appWidgetId: Int) -> Unit,
@@ -1846,7 +1847,7 @@ fun HomeWorkspaceScreen(
                                 abortedHorizontal = true
                                 change.consume()
                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                ScreenLockAccessibilityService.expandNotificationShade(context)
+                                SystemActions.expandNotificationShade(context)
                             } else if (
                                 absDy > (if (drawerOpenNow) touchSlop * 0.5f else touchSlop * 1.10f) &&
                                 absDy > absDx * 1.15f &&
@@ -2215,8 +2216,10 @@ fun HomeWorkspaceScreen(
                         onEmptyDoubleTap = {
                             if (localOverlayActive || activeShelfDrag != null || activeShortcutDrag != null) return@WorkspaceGridPage
                             if (settings.doubleTapLock) {
-                                if (ScreenLockAccessibilityService.isServiceEnabled(context)) {
-                                    ScreenLockAccessibilityService.lockScreenNow()
+                                if (SystemActions.isColorOsOneKeyLockAvailable(context) || HomeRoleHelper.canWriteSettings(context)) {
+                                    if (!onRequestDoubleTapLock()) {
+                                        showAccessibilityGuide = true
+                                    }
                                 } else {
                                     showAccessibilityGuide = true
                                 }
@@ -3434,11 +3437,11 @@ fun HomeWorkspaceScreen(
             )
         }
 
-        // Accessibility Lock Guide Dialog (ColorOS 17)
+        // Biometric Sleep Lock Guide Dialog (Modify System Settings — UPI/banking safe)
         if (showAccessibilityGuide) {
             AccessibilityLockGuideDialog(
-                onOpenAccessibilitySettings = {
-                    HomeRoleHelper.openAccessibilitySettings(context)
+                onOpenWriteSettings = {
+                    HomeRoleHelper.openWriteSettings(context)
                 },
                 onDismiss = { showAccessibilityGuide = false }
             )

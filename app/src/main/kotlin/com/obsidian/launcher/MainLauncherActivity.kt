@@ -35,8 +35,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -77,6 +79,8 @@ import com.obsidian.launcher.core.data.HomePlacementResult
 import com.obsidian.launcher.core.model.AppEntry
 import com.obsidian.launcher.core.model.GridItem
 import com.obsidian.launcher.core.notifications.NotificationBadgeStore
+import com.obsidian.launcher.core.system.BiometricSleepLockController
+import com.obsidian.launcher.core.system.SystemActions
 import com.obsidian.launcher.ui.theme.pixelcity.LocalPixelCityMotion
 import com.obsidian.launcher.ui.theme.pixelcity.LocalPixelCityRuntimeState
 import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
@@ -170,7 +174,10 @@ class MainLauncherActivity : ComponentActivity() {
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> markLockedForReveal("ACTION_SCREEN_OFF")
+                Intent.ACTION_SCREEN_OFF -> {
+                    BiometricSleepLockController.restoreIfNeeded(this@MainLauncherActivity, this@MainLauncherActivity)
+                    markLockedForReveal("ACTION_SCREEN_OFF")
+                }
                 Intent.ACTION_SCREEN_ON -> {
                     val km = getSystemService(KeyguardManager::class.java)
                     if (km?.isKeyguardLocked == true) {
@@ -620,6 +627,18 @@ class MainLauncherActivity : ComponentActivity() {
                         animateDrawerTo(0f)
                         showSettings = true
                     },
+                    onRequestDoubleTapLock = {
+                        if (SystemActions.isColorOsOneKeyLockAvailable(this@MainLauncherActivity)) {
+                            markLockedForReveal("doubleTapColorOsLock")
+                            SystemActions.lockWithColorOsOneKey(this@MainLauncherActivity)
+                        } else {
+                            val started = BiometricSleepLockController.startSleepLock(this@MainLauncherActivity)
+                            if (started) {
+                                markLockedForReveal("doubleTapSleep")
+                            }
+                            started
+                        }
+                    },
                     onRequestAddWidget = { info, pageId, col, row ->
                         startAddWidgetFlow(info, pageId, col, row, settings.cols, settings.rows)
                     },
@@ -900,6 +919,24 @@ class MainLauncherActivity : ComponentActivity() {
                     )
                 }
                 }
+
+                val isSleeping by BiometricSleepLockController.isSleeping.collectAsState()
+                if (isSleeping) {
+                    BackHandler(enabled = true) {
+                        BiometricSleepLockController.restoreIfNeeded(this@MainLauncherActivity, this@MainLauncherActivity)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                // Absorb accidental brushes so the phone still sleeps; Back cancels explicitly.
+                            }
+                    )
+                }
             }
             }
         }
@@ -913,6 +950,7 @@ class MainLauncherActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        BiometricSleepLockController.restoreIfNeeded(this, this)
         NotificationBadgeStore.requestRebindIfEnabled(this)
         container.obsidianTodoBridge.refresh()
         tryTriggerUnlockReveal("onResume")

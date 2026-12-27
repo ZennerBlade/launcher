@@ -186,7 +186,7 @@ class PixelCityEngine {
     private enum class MoonPhase { MOON, SUN }
 
     private data class Cloud(val x: Float, val y: Int, val w: Int, val h: Int, val speed: Float)
-    private data class RainDrop(val x: Int, val y: Int, val spd: Int, val len: Int, val near: Boolean)
+    private data class RainDrop(val x: Int, val y: Int, val spd: Int, val len: Int, val depth: Int)
     private data class SnowFlake(val x: Float, val y: Float, val spd: Float, val phase: Float, val big: Boolean)
     private data class Bird(val x: Float, val y: Int, val spd: Float)
     private data class Tower(val x: Int, val w: Int, val top: Int, val kind: String, val isFg: Boolean)
@@ -241,13 +241,26 @@ class PixelCityEngine {
 
     init {
         val prng = Mulberry32(99173)
-        rainDrops = List(82) {
+        rainDrops = List(112) { i ->
+            val depth = when {
+                i < 40 -> 0 // far behind hero towers
+                i < 84 -> 1 // mid across towers/bridge/bay, behind foreground cliff/trees
+                else -> 2   // sparse near foreground streaks continuing full height
+            }
             RainDrop(
                 x = (prng.next() * W).toInt(),
-                y = (prng.next() * 234).toInt(),
-                spd = 6 + (prng.next() * 5).toInt(),
-                len = 5 + (prng.next() * 4).toInt(),
-                near = prng.next() < 0.45
+                y = (prng.next() * if (depth == 2) H else 234).toInt(),
+                spd = when (depth) {
+                    0 -> 3 + (prng.next() * 2).toInt()
+                    1 -> 5 + (prng.next() * 3).toInt()
+                    else -> 8 + (prng.next() * 4).toInt()
+                },
+                len = when (depth) {
+                    0 -> 3 + (prng.next() * 2).toInt()
+                    1 -> 5 + (prng.next() * 2).toInt()
+                    else -> 7 + (prng.next() * 3).toInt()
+                },
+                depth = depth
             )
         }
         snowFlakes = List(76) {
@@ -346,6 +359,9 @@ class PixelCityEngine {
         }
 
         drawClouds(outPixels, effWeather)
+        if (effWeather == PixelCityWeather.RAIN || effWeather == PixelCityWeather.STORM) {
+            drawRainTier(outPixels, tier = 0, isStorm = effWeather == PixelCityWeather.STORM)
+        }
         drawMonorail(outPixels)
         drawClockTowerHands(outPixels, minuteOfDay)
         drawHolidayMidground(outPixels, holiday, showSanta)
@@ -373,6 +389,109 @@ class PixelCityEngine {
     private fun drawPx(out: IntArray, x: Int, y: Int, color: Int) {
         if (x in 0 until W && y in 0 until H) {
             out[y * W + x] = color
+        }
+    }
+
+    private fun blendPx(out: IntArray, x: Int, y: Int, color: Int, alpha: Float) {
+        if (x !in 0 until W || y !in 0 until H) return
+        val idx = y * W + x
+        val dst = out[idx]
+        val inv = 1f - alpha
+        val r = (((color ushr 16) and 0xFF) * alpha + ((dst ushr 16) and 0xFF) * inv).toInt()
+        val g = (((color ushr 8) and 0xFF) * alpha + ((dst ushr 8) and 0xFF) * inv).toInt()
+        val b = ((color and 0xFF) * alpha + (dst and 0xFF) * inv).toInt()
+        out[idx] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    private fun drawRainTier(out: IntArray, tier: Int, isStorm: Boolean) {
+        val bright = frameClut[70]
+        val dim = frameClut[71]
+        val farCol = lerpArgb(frameClut[6], dim, 0.35f)        // muted horizon-slate mist
+        val midCol = lerpArgb(frameClut[14], dim, 0.65f)       // cool steel-silver
+        val midLitCol = lerpArgb(dim, frameClut[27], 0.48f)    // warm golden catch across lit windows
+        val wind = when (tier) {
+            0 -> 0.8f
+            1 -> 1.7f
+            else -> 3.1f
+        }
+        val maxY = when (tier) {
+            0 -> HORIZON_Y + 2
+            1 -> BAY_BOTTOM_Y
+            else -> H
+        }
+        for (i in rainDrops.indices) {
+            val d = rainDrops[i]
+            if (d.depth != tier) continue
+            // Distinct sparsity: soft far mist, medium mid plane, very sparse crisp near streaks
+            if (tier == 0 && !isStorm && (i % 3 == 2)) continue
+            if (tier == 1 && !isStorm && (i % 3 == 2)) continue
+            if (tier == 2 && (i % (if (isStorm) 2 else 3) != 0)) continue
+
+            val rx = (d.x - (tick * wind).toInt() + W * 8) % W
+            val ry = (d.y + tick * d.spd) % maxY
+            if (ry < 16) continue
+
+            val effLen = when (tier) {
+                0 -> d.len.coerceAtMost(3)
+                1 -> d.len.coerceAtMost(5)
+                else -> d.len
+            }
+            for (s in 0 until effLen) {
+                val px = rx + s
+                val py = ry - s
+                if (px !in 0 until W || py !in 0 until H) continue
+                val tTail = if (effLen <= 1) 0f else s.toFloat() / (effLen - 1)
+                val bufIdx = staticBuf[py * W + px].toInt() and 0xFF
+                when (tier) {
+                    0 -> {
+                        // Far plane: muted slate haze occluded behind hero skyline
+                        if (bufIdx > 17) continue
+                        blendPx(out, px, py, farCol, 0.22f - tTail * 0.12f)
+                    }
+                    1 -> {
+                        // Mid plane: cool steel-silver (warm catch over lit windows), behind cliff/trees
+                        if (bufIdx in 51..61) continue
+                        val col = if (bufIdx in 24..31) midLitCol else midCol
+                        blendPx(out, px, py, col, 0.42f - tTail * 0.24f)
+                    }
+                    else -> {
+                        // Near plane: crisp luminous silver-white head tapering into faint misty tail
+                        val lowerFade = if (py <= 240) 1f else (1f - (py - 240f) / 182f).coerceAtLeast(0.24f)
+                        val alpha = when (s) {
+                            0 -> 0.60f
+                            1 -> 0.36f
+                            else -> (0.30f * (1f - tTail)).coerceAtLeast(0.10f)
+                        } * lowerFade
+                        blendPx(out, px, py, if (s == 0) bright else dim, alpha)
+                    }
+                }
+            }
+
+            val rxClamped = rx.coerceIn(0, W - 1)
+            if (tier == 1) {
+                val roofY = roofMap[rxClamped]
+                if (roofY > 0 && ry in (roofY - 2)..(roofY + 2) && (isStorm || i % 2 == 0)) {
+                    blendPx(out, rxClamped - 1, roofY - 1, midCol, 0.50f)
+                    blendPx(out, rxClamped + 1, roofY - 1, midCol, 0.36f)
+                }
+                if (ry in (BRIDGE_Y - 2)..(BRIDGE_Y + 1) && (i % 2 == 0)) {
+                    blendPx(out, rxClamped - 1, BRIDGE_Y - 1, midCol, 0.46f)
+                    blendPx(out, rxClamped + 1, BRIDGE_Y - 1, midCol, 0.34f)
+                }
+                val bufAtDrop = staticBuf[ry.coerceIn(0, H - 1) * W + rxClamped].toInt() and 0xFF
+                if (ry in (HORIZON_Y + 4)..228 && bufAtDrop in 38..44 && (i % 2 == 0)) {
+                    blendPx(out, rxClamped - 2, ry, midCol, 0.42f)
+                    blendPx(out, rxClamped + 2, ry, midCol, 0.42f)
+                    blendPx(out, rxClamped, ry - 1, farCol, 0.30f)
+                }
+            } else if (tier == 2) {
+                val cy = cliffProfile[rxClamped]
+                if (ry in (cy - 3)..(cy + 2) && (i % 2 == 0)) {
+                    blendPx(out, rxClamped - 2, cy - 1, bright, 0.58f)
+                    blendPx(out, rxClamped + 2, cy - 1, bright, 0.58f)
+                    blendPx(out, rxClamped, cy - 2, dim, 0.36f)
+                }
+            }
         }
     }
 
@@ -928,24 +1047,11 @@ class PixelCityEngine {
             }
             PixelCityWeather.CLOUDY -> Unit
             PixelCityWeather.RAIN, PixelCityWeather.STORM -> {
-                val count = if (weather == PixelCityWeather.STORM) rainDrops.size else 56
+                val isStorm = weather == PixelCityWeather.STORM
                 val bright = frameClut[70]
                 val dim = frameClut[71]
-                for (i in 0 until count) {
-                    val d = rainDrops[i]
-                    val rx = ((d.x - (tick * 2.2f).toInt() + W * 6) % W)
-                    val ry = (d.y + tick * d.spd) % 232
-                    if (ry < 16) continue
-                    for (s in 0 until d.len) {
-                        drawPx(out, rx + s, ry - s, if (d.near && s < 2) bright else dim)
-                    }
-                    val cy = cliffProfile[rx.coerceIn(0, W - 1)]
-                    if (ry in (cy - 3)..(cy + 2) && (i % 2 == 0)) {
-                        drawPx(out, rx - 2, cy - 1, bright)
-                        drawPx(out, rx + 2, cy - 1, bright)
-                        drawPx(out, rx, cy - 2, dim)
-                    }
-                }
+                drawRainTier(out, tier = 1, isStorm = isStorm)
+                drawRainTier(out, tier = 2, isStorm = isStorm)
                 if (lightningFlash) {
                     var lx = 86
                     var ly = 18

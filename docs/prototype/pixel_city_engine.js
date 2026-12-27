@@ -597,14 +597,18 @@
     ];
 
     const prng = mulberry32(99173);
-    /* Two-depth slanted rain streaks (drawn STRICTLY ON TOP of buildings, bridge & trees!) */
-    const rainDrops = Array.from({ length: 82 }, () => ({
-      x: Math.floor(prng() * W),
-      y: Math.floor(prng() * 234),
-      spd: 6 + Math.floor(prng() * 5),
-      len: 5 + Math.floor(prng() * 4),
-      near: prng() < 0.45
-    }));
+    /* Three-depth atmospheric rain streaks (0 = far behind hero towers, 1 = mid behind cliff/trees, 2 = sparse near full-height) */
+    const rainDrops = Array.from({ length: 112 }, (_, i) => {
+      const depth = i < 40 ? 0 : (i < 84 ? 1 : 2);
+      return {
+        depth,
+        x: Math.floor(prng() * W),
+        y: Math.floor(prng() * (depth === 2 ? H : 234)),
+        spd: depth === 0 ? (3 + Math.floor(prng() * 2)) : (depth === 1 ? (5 + Math.floor(prng() * 3)) : (8 + Math.floor(prng() * 4))),
+        len: depth === 0 ? (3 + Math.floor(prng() * 2)) : (depth === 1 ? (5 + Math.floor(prng() * 2)) : (7 + Math.floor(prng() * 3))),
+        near: depth === 2
+      };
+    });
     const snowFlakes = Array.from({ length: 76 }, () => ({
       x: prng() * W,
       y: prng() * 234,
@@ -782,6 +786,99 @@
       drawPixel(mx + 32, my + 2, clut32[25]);
       drawPixel(mx + 33, my + 3, clut32[24]);
     }
+
+    const blendPixel = (x, y, abgr, alpha) => {
+      const ix = x | 0, iy = y | 0;
+      if (ix < 0 || ix >= W || iy < 0 || iy >= H) return;
+      const idx = iy * W + ix;
+      const dst = out32[idx];
+      const inv = 1 - alpha;
+      const r = ((abgr & 0xFF) * alpha + (dst & 0xFF) * inv) | 0;
+      const g = (((abgr >>> 8) & 0xFF) * alpha + ((dst >>> 8) & 0xFF) * inv) | 0;
+      const b = (((abgr >>> 16) & 0xFF) * alpha + ((dst >>> 16) & 0xFF) * inv) | 0;
+      out32[idx] = (255 << 24) | (b << 16) | (g << 8) | r;
+    };
+
+    const mixAbgr = (a, b, t) => {
+      const inv = 1 - t;
+      const r = ((a & 0xFF) * inv + (b & 0xFF) * t) | 0;
+      const g = (((a >>> 8) & 0xFF) * inv + ((b >>> 8) & 0xFF) * t) | 0;
+      const bl = (((a >>> 16) & 0xFF) * inv + ((b >>> 16) & 0xFF) * t) | 0;
+      return (255 << 24) | (bl << 16) | (g << 8) | r;
+    };
+
+    const drawRainTier = (clut32, tier, isStorm) => {
+      const bright = clut32[70], dim = clut32[71];
+      const farCol = mixAbgr(clut32[6], dim, 0.35);          // muted horizon-slate mist
+      const midCol = mixAbgr(clut32[14], dim, 0.65);         // cool steel-silver
+      const midLitCol = mixAbgr(dim, clut32[27], 0.48);      // warm golden catch across lit windows
+      const step = isStorm ? 1 : 2;
+      for (let i = 0; i < rainDrops.length; i++) {
+        const d = rainDrops[i];
+        if (d.depth !== tier) continue;
+        // Distinct sparsity: dense soft far mist, medium mid plane, very sparse crisp near streaks
+        if (tier === 0 && !isStorm && (i % 3 === 2)) continue;
+        if (tier === 1 && !isStorm && (i % 3 === 2)) continue;
+        if (tier === 2 && (i % (isStorm ? 2 : 3) !== 0)) continue;
+
+        const wind = tier === 0 ? 0.8 : (tier === 1 ? 1.7 : 3.1);
+        const rx = Math.floor((d.x - tick * wind + W * 8) % W);
+        const maxY = tier === 0 ? HORIZON + 2 : (tier === 1 ? BAY_BOTTOM_Y : H);
+        const ry = Math.floor((d.y + tick * d.spd) % maxY);
+        if (ry < 16) continue;
+
+        const effLen = tier === 0 ? Math.min(d.len, 3) : (tier === 1 ? Math.min(d.len, 5) : d.len);
+        for (let s = 0; s < effLen; s++) {
+          const px = rx + s;
+          const py = ry - s;
+          if (px < 0 || px >= W || py < 0 || py >= H) continue;
+          const tTail = effLen <= 1 ? 0 : s / (effLen - 1);
+          const bufIdx = staticBuf[py * W + px];
+          if (tier === 0) {
+            // Far plane: muted slate haze strictly occluded behind hero skyline
+            if (bufIdx > 17) continue;
+            blendPixel(px, py, farCol, 0.22 - tTail * 0.12);
+          } else if (tier === 1) {
+            // Mid plane: cool steel-silver across towers/bridge/bay (warm tint over lit windows), behind cliff/trees
+            if (bufIdx >= 51 && bufIdx <= 61) continue;
+            const col = (bufIdx >= 24 && bufIdx <= 31) ? midLitCol : midCol;
+            blendPixel(px, py, col, 0.42 - tTail * 0.24);
+          } else {
+            // Near plane: crisp luminous silver-white head tapering quickly into faint misty tail
+            const lowerFade = py <= 240 ? 1 : Math.max(0.24, 1 - (py - 240) / 182);
+            const alpha = (s === 0 ? 0.60 : (s === 1 ? 0.36 : Math.max(0.10, 0.30 * (1 - tTail)))) * lowerFade;
+            const col = s === 0 ? bright : dim;
+            blendPixel(px, py, col, alpha);
+          }
+        }
+
+        // Environmental surface splashes matched to each depth tier
+        const rxClamped = Math.max(0, Math.min(W - 1, rx));
+        if (tier === 1) {
+          const roofY = ROOF_MAP[rxClamped];
+          if (roofY > 0 && ry >= roofY - 2 && ry <= roofY + 2 && (i % step === 0)) {
+            blendPixel(rxClamped - 1, roofY - 1, midCol, 0.50);
+            blendPixel(rxClamped + 1, roofY - 1, midCol, 0.36);
+          }
+          if (ry >= BRIDGE_Y - 2 && ry <= BRIDGE_Y + 1 && (i % 2 === 0)) {
+            blendPixel(rxClamped - 1, BRIDGE_Y - 1, midCol, 0.46);
+            blendPixel(rxClamped + 1, BRIDGE_Y - 1, midCol, 0.34);
+          }
+          if (ry >= HORIZON + 4 && ry <= 228 && staticBuf[ry * W + rxClamped] >= 38 && staticBuf[ry * W + rxClamped] <= 44 && (i % 2 === 0)) {
+            blendPixel(rxClamped - 2, ry, midCol, 0.42);
+            blendPixel(rxClamped + 2, ry, midCol, 0.42);
+            blendPixel(rxClamped, ry - 1, farCol, 0.30);
+          }
+        } else if (tier === 2) {
+          const cy = CLIFF_PROFILE[rxClamped];
+          if (ry >= cy - 3 && ry <= cy + 2 && (i % 2 === 0)) {
+            blendPixel(rxClamped - 2, cy - 1, bright, 0.58);
+            blendPixel(rxClamped + 2, cy - 1, bright, 0.58);
+            blendPixel(rxClamped, cy - 2, dim, 0.36);
+          }
+        }
+      }
+    };
 
     const drawSkyPixel = (x, y, abgr) => {
       const ix = x | 0, iy = y | 0;
@@ -1027,25 +1124,9 @@
       }
 
       if (state.weather === 'rain' || state.weather === 'storm') {
-        const count = state.weather === 'storm' ? rainDrops.length : 56;
-        const bright = clut32[70], dim = clut32[71];
-        for (let i = 0; i < count; i++) {
-          const d = rainDrops[i];
-          const rx = Math.floor((d.x - tick * 2.2 + W * 6) % W);
-          const ry = Math.floor((d.y + tick * d.spd) % 232);
-          if (ry < 16) continue;
-          // Crisp slanted rain streak rendered strictly ON TOP of buildings/trees/bay
-          for (let s = 0; s < d.len; s++) {
-            drawPixel(rx + s, ry - s, (d.near && s < 2) ? bright : dim);
-          }
-          // Splash ripples right along cliff edge & rooftops
-          const cy = CLIFF_PROFILE[rx];
-          if (ry >= cy - 3 && ry <= cy + 2 && (i % 2 === 0)) {
-            drawPixel(rx - 2, cy - 1, bright);
-            drawPixel(rx + 2, cy - 1, bright);
-            drawPixel(rx, cy - 2, dim);
-          }
-        }
+        const isStorm = state.weather === 'storm';
+        drawRainTier(clut32, 1, isStorm);
+        drawRainTier(clut32, 2, isStorm);
         if (lightningFlash) {
           let lx = 86;
           for (let ly = 18; ly < 156; ly += 2) {
@@ -1181,6 +1262,9 @@
       }
 
       drawClouds(clut32);
+      if (state.weather === 'rain' || state.weather === 'storm') {
+        drawRainTier(clut32, 0, state.weather === 'storm');
+      }
       drawMonorail(clut32);
       drawClockTowerHands(clut32, state.minuteOfDay);
       drawHolidayMidground();

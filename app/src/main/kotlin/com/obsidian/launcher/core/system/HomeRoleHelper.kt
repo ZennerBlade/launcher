@@ -9,8 +9,8 @@ import android.os.PowerManager
 import android.provider.Settings
 
 /**
- * Helpers for checking and requesting default Home role, Accessibility settings,
- * and battery optimization exemptions.
+ * Helpers for checking and requesting default Home role, Modify System Settings (sleep lock),
+ * and battery optimization exemptions. Zero Accessibility Service permissions used.
  */
 object HomeRoleHelper {
 
@@ -35,11 +35,15 @@ object HomeRoleHelper {
         return Intent(Settings.ACTION_HOME_SETTINGS)
     }
 
-    fun openAccessibilitySettings(context: Context): Boolean {
+    fun canWriteSettings(context: Context): Boolean = Settings.System.canWrite(context)
+
+    fun openWriteSettings(context: Context): Boolean {
         return runCatching {
             context.startActivity(
-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                Intent(
+                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
             true
         }.getOrDefault(false)

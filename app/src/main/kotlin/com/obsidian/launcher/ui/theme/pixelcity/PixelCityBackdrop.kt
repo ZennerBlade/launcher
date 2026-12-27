@@ -21,7 +21,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.FilterQuality
+import com.obsidian.launcher.ui.theme.easeOutCubic
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -184,14 +186,34 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
         // Anchor bottom flush so cliff rim + basalt dock zone stay aligned across aspect ratios.
         val dstY = (size.height - dstH).roundToInt()
 
-        drawImage(
-            image = imageBitmap,
-            srcOffset = IntOffset.Zero,
-            srcSize = IntSize(PixelCityEngine.W, PixelCityEngine.H),
-            dstOffset = IntOffset(dstX, dstY),
-            dstSize = IntSize(dstW, dstH),
-            filterQuality = FilterQuality.None
-        )
+        val wakeRaw = pixelMotion?.unlockWakeProgress?.floatValue ?: 1f
+        if (wakeRaw < 0.999f) {
+            val zoomP = easeOutCubic((wakeRaw / 0.62f).coerceIn(0f, 1f))
+            val zoomScale = 0.86f + 0.14f * zoomP
+            scale(
+                scaleX = zoomScale,
+                scaleY = zoomScale,
+                pivot = Offset(size.width * 0.5f, size.height * 0.48f)
+            ) {
+                drawImage(
+                    image = imageBitmap,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(PixelCityEngine.W, PixelCityEngine.H),
+                    dstOffset = IntOffset(dstX, dstY),
+                    dstSize = IntSize(dstW, dstH),
+                    filterQuality = FilterQuality.None
+                )
+            }
+        } else {
+            drawImage(
+                image = imageBitmap,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(PixelCityEngine.W, PixelCityEngine.H),
+                dstOffset = IntOffset(dstX, dstY),
+                dstSize = IntSize(dstW, dstH),
+                filterQuality = FilterQuality.None
+            )
+        }
 
         // Smooth dusk atmospheric veil over the upper skyline on shelf-heavy Pages 1 & 2.
         val dim = runtime.upperSkyDimAlpha.coerceIn(0f, 1f)
@@ -206,7 +228,6 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
 
         // City Lights Wake-Up: 4x4 ordered Bayer dither materialize + warm golden horizon surge.
         // Universal contract: `1f` = IDLE rest (0 work), `0f` = ARMED Frame 0 full night veil, `0f->1f` = PLAYING.
-        val wakeRaw = pixelMotion?.unlockWakeProgress?.floatValue ?: 1f
         if (wakeRaw < 0.999f) {
             if (wakeRaw < 0.48f) {
                 val dp = (wakeRaw / 0.48f).coerceIn(0f, 1f)

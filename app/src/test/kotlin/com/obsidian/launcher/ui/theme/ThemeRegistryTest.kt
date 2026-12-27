@@ -9,6 +9,7 @@ import com.obsidian.launcher.ui.theme.pixelcity.Nocturne8BitTheme
 import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityAtmosphereStore
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityChrome
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityDistantEngine
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityEngine
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityHoliday
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityIconCatalog
@@ -385,5 +386,44 @@ class ThemeRegistryTest {
         assertEquals("65\" OLED", decodeHtmlEntities("65&quot; OLED"))
         assertEquals("A & B <C> 'D'", decodeHtmlEntities("A &amp; B &lt;C&gt; &#39;D&#39;"))
         assertEquals("Room \"1\"", decodeHtmlEntities("Room &#34;1&#34;"))
+    }
+
+    @Test
+    fun pixelCityDistantEngineRendersAllTimesAndWeathersSafely() {
+        val engine = PixelCityDistantEngine()
+        val pixels = IntArray(PixelCityDistantEngine.W * PixelCityDistantEngine.H)
+        val times = listOf(
+            PixelCityTimeOfDay.NIGHT,
+            PixelCityTimeOfDay.MIDNIGHT,
+            PixelCityTimeOfDay.DAWN,
+            PixelCityTimeOfDay.DAY,
+            PixelCityTimeOfDay.SUNSET
+        )
+        val weathers = listOf(
+            PixelCityWeather.CLEAR,
+            PixelCityWeather.CLOUDY,
+            PixelCityWeather.RAIN,
+            PixelCityWeather.STORM,
+            PixelCityWeather.SNOW
+        )
+        for (time in times) {
+            for (weather in weathers) {
+                engine.renderFrame(
+                    out = pixels,
+                    time = time,
+                    weather = weather,
+                    holiday = PixelCityHoliday.NEW_YEAR,
+                    moonPhase = 0.5f,
+                    southernHemisphere = false
+                )
+                engine.advanceTick()
+                // Upper sky pixel vs bottom obsidian pixel should remain distinct across all states
+                val topPixel = pixels[10 * PixelCityDistantEngine.W + 90]
+                val bottomPixel = pixels[(PixelCityDistantEngine.H - 10) * PixelCityDistantEngine.W + 90]
+                assertTrue((topPixel ushr 24) == 0xFF)
+                assertTrue((bottomPixel ushr 24) == 0xFF)
+                assertTrue(topPixel != bottomPixel)
+            }
+        }
     }
 }

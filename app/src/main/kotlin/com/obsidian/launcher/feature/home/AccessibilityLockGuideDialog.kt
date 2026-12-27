@@ -26,12 +26,12 @@ import com.obsidian.launcher.ui.glass.GlassColors
 import com.obsidian.launcher.ui.glass.GlassPopupCard
 
 /**
- * Concise glassy modal explaining how to enable the zero-CPU Accessibility Screen Lock service
- * when the user double-taps empty space before granting permission.
+ * Concise glassy modal explaining how to allow Modify System Settings for banking-safe,
+ * biometric-preserving double-tap sleep lock (zero Accessibility Service).
  */
 @Composable
 fun AccessibilityLockGuideDialog(
-    onOpenAccessibilitySettings: () -> Unit,
+    onOpenWriteSettings: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -64,13 +64,13 @@ fun AccessibilityLockGuideDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Enable Double-Tap to Lock",
+                    text = "Enable Biometric Sleep Lock",
                     color = GlassColors.TextPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "To lock the display without disabling fingerprint or face unlock on ColorOS 17, enable Obsidian Screen Lock in Accessibility Settings. On ColorOS, if restricted, open App Info > Allow Restricted Settings first.",
+                    text = "Uses Android's Modify System Settings to turn the AMOLED screen pitch-black and sleep with fingerprint unlock intact — zero Accessibility Service, 100% safe for Google Pay and banking apps.",
                     color = GlassColors.TextSecondary,
                     fontSize = 13.5.sp,
                     lineHeight = 19.sp
@@ -83,10 +83,10 @@ fun AccessibilityLockGuideDialog(
                     ObsidianPillChip(label = "Later", onClick = onDismiss)
                     Spacer(modifier = Modifier.width(10.dp))
                     ObsidianPillChip(
-                        label = "Open Accessibility",
+                        label = "Open Settings",
                         accent = true,
                         onClick = {
-                            onOpenAccessibilitySettings()
+                            onOpenWriteSettings()
                             onDismiss()
                         }
                     )
