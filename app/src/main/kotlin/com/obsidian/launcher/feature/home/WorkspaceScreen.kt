@@ -149,11 +149,11 @@ import com.obsidian.launcher.feature.todo.widgets.ThemedHomeTasksCard
 import com.obsidian.launcher.ui.theme.pixelcity.LocalPixelCityMotion
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityAtAGlanceHud
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityQuestLogPlaque
-import com.obsidian.launcher.ui.theme.pixelcity.PixelCitySkyBlimpFleet
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTodoMode
 import com.obsidian.launcher.ui.theme.pixelcity.PixelMosaicEffectCache
 import com.obsidian.launcher.ui.theme.pixelcity.samplePixelCityWake
 import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassMotion
+import com.obsidian.launcher.feature.shelves.MAX_SHELF_VISUAL_ROWS_PER_PAGE
 import com.obsidian.launcher.feature.shelves.ShelfEditorMode
 import com.obsidian.launcher.feature.shelves.StaticShelvesHomePage
 import com.obsidian.launcher.feature.shelves.partitionShelvesByMaxRows
@@ -317,13 +317,13 @@ fun HomeWorkspaceScreen(
     val allApps by appsRepository.allApps.collectAsState()
     val settings by settingsRepository.settings.collectAsState()
     val todoState by (obsidianTodoBridge?.state?.collectAsState() ?: remember { mutableStateOf(ObsidianTodoUiState()) })
-    var pendingDeflateTaskId by remember { mutableStateOf<String?>(null) }
+    val pixelMotion = LocalPixelCityMotion.current
 
     val itemsById = remember(items) { items.associateBy { it.id } }
     val shelfItemIds = remember(shelves) { shelves.flatMapTo(HashSet()) { it.itemIds } }
     val page0Shelves = remember(shelves) { shelves.filter { it.pageId == 0 } }
     val nonHomeShelfPages = remember(shelves, itemsById) {
-        partitionShelvesByMaxRows(shelves.filter { it.pageId != 0 }, itemsById, maxRowsPerPage = 6)
+        partitionShelvesByMaxRows(shelves.filter { it.pageId != 0 }, itemsById, maxRowsPerPage = MAX_SHELF_VISUAL_ROWS_PER_PAGE)
     }
     val currentPage0Shelves by rememberUpdatedState(page0Shelves)
     val currentNonHomeShelfPages by rememberUpdatedState(nonHomeShelfPages)
@@ -331,21 +331,23 @@ fun HomeWorkspaceScreen(
     val orderedPages = remember(pagesState) {
         pagesState.filter { it.pageId != -1 }.ifEmpty { listOf(WorkspacePage(0)) }
     }
+    var visualPages by remember { mutableStateOf(orderedPages) }
+    var isAnimatingPageExit by remember { mutableStateOf(false) }
     val allAppsByKey = remember(allApps) {
         allApps.associateBy { it.key }
     }
 
-    val defaultHomeIndex = remember(orderedPages, settings.defaultHomePageId) {
-        orderedPages.indexOfFirst { it.pageId == settings.defaultHomePageId }.coerceAtLeast(0)
+    val defaultHomeIndex = remember(visualPages, settings.defaultHomePageId) {
+        visualPages.indexOfFirst { it.pageId == settings.defaultHomePageId }.coerceAtLeast(0)
     }
 
     val pagerState = rememberPagerState(
         initialPage = defaultHomeIndex,
-        pageCount = { orderedPages.size }
+        pageCount = { visualPages.size }
     )
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    val currentOrderedPages by rememberUpdatedState(orderedPages)
+    val currentOrderedPages by rememberUpdatedState(visualPages)
 
     // Guard against Choreographer pause / cancelled fling leaving pager halfway between pages on lock/unlock
     DisposableEffect(lifecycleOwner, pagerState) {
@@ -391,8 +393,9 @@ fun HomeWorkspaceScreen(
     var activeLogicalPageId by remember { mutableIntStateOf(settings.defaultHomePageId) }
 
     LaunchedEffect(pagerState.currentPage) {
-        val current = orderedPages.getOrNull(pagerState.currentPage)?.pageId
-        if (current != null) {
+        if (isAnimatingPageExit) return@LaunchedEffect
+        val current = visualPages.getOrNull(pagerState.currentPage)?.pageId
+        if (current != null && orderedPages.any { it.pageId == current }) {
             activeLogicalPageId = current
             onCurrentPageChanged(current)
         }
@@ -410,18 +413,57 @@ fun HomeWorkspaceScreen(
     }
 
     LaunchedEffect(orderedPages) {
-        val currentAtPager = orderedPages.getOrNull(pagerState.currentPage)?.pageId
-        if (currentAtPager != activeLogicalPageId) {
-            val targetIdx = orderedPages.indexOfFirst { it.pageId == activeLogicalPageId }
-            if (targetIdx >= 0) {
-                pagerState.scrollToPage(targetIdx)
-            } else {
-                val fallbackIdx = orderedPages.indexOfFirst { it.pageId == settings.defaultHomePageId }
+        val previousPages = visualPages
+        val targetIdxInOrdered = orderedPages.indexOfFirst { it.pageId == activeLogicalPageId }
+        if (targetIdxInOrdered >= 0) {
+            visualPages = orderedPages
+            if (pagerState.currentPage != targetIdxInOrdered) {
+                pagerState.scrollToPage(targetIdxInOrdered)
+            }
+        } else {
+            val oldIdx = previousPages.indexOfFirst { it.pageId == activeLogicalPageId }
+                .takeIf { it >= 0 }
+                ?: pagerState.currentPage.coerceIn(0, previousPages.lastIndex.coerceAtLeast(0))
+            val survivingIds = orderedPages.map { it.pageId }.toSet()
+            var adjacentPage: WorkspacePage? = null
+            for (i in (oldIdx - 1) downTo 0) {
+                val candidate = previousPages[i]
+                if (candidate.pageId in survivingIds) {
+                    adjacentPage = candidate
+                    break
+                }
+            }
+            if (adjacentPage == null) {
+                for (i in (oldIdx + 1) until previousPages.size) {
+                    val candidate = previousPages[i]
+                    if (candidate.pageId in survivingIds) {
+                        adjacentPage = candidate
+                        break
+                    }
+                }
+            }
+            val resolvedAdjacent = adjacentPage
+                ?: orderedPages.firstOrNull { it.pageId == settings.defaultHomePageId }
+                ?: orderedPages.first()
+            val adjacentIdxInPrev = previousPages.indexOfFirst { it.pageId == resolvedAdjacent.pageId }
+            try {
+                isAnimatingPageExit = true
+                if (adjacentIdxInPrev >= 0 && pagerState.currentPage != adjacentIdxInPrev) {
+                    pagerState.animateScrollToPage(
+                        adjacentIdxInPrev,
+                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
+                    )
+                }
+                activeLogicalPageId = resolvedAdjacent.pageId
+                onCurrentPageChanged(resolvedAdjacent.pageId)
+                visualPages = orderedPages
+                val finalIdx = orderedPages.indexOfFirst { it.pageId == resolvedAdjacent.pageId }
                     .coerceAtLeast(0)
-                pagerState.scrollToPage(fallbackIdx)
-                val fallbackId = orderedPages.getOrNull(fallbackIdx)?.pageId ?: settings.defaultHomePageId
-                activeLogicalPageId = fallbackId
-                onCurrentPageChanged(fallbackId)
+                if (pagerState.currentPage != finalIdx || abs(pagerState.currentPageOffsetFraction) > 0.001f) {
+                    pagerState.scrollToPage(finalIdx)
+                }
+            } finally {
+                isAnimatingPageExit = false
             }
         }
     }
@@ -434,7 +476,7 @@ fun HomeWorkspaceScreen(
     var showPageOverview by remember { mutableStateOf(false) }
     var showWidgetPicker by remember { mutableStateOf(false) }
     var widgetPickerTargetPageId by remember { mutableIntStateOf(0) }
-    var showAccessibilityGuide by remember { mutableStateOf(false) }
+    var showSleepLockGuide by remember { mutableStateOf(false) }
 
     LaunchedEffect(sidebarWidgetPickerTrigger) {
         if (sidebarWidgetPickerTrigger > 0) {
@@ -473,7 +515,7 @@ fun HomeWorkspaceScreen(
             activeResizeWidgetId = null
             showPageOverview = false
             showWidgetPicker = false
-            showAccessibilityGuide = false
+            showSleepLockGuide = false
             val targetIdx = orderedPages.indexOfFirst { it.pageId == settings.defaultHomePageId }.coerceAtLeast(0)
             if (pagerState.currentPage != targetIdx || abs(pagerState.currentPageOffsetFraction) > 0.001f) {
                 pagerState.animateScrollToPage(targetIdx)
@@ -503,12 +545,12 @@ fun HomeWorkspaceScreen(
 
     val blockingModalOverlayActive = showPageOverview ||
         showWidgetPicker ||
-        showAccessibilityGuide ||
+        showSleepLockGuide ||
         (openFolder != null && activeShortcutDrag == null && activeFolderOutDrag == null)
 
     val localOverlayActive = blockingModalOverlayActive || (activeContextMenu != null && activeShortcutDrag == null)
 
-    val fullBlurOverlayActive = showPageOverview || showWidgetPicker || showAccessibilityGuide
+    val fullBlurOverlayActive = showPageOverview || showWidgetPicker || showSleepLockGuide
     val localBlurProgressState = animateFloatAsState(
         targetValue = if (fullBlurOverlayActive) 1f else 0f,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
@@ -590,7 +632,7 @@ fun HomeWorkspaceScreen(
 
     fun settlePagerIfOffset() {
         if (abs(pagerState.currentPageOffsetFraction) > 0.005f) {
-            val snapPage = pagerState.currentPage.coerceIn(0, orderedPages.lastIndex)
+            val snapPage = pagerState.currentPage.coerceIn(0, visualPages.lastIndex)
             scope.launch { pagerState.animateScrollToPage(snapPage) }
         }
     }
@@ -722,12 +764,12 @@ fun HomeWorkspaceScreen(
         edgeFlipDir = if (!overRemove && !overDock && rootBounds != Rect.Zero) {
             when {
                 pointerRoot.x <= rootBounds.left + edgeZonePx && pagerState.currentPage > 0 -> -1
-                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < orderedPages.lastIndex -> 1
+                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < visualPages.lastIndex -> 1
                 else -> 0
             }
         } else 0
 
-        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: 0
+        val curPageId = visualPages.getOrNull(pagerState.currentPage)?.pageId ?: 0
         val currentPageShelfIds = when {
             curPageId == 0 -> currentPage0Shelves.map { it.id }.toSet()
             curPageId >= 1 -> currentNonHomeShelfPages.getOrNull(curPageId - 1)?.map { it.id }?.toSet().orEmpty()
@@ -878,7 +920,7 @@ fun HomeWorkspaceScreen(
             workspaceRepository.moveShelfItem(drag.item.id, targetShelfId, drag.targetIndex)
             return
         }
-        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: return
+        val curPageId = visualPages.getOrNull(pagerState.currentPage)?.pageId ?: return
         if (drag.hoverCol >= 0 && drag.hoverRow >= 0) {
             workspaceRepository.ejectShelfItemToGrid(drag.item.id, curPageId, drag.hoverCol, drag.hoverRow)
         }
@@ -914,12 +956,12 @@ fun HomeWorkspaceScreen(
         edgeFlipDir = if (!overDock && rootBounds != Rect.Zero) {
             when {
                 pointerRoot.x <= rootBounds.left + edgeZonePx && pagerState.currentPage > 0 -> -1
-                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < orderedPages.lastIndex -> 1
+                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < visualPages.lastIndex -> 1
                 else -> 0
             }
         } else 0
 
-        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: 0
+        val curPageId = visualPages.getOrNull(pagerState.currentPage)?.pageId ?: 0
         val currentPageShelfIds = when {
             curPageId == 0 -> currentPage0Shelves.map { it.id }.toSet()
             curPageId >= 1 -> currentNonHomeShelfPages.getOrNull(curPageId - 1)?.map { it.id }?.toSet().orEmpty()
@@ -1041,7 +1083,7 @@ fun HomeWorkspaceScreen(
             return
         }
         val sc = drag.shortcut
-        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
+        val curPageId = visualPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
         scope.launch {
             when {
                 drag.hoverDockSlot != null -> {
@@ -1172,12 +1214,12 @@ fun HomeWorkspaceScreen(
         edgeFlipDir = if (!overRemove && !overDock && rootBounds != Rect.Zero) {
             when {
                 pointerRoot.x <= rootBounds.left + edgeZonePx && pagerState.currentPage > 0 -> -1
-                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < orderedPages.lastIndex -> 1
+                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < visualPages.lastIndex -> 1
                 else -> 0
             }
         } else 0
 
-        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
+        val curPageId = visualPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
         val currentPageShelfIds = when {
             curPageId == 0 -> currentPage0Shelves.map { it.id }.toSet()
             curPageId >= 1 -> currentNonHomeShelfPages.getOrNull(curPageId - 1)?.map { it.id }?.toSet().orEmpty()
@@ -1300,7 +1342,7 @@ fun HomeWorkspaceScreen(
         edgeFlipDir = 0
         removePillBoundsHolder.rect = Rect.Zero
         settlePagerIfOffset()
-        val currentPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: return
+        val currentPageId = visualPages.getOrNull(pagerState.currentPage)?.pageId ?: return
         when {
             drag.isHoveringRemove -> {
                 workspaceRepository.removeAppFromFolder(drag.sourceFolderId, drag.entry)
@@ -1399,12 +1441,12 @@ fun HomeWorkspaceScreen(
         edgeFlipDir = if (!overRemove && !overDock && rootBounds != Rect.Zero) {
             when {
                 pointerRoot.x <= rootBounds.left + edgeZonePx && pagerState.currentPage > 0 -> -1
-                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < orderedPages.lastIndex -> 1
+                pointerRoot.x >= rootBounds.right - edgeZonePx && pagerState.currentPage < visualPages.lastIndex -> 1
                 else -> 0
             }
         } else 0
 
-        val curPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
+        val curPageId = visualPages.getOrNull(pagerState.currentPage)?.pageId ?: settings.defaultHomePageId
         val currentPageShelfIds = when {
             curPageId == 0 -> currentPage0Shelves.map { it.id }.toSet()
             curPageId >= 1 -> currentNonHomeShelfPages.getOrNull(curPageId - 1)?.map { it.id }?.toSet().orEmpty()
@@ -1536,7 +1578,7 @@ fun HomeWorkspaceScreen(
         edgeFlipDir = 0
         removePillBoundsHolder.rect = Rect.Zero
         settlePagerIfOffset()
-        val currentPageId = orderedPages.getOrNull(pagerState.currentPage)?.pageId ?: return
+        val currentPageId = visualPages.getOrNull(pagerState.currentPage)?.pageId ?: return
         val payload = drag.payload
 
         if (drag.isHoveringRemove) {
@@ -1753,7 +1795,7 @@ fun HomeWorkspaceScreen(
             if (activeHomeDrag == null && activeShelfDrag == null && activeShortcutDrag == null && activeFolderOutDrag == null) {
                 break
             }
-            val targetPage = (pagerState.currentPage + dir).coerceIn(0, orderedPages.lastIndex)
+            val targetPage = (pagerState.currentPage + dir).coerceIn(0, visualPages.lastIndex)
             if (targetPage == pagerState.currentPage) break
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             // Launch on outer scope so pulling away from the edge mid-scroll never freezes the pager halfway
@@ -1973,8 +2015,8 @@ fun HomeWorkspaceScreen(
             // Static Non-Scrolling Horizontal Home Pages (0, 1, 2...)
             HorizontalPager(
                 state = pagerState,
-                key = { idx -> orderedPages[idx].pageId },
-                beyondViewportPageCount = orderedPages.size.coerceIn(2, 8),
+                key = { idx -> visualPages[idx].pageId },
+                beyondViewportPageCount = visualPages.size.coerceIn(2, 8),
                 overscrollEffect = null,
                 userScrollEnabled = activeResizeWidgetId == null && activeHomeDrag == null && activeShelfDrag == null && activeShortcutDrag == null && activeFolderOutDrag == null && !localOverlayActive,
                 modifier = Modifier
@@ -1983,7 +2025,7 @@ fun HomeWorkspaceScreen(
                     .nestedScroll(sidebarNestedScroll)
                     .padding(top = 8.dp)
             ) { pageIndex ->
-                val page = orderedPages[pageIndex]
+                val page = visualPages[pageIndex]
                 val isCurrentPage = pagerState.currentPage == pageIndex
                 val pageTransitionStyle = activeTheme.motion.pageTransitionStyle
                 val unlockRevealStyle = activeTheme.motion.unlockRevealStyle
@@ -2213,15 +2255,31 @@ fun HomeWorkspaceScreen(
                             if (widget.appWidgetId > 0) onDeleteAppWidgetId(widget.appWidgetId)
                         },
                         onDoneResizeWidget = { activeResizeWidgetId = null },
+                        onEmptyTap = { localOffset ->
+                            val pixelTodoMode = PixelCityTodoMode.fromId(settings.themePixelTodoMode)
+                            if (activeTheme.surfaces.usePixelChrome &&
+                                pixelTodoMode.showBlimps &&
+                                !localOverlayActive &&
+                                !showPageOverview
+                            ) {
+                                val rootPos = activePageGridBoundsHolder.rect.topLeft + localOffset
+                                val hitTask = pixelMotion?.hitTestBlimp?.invoke(rootPos)
+                                if (hitTask != null) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    pixelMotion.requestBlimpDeflate(hitTask.id)
+                                    obsidianTodoBridge?.toggleTask(hitTask.id)
+                                }
+                            }
+                        },
                         onEmptyDoubleTap = {
                             if (localOverlayActive || activeShelfDrag != null || activeShortcutDrag != null) return@WorkspaceGridPage
                             if (settings.doubleTapLock) {
                                 if (SystemActions.isColorOsOneKeyLockAvailable(context) || HomeRoleHelper.canWriteSettings(context)) {
                                     if (!onRequestDoubleTapLock()) {
-                                        showAccessibilityGuide = true
+                                        showSleepLockGuide = true
                                     }
                                 } else {
-                                    showAccessibilityGuide = true
+                                    showSleepLockGuide = true
                                 }
                             }
                         },
@@ -2233,19 +2291,6 @@ fun HomeWorkspaceScreen(
                     )
 
                     val pixelTodoMode = PixelCityTodoMode.fromId(settings.themePixelTodoMode)
-                    if (activeTheme.surfaces.usePixelChrome && page.pageId == settings.defaultHomePageId && pixelTodoMode.showBlimps) {
-                        PixelCitySkyBlimpFleet(
-                            tasks = todoState.tasks,
-                            externalDeflateTaskId = pendingDeflateTaskId,
-                            onExternalDeflateConsumed = { pendingDeflateTaskId = null },
-                            isPaused = localOverlayActive || pagerState.currentPage != pageIndex || showPageOverview,
-                            onPopTask = { task -> obsidianTodoBridge?.toggleTask(task.id) },
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 112.dp)
-                                .height(168.dp)
-                        )
-                    }
 
                     if (hasDynamicShelves || hasHomeShelves) {
                         val shelvesComposable: @Composable (Modifier) -> Unit = { sMod ->
@@ -2259,13 +2304,13 @@ fun HomeWorkspaceScreen(
                                 unreadCounts = unreadCounts,
                                 activeHiddenItemId = draggedHomeItemId,
                                 columns = 5,
-                                cardSpacingDp = if (hasDynamicShelves) 7.dp else 9.dp,
+                                cardSpacingDp = if (hasDynamicShelves) 6.dp else 9.dp,
                                 iconSlotBaseDp = if (hasDynamicShelves) 44.dp else 46.dp,
                                 labelFontSize = if (hasDynamicShelves) 10.5f else 10.8f,
-                                cardBottomPadding = if (hasDynamicShelves) 8.dp else 9.dp,
-                                cardTopPadding = if (hasDynamicShelves) 7.dp else 10.dp,
-                                headerHeightDp = if (hasDynamicShelves) 18.dp else 19.dp,
-                                headerGapDp = if (hasDynamicShelves) 3.dp else 6.dp,
+                                cardBottomPadding = if (hasDynamicShelves) 5.dp else 6.dp,
+                                cardTopPadding = if (hasDynamicShelves) 6.dp else 9.dp,
+                                headerHeightDp = 0.dp,
+                                headerGapDp = 0.dp,
                                 pageOffsetProvider = {
                                     if (pageTransitionStyle == PageTransitionStyle.PIXEL_SLIDE && !curAnyDragActive) {
                                         ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
@@ -2364,22 +2409,24 @@ fun HomeWorkspaceScreen(
                                             todoState = todoState,
                                             opacity = settings.themePixelQuestOpacity,
                                             onToggleTask = { task ->
-                                                pendingDeflateTaskId = task.id
+                                                pixelMotion?.requestBlimpDeflate(task.id)
                                                 obsidianTodoBridge?.toggleTask(task.id)
                                             },
+                                            onToggleSubtask = { sid -> obsidianTodoBridge?.toggleSubtask(sid) },
                                             onOpenTaskDetail = { tid -> ObsidianTodoBridge.openTaskDetail(context, tid) },
                                             onOpenQuickAdd = { ObsidianTodoBridge.openQuickAdd(context) },
                                             onOpenTodoApp = { ObsidianTodoBridge.openMainTodo(context, "today") },
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
                                         )
                                     } else {
                                         ThemedHomeTasksCard(
                                             todoState = todoState,
                                             onToggleTask = { task -> obsidianTodoBridge?.toggleTask(task.id) },
+                                            onToggleSubtask = { sid -> obsidianTodoBridge?.toggleSubtask(sid) },
                                             onOpenTaskDetail = { tid -> ObsidianTodoBridge.openTaskDetail(context, tid) },
                                             onOpenQuickAdd = { ObsidianTodoBridge.openQuickAdd(context) },
                                             onOpenTodoApp = { ObsidianTodoBridge.openMainTodo(context, "today") },
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 11.dp)
                                         )
                                     }
                                     shelvesComposable(Modifier.fillMaxWidth())
@@ -2408,7 +2455,7 @@ fun HomeWorkspaceScreen(
 
             // Floating Indicator Pill with Left Widget Sidebar shortcut trigger
             PageIndicatorPill(
-                pages = orderedPages,
+                pages = visualPages,
                 pagerState = pagerState,
                 defaultHomePageId = settings.defaultHomePageId,
                 onJumpToPageIndex = { idx ->
@@ -3135,7 +3182,11 @@ fun HomeWorkspaceScreen(
                         }
                     }
                     is ActiveContextMenu.ShelfMenu -> {
-                        val group = shelves.filter { it.pageId == menu.shelf.pageId }
+                        val group = if (menu.shelf.pageId == 0) {
+                            shelves.filter { it.pageId == 0 }
+                        } else {
+                            shelves.filter { it.pageId != 0 }
+                        }
                         val idxInGroup = group.indexOfFirst { it.id == menu.shelf.id }
                         buildList {
                             add(SpotlightMenuAction("add_apps", "Add Apps", LauncherIcons.Add))
@@ -3438,12 +3489,12 @@ fun HomeWorkspaceScreen(
         }
 
         // Biometric Sleep Lock Guide Dialog (Modify System Settings — UPI/banking safe)
-        if (showAccessibilityGuide) {
-            AccessibilityLockGuideDialog(
+        if (showSleepLockGuide) {
+            SleepLockGuideDialog(
                 onOpenWriteSettings = {
                     HomeRoleHelper.openWriteSettings(context)
                 },
-                onDismiss = { showAccessibilityGuide = false }
+                onDismiss = { showSleepLockGuide = false }
             )
         }
     }
@@ -3482,6 +3533,7 @@ private fun WorkspaceGridPage(
     onConfigureWidget: (Int) -> Unit,
     onRemoveWidget: (GridItem.WidgetItem) -> Unit,
     onDoneResizeWidget: () -> Unit,
+    onEmptyTap: (Offset) -> Unit = {},
     onEmptyDoubleTap: () -> Unit,
     onEmptyLongPress: () -> Unit
 ) {
@@ -3511,6 +3563,7 @@ private fun WorkspaceGridPage(
         val gapVPx = with(density) { gapV.toPx() }
 
         val currentOccupied by rememberUpdatedState(occupied)
+        val currentOnEmptyTap by rememberUpdatedState(onEmptyTap)
         val currentOnEmptyDoubleTap by rememberUpdatedState(onEmptyDoubleTap)
         val currentOnEmptyLongPress by rememberUpdatedState(onEmptyLongPress)
 
@@ -3571,6 +3624,9 @@ private fun WorkspaceGridPage(
                             return row in occ.indices && col in occ[row].indices && !occ[row][col]
                         }
                         detectTapGestures(
+                            onTap = { offset ->
+                                if (isEmptyAt(offset)) currentOnEmptyTap(offset)
+                            },
                             onDoubleTap = { offset ->
                                 if (isEmptyAt(offset)) currentOnEmptyDoubleTap()
                             },

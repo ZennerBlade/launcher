@@ -125,6 +125,7 @@ private fun obsidianShimmerBrush(
 @Composable
 internal fun WizLightsCard(
     state: WizHubState,
+    isVisible: Boolean = true,
     onRefresh: () -> Unit,
     onTogglePower: (Int, Boolean) -> Unit,
     onChangeBrightness: (Int, Int) -> Unit,
@@ -145,8 +146,8 @@ internal fun WizLightsCard(
             ) > 0f
         }.getOrDefault(true)
     }
-    // Strict 1 Hz LTPO safety: infinite shimmer clock only enters composition while syncing live state
-    val shimmerProgress: Float? = if (isSkeleton && animationsEnabled) {
+    // Strict 1 Hz LTPO safety: infinite shimmer clock only enters composition while visible & syncing live state
+    val shimmerProgress: Float? = if (isVisible && isSkeleton && animationsEnabled) {
         val transition = rememberInfiniteTransition(label = "wiz_skeleton")
         transition.animateFloat(
             initialValue = -0.6f,

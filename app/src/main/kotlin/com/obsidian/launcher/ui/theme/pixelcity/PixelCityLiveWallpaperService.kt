@@ -135,6 +135,11 @@ class PixelCityLiveWallpaperService : WallpaperService() {
                 val effectiveHoliday = holidaySetting.resolveEffective(month1Based, dayOfMonth)
                 val moonPhase = PixelCityEngine.computeMoonPhase(System.currentTimeMillis())
                 val southernHemisphere = (atmosphere?.latitude ?: 0.0) < 0.0
+                val celestialProgress = timeSetting.computeCelestialProgress(
+                    minuteOfDay = minuteOfDay,
+                    sunriseMin = atmosphere?.sunriseMin,
+                    sunsetMin = atmosphere?.sunsetMin
+                )
 
                 engine.renderFrame(
                     out = pixels,
@@ -142,7 +147,8 @@ class PixelCityLiveWallpaperService : WallpaperService() {
                     weather = effectiveWeather,
                     holiday = effectiveHoliday,
                     moonPhase = moonPhase,
-                    southernHemisphere = southernHemisphere
+                    southernHemisphere = southernHemisphere,
+                    celestialProgress = celestialProgress
                 )
                 bitmap.setPixels(
                     pixels,

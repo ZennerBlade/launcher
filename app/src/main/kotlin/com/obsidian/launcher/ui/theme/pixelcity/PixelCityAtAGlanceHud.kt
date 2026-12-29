@@ -223,18 +223,25 @@ fun PixelCityAtAGlanceHud(
         }
     }
 
+    var isResumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
     var clockTick by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                isResumed = true
                 clockTick++
                 hasLocationPermission = PixelCityAtmosphereStore.hasLocationPermission(context)
+            } else if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                isResumed = false
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isResumed) {
+        if (!isResumed) return@LaunchedEffect
         while (true) {
             delay(60_000L)
             clockTick++

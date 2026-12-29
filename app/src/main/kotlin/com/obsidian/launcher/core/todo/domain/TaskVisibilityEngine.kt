@@ -7,7 +7,6 @@ import com.obsidian.launcher.core.todo.model.RepeatType
 import com.obsidian.launcher.core.todo.model.RoutineGroup
 import com.obsidian.launcher.core.todo.model.TaskItem
 import com.obsidian.launcher.core.todo.model.TodayRoutineEntryView
-import com.obsidian.launcher.core.todo.model.TodoSummary
 import java.time.LocalDate
 
 /**
@@ -147,32 +146,6 @@ object TaskVisibilityEngine {
                 }
         }
         return out
-    }
-
-    fun resolveSummary(
-        tasks: List<TaskItem>,
-        routines: List<RoutineGroup>,
-        today: LocalDate,
-        nowMs: Long
-    ): TodoSummary {
-        val home = resolveHomeTasks(tasks, today)
-        val dow = today.dayOfWeek.value
-        val routineCount = routines.count { r ->
-            r.entries.any { it.dayOfWeek == dow && it.contentText.isNotBlank() }
-        }
-        val nextReminder = tasks
-            .asSequence()
-            .filter { it.completedAtMs == null }
-            .mapNotNull { it.effectiveReminderMs }
-            .filter { it > nowMs }
-            .minOrNull()
-
-        return TodoSummary(
-            todayActiveCount = home.size,
-            overdueCount = home.count { it.isOverdue },
-            todayRoutineCount = routineCount,
-            nextReminderAtMs = nextReminder
-        )
     }
 
     fun formatOverdueLabel(overdueDays: Int): String = when {

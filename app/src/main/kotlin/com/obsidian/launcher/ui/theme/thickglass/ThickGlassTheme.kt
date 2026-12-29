@@ -15,9 +15,9 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,13 +35,15 @@ import com.obsidian.launcher.ui.theme.ThemeMotionSpec
 import com.obsidian.launcher.ui.theme.ThemePalette
 import com.obsidian.launcher.ui.theme.ThemeSurfaces
 import com.obsidian.launcher.ui.theme.ThemeWallpaperSpec
-import com.obsidian.launcher.ui.theme.ThemeWidgetMode
-import com.obsidian.launcher.ui.theme.ThemeWidgetPolicy
 import com.obsidian.launcher.ui.theme.UnlockRevealStyle
 import java.io.File
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -128,7 +130,16 @@ object SystemWallpaperOpticalStore {
     private const val FROST_MAX_H = 640
     private const val FROST_RADIUS = 11
 
-    val syncRevision = mutableIntStateOf(0)
+    private val _syncRevision = MutableStateFlow(0)
+    val syncRevision: StateFlow<Int> = _syncRevision.asStateFlow()
+
+    fun bumpSyncRevision() {
+        _syncRevision.update { it + 1 }
+    }
+
+    fun clearCache() {
+        cachedPair = null
+    }
 
     @Volatile
     private var cachedPair: CachedOpticalPair? = null
@@ -250,7 +261,7 @@ object SystemWallpaperOpticalStore {
                 softBitmap = soft,
                 frostedBitmap = frosted
             )
-            syncRevision.intValue++
+            _syncRevision.update { it + 1 }
             true
         }.onFailure { err ->
             Log.w(WP_LOG_TAG, "applySystemWallpaperFromUri failed: ${err.javaClass.simpleName}: ${err.message}")
@@ -284,7 +295,8 @@ object SystemWallpaperOpticalStore {
             val drawable = wm.getDrawable(WallpaperManager.FLAG_SYSTEM)
             val bmp = (drawable as? BitmapDrawable)?.bitmap
             if (bmp != null) {
-                ensureSoftwareArgb8888(bmp)
+                val downscaled = downscaleToFit(bmp, MAX_SAMPLE_W, MAX_SAMPLE_H)
+                ensureSoftwareArgb8888(downscaled)
             } else {
                 null
             }
@@ -348,6 +360,14 @@ object SystemWallpaperOpticalStore {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         return BitmapFactory.decodeFileDescriptor(fd, null, opts)
+    }
+
+    private fun downscaleToFit(src: Bitmap, maxW: Int, maxH: Int): Bitmap {
+        if (src.width <= maxW && src.height <= maxH) return src
+        val ratio = minOf(maxW.toFloat() / src.width.toFloat(), maxH.toFloat() / src.height.toFloat())
+        val tw = (src.width * ratio).roundToInt().coerceAtLeast(1)
+        val th = (src.height * ratio).roundToInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(src, tw, th, true)
     }
 
     private fun ensureSoftwareArgb8888(src: Bitmap): Bitmap {
@@ -476,7 +496,7 @@ fun rememberSystemWallpaperBackdropState(
     refreshTrigger: Int
 ): ThickGlassBackdropState {
     val context = LocalContext.current
-    val syncRev = SystemWallpaperOpticalStore.syncRevision.intValue
+    val syncRev by SystemWallpaperOpticalStore.syncRevision.collectAsState()
     var pair by remember { mutableStateOf<CachedOpticalPair?>(null) }
 
     LaunchedEffect(refreshTrigger, syncRev) {
@@ -524,7 +544,6 @@ fun buildThickGlassThemeSpec(
             statusSuccess = Color(0xFF059669),
             statusSuccessSoft = Color(0x24059669),
             statusSuccessText = Color(0xFF047857),
-            specularTop = Color(0xE6FFFFFF),
             specularSide = Color(0x52FFFFFF),
             windowBg = Color(0xFFF6F3EB),
             surfaceBg = Color(0xFFFFFFFF)
@@ -540,7 +559,6 @@ fun buildThickGlassThemeSpec(
             textSecondary = Color(0xFFA1A1AA),
             wallpaperLabel = Color(0xFFF6F4EF),
             wallpaperLabelShadow = Color(0xB8000000),
-            specularTop = Color(0x5CFFFFFF),
             specularSide = Color(0x22FFFFFF),
             windowBg = Color(0xFF0A0A0D),
             surfaceBg = Color(0xFF141418)
@@ -649,7 +667,6 @@ fun buildThickGlassThemeSpec(
             drawerTextSecondary = Color(0xFF52525B),
             drawerSectionHeader = Color(0x6618181B),
 
-            sidebarCornerRadius = 30.dp,
             sidebarBgTop = Color(0x780B0B10),
             sidebarBgMid = Color(0x620E0E14),
             sidebarBgBottom = Color(0x8008080C),
@@ -785,7 +802,6 @@ fun buildThickGlassThemeSpec(
             drawerTextSecondary = Color(0xB8E4E4E7),
             drawerSectionHeader = Color(0x66F6F4EF),
 
-            sidebarCornerRadius = 30.dp,
             sidebarBgTop = Color(0x780B0B10),
             sidebarBgMid = Color(0x620E0E14),
             sidebarBgBottom = Color(0x8008080C),
@@ -824,7 +840,6 @@ fun buildThickGlassThemeSpec(
     return LauncherThemeSpec(
         id = THICK_GLASS_THEME_ID,
         name = "Encased Thick Glass",
-        tagline = "Molded crystal icons & colorless natural-refraction glass",
         previewSwatches = listOf(
             Color(0xFF38BDF8),
             Color(0xFF0E131A),
@@ -851,10 +866,8 @@ fun buildThickGlassThemeSpec(
             overridesUserIconPack = true
         ),
         wallpaper = ThemeWallpaperSpec(
-            wallpaperResId = null,
             overlayBackdrop = null
         ),
-        widgets = ThemeWidgetPolicy(mode = ThemeWidgetMode.NATIVE),
         motion = ThemeMotionSpec(
             pageTransitionStyle = PageTransitionStyle.CRYSTAL_PRISM,
             unlockRevealStyle = UnlockRevealStyle.CRYSTAL_BLOOM

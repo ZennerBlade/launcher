@@ -20,3 +20,4 @@ keystore.properties
 *.keystore
 .kotlin/
 *.apk
+docs/prototype/cloud-preview-frames/

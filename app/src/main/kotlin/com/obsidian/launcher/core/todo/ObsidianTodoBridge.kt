@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import org.json.JSONArray
 
 @Immutable
 data class TodoSubtaskItem(
@@ -41,17 +40,12 @@ data class TodoSubtaskItem(
 data class TodoHomeTask(
     val id: String,
     val title: String,
-    val notes: String,
-    val dueEpochDay: Long?,
     val isOverdue: Boolean,
     val overdueDays: Int,
     val isRecurring: Boolean,
-    val reminderAtMs: Long?,
-    val priority: String,
     val subtaskTotal: Int,
     val subtaskDone: Int,
-    val subtasks: List<TodoSubtaskItem>,
-    val sortOrder: Int
+    val subtasks: List<TodoSubtaskItem> = emptyList()
 )
 
 @Immutable
@@ -69,38 +63,11 @@ data class TodoRoutineGroup(
 )
 
 @Immutable
-data class TodoSummary(
-    val todayActiveCount: Int = 0,
-    val overdueCount: Int = 0,
-    val todayRoutineCount: Int = 0,
-    val nextReminderAtMs: Long? = null
-)
-
-@Immutable
 data class ObsidianTodoUiState(
-    val isInstalled: Boolean = true,
-    val hasPermissionError: Boolean = false,
     val tasks: List<TodoHomeTask> = emptyList(),
     val routines: List<TodoRoutineGroup> = emptyList(),
-    val routinesByDay: Map<Int, List<TodoRoutineGroup>> = emptyMap(),
-    val summary: TodoSummary = TodoSummary()
+    val routinesByDay: Map<Int, List<TodoRoutineGroup>> = emptyMap()
 )
-
-internal fun parseTodoSubtasksJson(raw: String?): List<TodoSubtaskItem> {
-    if (raw.isNullOrBlank()) return emptyList()
-    return runCatching {
-        val arr = JSONArray(raw)
-        buildList(arr.length()) {
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val id = obj.optString("id").takeIf { it.isNotBlank() } ?: continue
-                val title = obj.optString("title")
-                val isDone = obj.optBoolean("is_done", false)
-                add(TodoSubtaskItem(id = id, title = title, isDone = isDone))
-            }
-        }
-    }.getOrDefault(emptyList())
-}
 
 /**
  * In-process 0 ms reactive facade over [TodoRepository] for all launcher Home & Hub surfaces.
@@ -118,8 +85,7 @@ class ObsidianTodoBridge(
         buildUiState(
             tasks = repository.tasks.value,
             routines = repository.routines.value,
-            today = LocalDate.now(),
-            nowMs = System.currentTimeMillis()
+            today = LocalDate.now()
         )
     )
     val state: StateFlow<ObsidianTodoUiState> = _state.asStateFlow()
@@ -136,12 +102,11 @@ class ObsidianTodoBridge(
     }
 
     init {
-        combine(repository.tasks, repository.routines, dayTick) { tasks, routines, nowMs ->
+        combine(repository.tasks, repository.routines, dayTick) { tasks, routines, _ ->
             buildUiState(
                 tasks = tasks,
                 routines = routines,
-                today = LocalDate.now(),
-                nowMs = nowMs
+                today = LocalDate.now()
             )
         }
             .flowOn(Dispatchers.Default)
@@ -196,8 +161,7 @@ class ObsidianTodoBridge(
     private fun buildUiState(
         tasks: List<TaskItem>,
         routines: List<RoutineGroup>,
-        today: LocalDate,
-        nowMs: Long
+        today: LocalDate
     ): ObsidianTodoUiState {
         val homeViews = TaskVisibilityEngine.resolveHomeTasks(tasks, today)
         val mappedTasks = homeViews.map { view ->
@@ -205,19 +169,14 @@ class ObsidianTodoBridge(
             TodoHomeTask(
                 id = t.id,
                 title = t.title,
-                notes = t.notes,
-                dueEpochDay = t.dueDateEpochDay,
                 isOverdue = view.isOverdue,
                 overdueDays = view.overdueDays,
                 isRecurring = t.isRecurring,
-                reminderAtMs = t.effectiveReminderMs,
-                priority = t.priority.name,
                 subtaskTotal = t.subtaskTotal,
                 subtaskDone = t.subtaskDone,
                 subtasks = t.subtasks.map { s ->
                     TodoSubtaskItem(id = s.id, title = s.title, isDone = s.isDone)
-                },
-                sortOrder = t.sortOrder
+                }
             )
         }
 
@@ -256,19 +215,10 @@ class ObsidianTodoBridge(
 
         val todayDow = today.dayOfWeek.value
         val todayGroups = byDay[todayDow].orEmpty()
-        val summaryModel = TaskVisibilityEngine.resolveSummary(tasks, routines, today, nowMs)
         return ObsidianTodoUiState(
-            isInstalled = true,
-            hasPermissionError = false,
             tasks = mappedTasks,
             routines = todayGroups,
-            routinesByDay = byDay,
-            summary = TodoSummary(
-                todayActiveCount = summaryModel.todayActiveCount,
-                overdueCount = summaryModel.overdueCount,
-                todayRoutineCount = summaryModel.todayRoutineCount,
-                nextReminderAtMs = summaryModel.nextReminderAtMs
-            )
+            routinesByDay = byDay
         )
     }
 

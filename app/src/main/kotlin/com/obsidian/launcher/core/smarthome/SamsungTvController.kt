@@ -366,6 +366,7 @@ class SamsungTvController(context: Context) {
         if (activeSocket?.isClosed == false && channelAuthorized) return true
         disconnectSocketOnly()
 
+        var pendingSocket: SSLSocket? = null
         return try {
             val remoteName = Base64.encodeToString(
                 "Obsidian Launcher".toByteArray(Charsets.UTF_8),
@@ -377,7 +378,7 @@ class SamsungTvController(context: Context) {
             val path = "/api/v2/channels/samsung.remote.control?name=$encodedName$tokenParam"
 
             val sslFactory = createLocalLanSslContext().socketFactory
-            val socket = sslFactory.createSocket() as SSLSocket
+            val socket = (sslFactory.createSocket() as SSLSocket).also { pendingSocket = it }
             socket.connect(InetSocketAddress(ip, SAMSUNG_WSS_PORT), 2_200)
             socket.soTimeout = 7_500
             socket.startHandshake()
@@ -401,6 +402,7 @@ class SamsungTvController(context: Context) {
             val statusHeader = readHttpHeaders(input)
             if (!statusHeader.contains("101")) {
                 runCatching { socket.close() }
+                pendingSocket = null
                 return false
             }
 
@@ -408,6 +410,7 @@ class SamsungTvController(context: Context) {
             val firstMsg = readNextTextFrame(input, out)
             if (firstMsg == null) {
                 runCatching { socket.close() }
+                pendingSocket = null
                 _state.update { it.copy(pairingRequired = true) }
                 return false
             }
@@ -415,6 +418,7 @@ class SamsungTvController(context: Context) {
             val event = eventObj?.optString("event").orEmpty()
             if (event == "ms.channel.unauthorized" || event == "ms.channel.timeOut") {
                 runCatching { socket.close() }
+                pendingSocket = null
                 _state.update { it.copy(pairingRequired = true) }
                 return false
             }
@@ -432,6 +436,7 @@ class SamsungTvController(context: Context) {
             activeSocket = socket
             activeOut = out
             channelAuthorized = true
+            pendingSocket = null
 
             wsReaderJob = scope.launch {
                 runReaderLoop(socket, input, out)
@@ -439,6 +444,7 @@ class SamsungTvController(context: Context) {
             true
         } catch (t: Throwable) {
             Log.w(TAG, "Samsung TV WSS connect failed for $ip", t)
+            pendingSocket?.let { sock -> runCatching { sock.close() } }
             disconnectSocketOnly()
             false
         }
@@ -471,7 +477,7 @@ class SamsungTvController(context: Context) {
         }
     }
 
-    private fun disconnectSocketOnly() {
+    private fun disconnectSocketOnly() = synchronized(wsConnectLock) {
         channelAuthorized = false
         val job = wsReaderJob
         wsReaderJob = null

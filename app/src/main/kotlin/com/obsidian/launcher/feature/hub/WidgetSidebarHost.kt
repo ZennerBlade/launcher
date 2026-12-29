@@ -487,10 +487,11 @@ fun WidgetSidebarHost(
                         val p = currentProgress().coerceIn(0f, 1f)
                         if (p > 0.002f) {
                             translate(left = (1f - p) * size.width, top = 0f) {
-                                val clearBmp = thickGlassBackdrop?.clearBitmap
-                                if (clearBmp != null && thickGlassBackdrop != null) {
-                                    val screenW = thickGlassBackdrop.screenWidthPx.coerceAtLeast(1f)
-                                    val screenH = thickGlassBackdrop.screenHeightPx.coerceAtLeast(1f)
+                                val backdrop = thickGlassBackdrop
+                                val clearBmp = backdrop?.clearBitmap
+                                if (backdrop != null && clearBmp != null) {
+                                    val screenW = backdrop.screenWidthPx.coerceAtLeast(1f)
+                                    val screenH = backdrop.screenHeightPx.coerceAtLeast(1f)
                                     val bmpW = clearBmp.width.toFloat().coerceAtLeast(1f)
                                     val bmpH = clearBmp.height.toFloat().coerceAtLeast(1f)
                                     val cropScale = maxOf(screenW / bmpW, screenH / bmpH)
@@ -669,6 +670,7 @@ fun WidgetSidebarHost(
                                 SidebarModule.WizLights -> {
                                     WizLightsCard(
                                         state = wizState,
+                                        isVisible = isSidebarVisible,
                                         onRefresh = { wizLightController.refresh(force = true) },
                                         onTogglePower = { roomId, on -> wizLightController.setRoomPower(roomId, on) },
                                         onChangeBrightness = { roomId, dim -> wizLightController.setRoomBrightness(roomId, dim) },

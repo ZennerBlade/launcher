@@ -1,0 +1,1646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Obsidian Launcher — Quiet Rim Tab &amp; Quest Log Subtasks Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #070A12;
+    --panel: #0E1320;
+    --card: #111728;
+    --border: #232F4D;
+    --gold: #F2BA5A;
+    --gold-hi: #FFE293;
+    --emerald: #5FD196;
+    --crimson: #E84B59;
+    --crimson-soft: #FF9EA6;
+    --cyan: #8CE2FF;
+    --text: #F2ECDE;
+    --muted: #93A2C7;
+    --dim: #667396;
+    --font-pixel: 'Silkscreen', ui-monospace, monospace;
+    --font-ui: 'Figtree', 'Segoe UI', -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(960px 540px at 14% -4%, rgba(36, 54, 110, 0.28), transparent 58%),
+      radial-gradient(760px 460px at 88% 8%, rgba(242, 186, 90, 0.06), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Top Sticky Control Bar ────────────────────────────────────────── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: rgba(7, 10, 18, 0.94);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+  }
+  .header-inner {
+    max-width: 1460px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--font-pixel);
+    font-size: 12.5px;
+    letter-spacing: 0.4px;
+    color: var(--gold);
+  }
+  .subtitle {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(17, 23, 40, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+  }
+  .ctrl-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 0 6px 0 5px;
+  }
+  .ctrl-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-ui);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease;
+    white-space: nowrap;
+  }
+  .ctrl-btn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .ctrl-btn.active {
+    background: rgba(242, 186, 90, 0.16);
+    color: var(--gold-hi);
+    box-shadow: inset 0 0 0 1px rgba(242, 186, 90, 0.45);
+  }
+  .toggle-btn {
+    border: 1px solid var(--border);
+    background: rgba(17, 23, 40, 0.9);
+    color: var(--muted);
+    font-family: var(--font-ui);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .toggle-btn.active {
+    background: rgba(95, 209, 150, 0.14);
+    border-color: rgba(95, 209, 150, 0.45);
+    color: #A8F0C4;
+  }
+
+  /* ── Comparison Grid ───────────────────────────────────────────────── */
+  main {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 20px 20px 44px;
+  }
+  .phones-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 1280px) {
+    .phones-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 680px) {
+    .phones-grid { grid-template-columns: 1fr; }
+  }
+
+  .variant-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+  }
+  .variant-head {
+    width: 100%;
+    max-width: 318px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .variant-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .variant-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+  }
+  .tag-rec { background: rgba(95, 209, 150, 0.15); color: #A8F0C4; border: 1px solid rgba(95,209,150,0.40); }
+  .tag-gold { background: rgba(242, 186, 90, 0.16); color: var(--gold-hi); border: 1px solid rgba(242,186,90,0.42); }
+  .tag-alt { background: rgba(140, 226, 255, 0.13); color: #C7F2FF; border: 1px solid rgba(140,226,255,0.32); }
+  .variant-desc {
+    font-size: 11.5px;
+    line-height: 1.38;
+    color: var(--muted);
+    min-height: 32px;
+  }
+
+  .metrics-strip {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .metric-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 6px;
+    text-align: center;
+  }
+  .metric-val {
+    font-size: 12.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  .metric-val.good { color: #A8F0C4; }
+  .metric-val.warn { color: var(--gold-hi); }
+  .metric-val.bad { color: var(--crimson-soft); }
+  .metric-lbl {
+    font-size: 9.5px;
+    color: var(--dim);
+    margin-top: 1px;
+  }
+
+  /* ── Scaled Phone Shell (native 390×844 scaled to 0.8) ─────────────── */
+  .phone-scale-wrap {
+    width: 312px;
+    height: 675px;
+    position: relative;
+    border-radius: 30px;
+    box-shadow: 0 22px 52px rgba(0, 0, 0, 0.58), 0 0 0 2px #1F2840, 0 0 0 5px #090C14;
+    overflow: hidden;
+    background: #050814;
+  }
+  .phone-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 390px;
+    height: 844px;
+    transform: scale(0.8);
+    transform-origin: top left;
+    overflow: hidden;
+    user-select: none;
+  }
+  .city-canvas, .blimp-canvas {
+    position: absolute;
+    inset: 0;
+    width: 390px;
+    height: 844px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .blimp-canvas { pointer-events: none; z-index: 2; }
+
+  .alt-wallpaper {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: none;
+  }
+  .skin-thickglass .alt-wallpaper,
+  .skin-obsidian .alt-wallpaper {
+    display: block;
+  }
+  .skin-thickglass .city-canvas,
+  .skin-thickglass .blimp-canvas,
+  .skin-obsidian .city-canvas,
+  .skin-obsidian .blimp-canvas {
+    opacity: 0.22;
+  }
+  .skin-thickglass .alt-wallpaper {
+    background:
+      radial-gradient(280px 240px at 72% 28%, rgba(56, 189, 248, 0.34), transparent 65%),
+      radial-gradient(260px 280px at 22% 56%, rgba(167, 139, 250, 0.22), transparent 65%),
+      linear-gradient(180deg, rgba(10,16,28,0.52) 0%, rgba(16,24,42,0.40) 52%, rgba(7,10,18,0.72) 100%);
+  }
+  .skin-obsidian .alt-wallpaper {
+    background:
+      radial-gradient(300px 260px at 50% 34%, rgba(255, 255, 255, 0.08), transparent 68%),
+      linear-gradient(180deg, rgba(10,10,14,0.56) 0%, rgba(16,16,22,0.46) 54%, rgba(8,8,10,0.82) 100%);
+  }
+
+  /* ── Lake Horizon Guide Ruler ──────────────────────────────────────── */
+  .ruler-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 18;
+    pointer-events: none;
+    transition: opacity 160ms ease;
+  }
+  body.hide-ruler .ruler-layer { opacity: 0; }
+  .ruler-band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 408px;    /* HORIZON_Y = 204 * 2 */
+    height: 60px;  /* 204..234 -> bay water */
+    background: linear-gradient(180deg, rgba(140, 226, 255, 0.07), rgba(140, 226, 255, 0.03));
+    border-top: 1px dashed rgba(140, 226, 255, 0.65);
+    border-bottom: 1px dashed rgba(242, 186, 90, 0.62);
+  }
+  .ruler-tag {
+    position: absolute;
+    right: 6px;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    letter-spacing: 0.3px;
+    background: rgba(6, 9, 18, 0.84);
+  }
+  .ruler-tag.top { top: -14px; color: #C7F2FF; border: 1px solid rgba(140,226,255,0.40); }
+  .ruler-tag.bot { bottom: -14px; color: var(--gold-hi); border: 1px solid rgba(242,186,90,0.40); }
+
+  /* ── Status Bar & At a Glance HUD ──────────────────────────────────── */
+  .status-bar {
+    position: absolute;
+    top: 10px;
+    left: 22px;
+    right: 22px;
+    z-index: 12;
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(248, 250, 255, 0.9);
+    text-shadow: 0 1px 3px rgba(0,0,0,0.65);
+  }
+  .glance-hud {
+    position: absolute;
+    top: 46px;
+    left: 20px;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .moon-sprite {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    position: relative;
+    background: radial-gradient(circle at 36% 36%, #FFFFFF 0%, #D9E4FF 56%, #9FB4E6 100%);
+    box-shadow: 0 0 12px rgba(200, 220, 255, 0.4);
+  }
+  .moon-sprite::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -2px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: #10162E;
+  }
+  .glance-date {
+    font-family: var(--font-pixel);
+    font-size: 14px;
+    color: #F8FAFF;
+    text-shadow: 1.5px 1.5px 0 rgba(5,8,18,0.92);
+  }
+  .glance-sub {
+    font-family: var(--font-pixel);
+    font-size: 8.5px;
+    color: #FFE094;
+    margin-top: 2px;
+    text-shadow: 1px 1px 0 rgba(5,8,18,0.92);
+  }
+  .skin-thickglass .glance-date,
+  .skin-obsidian .glance-date {
+    font-family: var(--font-ui);
+    font-weight: 700;
+    font-size: 18px;
+  }
+  .skin-thickglass .glance-sub,
+  .skin-obsidian .glance-sub {
+    font-family: var(--font-ui);
+    font-size: 11px;
+    color: rgba(244, 244, 246, 0.78);
+  }
+
+  /* ── Home Bottom Stack ─────────────────────────────────────────────── */
+  .home-bottom-stack {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* ── Quest Log Harbor Fence Plaque + Twin Iron Mounting Posts ──────── */
+  .quest-wrap {
+    padding: 0 16px;
+    position: relative;
+    margin-bottom: 12px; /* exact clearance for twin 8px iron fence posts + gap */
+  }
+  .quest-card {
+    background: linear-gradient(180deg, rgba(13,18,36,0.91), rgba(9,12,24,0.95));
+    border: 1px solid rgba(107,129,179,0.58);
+    box-shadow: 0 0 0 1.2px rgba(7,10,20,0.85);
+    border-radius: 8px;
+    color: var(--text);
+    position: relative;
+    padding: 6px 10px;
+  }
+  .skin-thickglass .quest-card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.07));
+    border: 1px solid rgba(255,255,255,0.34);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28);
+    backdrop-filter: blur(18px);
+    border-radius: 18px;
+  }
+  .skin-obsidian .quest-card {
+    background: linear-gradient(180deg, rgba(24,24,30,0.82), rgba(16,16,20,0.88));
+    border: 1px solid rgba(255,255,255,0.18);
+    box-shadow: none;
+    border-radius: 16px;
+  }
+
+  /* Twin iron harbor mounting pegs anchoring the Quest Log fence onto the shelf rim below */
+  .fence-post {
+    display: block;
+    position: absolute;
+    bottom: -9px;
+    width: 6px;
+    height: 9px;
+    background: #4A5B82;
+    border: 1px solid #070A14;
+    border-top: 0;
+    box-shadow: inset 1px 0 0 rgba(190, 210, 250, 0.28);
+    z-index: 4;
+  }
+  .fence-post.left { left: 20px; }
+  .fence-post.right { right: 20px; }
+  .skin-thickglass .fence-post {
+    background: rgba(255,255,255,0.18);
+    border-color: rgba(255,255,255,0.26);
+    width: 2px;
+    height: 8px;
+    bottom: -9px;
+    box-shadow: none;
+  }
+  .skin-obsidian .fence-post { display: none; }
+
+  .q-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 4px;
+    margin-bottom: 3px;
+    border-bottom: 1px dashed rgba(154,168,204,0.24);
+  }
+  .q-dot {
+    width: 6px; height: 6px;
+    background: var(--emerald);
+    border: 1px solid #070A14;
+    flex: none;
+  }
+  .q-dot.overdue { background: var(--crimson); }
+  .q-title {
+    font-family: var(--font-pixel);
+    font-size: 8.5px;
+    color: var(--gold);
+    flex: 1;
+  }
+  .skin-thickglass .q-title, .skin-obsidian .q-title {
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #F4F4F6;
+  }
+  .q-add {
+    font-family: var(--font-pixel);
+    font-size: 7.5px;
+    color: var(--gold-hi);
+    background: rgba(242,186,90,0.14);
+    border: 1px solid rgba(242,186,90,0.45);
+    border-radius: 4px;
+    padding: 2px 6px;
+    line-height: 1.2;
+    flex: none;
+  }
+  .skin-thickglass .q-add, .skin-obsidian .q-add {
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 600;
+    border-radius: 999px;
+    color: #F4F4F6;
+    background: rgba(255,255,255,0.14);
+    border-color: rgba(255,255,255,0.28);
+  }
+
+  .q-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3.5px 0;
+  }
+  .q-check {
+    width: 14px;
+    height: 14px;
+    border: 1.4px solid #9EB0D8;
+    background: rgba(7,10,20,0.72);
+    border-radius: 2.5px;
+    flex: none;
+    cursor: pointer;
+    position: relative;
+  }
+  .q-check.overdue { border-color: var(--crimson); }
+  .q-check.rec { border-color: var(--cyan); }
+  .skin-thickglass .q-check, .skin-obsidian .q-check {
+    border-radius: 999px;
+    border-color: rgba(255,255,255,0.62);
+  }
+  .q-text {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #F4ECD8;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .q-badge-wk {
+    font-family: var(--font-pixel);
+    font-size: 6.5px;
+    color: #C7F2FF;
+    background: rgba(140,226,255,0.16);
+    border: 0.8px solid rgba(140,226,255,0.55);
+    border-radius: 3px;
+    padding: 2px 4px;
+    flex: none;
+  }
+
+  /* ── Interactive Subtask Pill + Mini Pixel Progress Bar ────────────── */
+  .sub-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 0.8px solid rgba(242,186,90,0.52);
+    background: rgba(242,186,90,0.12);
+    color: var(--gold-hi);
+    font-family: var(--font-pixel);
+    font-size: 6.5px;
+    line-height: 1;
+    padding: 2.5px 5px;
+    border-radius: 3px;
+    cursor: pointer;
+    flex: none;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+  .sub-pill:hover {
+    background: rgba(242,186,90,0.22);
+  }
+  .sub-pill.expanded {
+    background: rgba(242,186,90,0.24);
+    border-color: rgba(255,226,147,0.85);
+  }
+  .sub-pill.all-done {
+    color: #A8F0C4;
+    border-color: rgba(95,209,150,0.65);
+    background: rgba(95,209,150,0.16);
+  }
+  .skin-thickglass .sub-pill, .skin-obsidian .sub-pill {
+    font-family: var(--font-ui);
+    font-size: 9.5px;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 2px 7px;
+    color: #F4F4F6;
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.28);
+  }
+  .skin-thickglass .sub-pill.expanded, .skin-obsidian .sub-pill.expanded {
+    background: rgba(255,255,255,0.22);
+    border-color: rgba(255,255,255,0.48);
+  }
+  .sub-pips {
+    display: inline-flex;
+    gap: 1.5px;
+    align-items: center;
+  }
+  .sub-pip {
+    width: 3px;
+    height: 4px;
+    background: rgba(154,168,204,0.32);
+    display: block;
+  }
+  .sub-pip.filled {
+    background: var(--gold-hi);
+  }
+  .sub-pill.all-done .sub-pip.filled {
+    background: var(--emerald);
+  }
+
+  /* ── Subtask Tree Branch List (pixel ├─ / └─ guide lines) ─────────── */
+  .subtask-tree {
+    display: flex;
+    flex-direction: column;
+    padding: 1px 0 3px 6px;
+    margin-bottom: 2px;
+  }
+  .sub-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 21px;
+    cursor: pointer;
+    position: relative;
+    padding-left: 14px;
+    border-radius: 3px;
+  }
+  .sub-row:hover {
+    background: rgba(154,168,204,0.08);
+  }
+  /* Vertical trunk line from parent checkbox */
+  .sub-row::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(154, 168, 204, 0.34);
+  }
+  .sub-row.last::before {
+    bottom: 50%;
+  }
+  /* Horizontal branch tick connecting trunk to mini checkbox */
+  .sub-row::after {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: 50%;
+    width: 9px;
+    height: 1px;
+    background: rgba(154, 168, 204, 0.34);
+  }
+  .sub-check {
+    width: 11px;
+    height: 11px;
+    border: 1.2px solid rgba(158, 176, 216, 0.72);
+    background: rgba(7, 10, 20, 0.65);
+    border-radius: 2px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .skin-thickglass .sub-check, .skin-obsidian .sub-check {
+    border-radius: 999px;
+  }
+  .sub-check.done {
+    background: rgba(95, 209, 150, 0.22);
+    border-color: var(--emerald);
+  }
+  .sub-check.done::after {
+    content: "";
+    width: 5px;
+    height: 5px;
+    background: var(--emerald);
+    display: block;
+  }
+  .skin-thickglass .sub-check.done::after,
+  .skin-obsidian .sub-check.done::after {
+    border-radius: 50%;
+  }
+  .sub-text {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: rgba(244, 236, 216, 0.90);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sub-text.done {
+    color: rgba(154, 168, 204, 0.56);
+    text-decoration: line-through;
+    text-decoration-color: rgba(154, 168, 204, 0.45);
+  }
+
+  .q-empty {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 0;
+  }
+  .q-empty-txt {
+    font-family: var(--font-pixel);
+    font-size: 8.5px;
+    color: #A8F0C4;
+    letter-spacing: 0.3px;
+  }
+  .skin-thickglass .q-empty-txt, .skin-obsidian .q-empty-txt {
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  /* ── Quiet Border-Cutout Shelf Area ────────────────────────────────── */
+  .shelves-wrap {
+    padding: 0 16px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .bento-row {
+    display: flex;
+    gap: 10px;
+  }
+  .shelf-card {
+    position: relative;
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgba(10,13,24,0.68), rgba(8,10,20,0.76));
+    border: 0; /* drawn precisely by inline SVG border-cutout path! */
+    padding: 10px 8px 6px;
+  }
+  .shelf-card.full { padding: 10px 12px 6px; }
+  .skin-thickglass .shelf-card {
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.05));
+    backdrop-filter: blur(16px);
+  }
+  .skin-obsidian .shelf-card {
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(24,24,29,0.70), rgba(16,16,20,0.78));
+  }
+
+  .rim-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 2;
+  }
+  .rim-svg path {
+    fill: none;
+    stroke: rgba(176, 192, 235, 0.28);
+    stroke-width: 1;
+    stroke-linecap: butt;
+  }
+  .skin-thickglass .rim-svg path { stroke: rgba(255, 255, 255, 0.34); }
+  .skin-obsidian .rim-svg path { stroke: rgba(255, 255, 255, 0.20); }
+
+  .shelf-label {
+    position: absolute;
+    top: -6.5px;
+    left: 14px;
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.15px;
+    line-height: 13px;
+    color: rgba(158, 176, 216, 0.72);
+    background: transparent;
+    border: 0;
+    padding: 0;
+    white-space: nowrap;
+    z-index: 3;
+    text-shadow: 0 1px 2px rgba(4, 6, 14, 0.72);
+  }
+  .skin-thickglass .shelf-label {
+    left: 18px;
+    color: rgba(255, 255, 255, 0.56);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+  .skin-obsidian .shelf-label {
+    left: 18px;
+    color: rgba(244, 244, 246, 0.48);
+    text-shadow: none;
+  }
+
+  /* ── Shelf Icon Slots ──────────────────────────────────────────────── */
+  .shelf-icons-row {
+    display: grid;
+    gap: 4px;
+    align-items: start;
+    position: relative;
+    z-index: 1;
+  }
+  .cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .cols-5 { grid-template-columns: repeat(5, 1fr); }
+
+  .icon-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    height: 68px;
+    justify-content: flex-start;
+  }
+  .app-tile {
+    width: 46px;
+    height: 46px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    font-size: 13px;
+    font-weight: 800;
+    color: #FFF;
+    box-shadow: 0 2px 0 rgba(5,8,18,0.85), inset 0 2px 0 rgba(255,255,255,0.22);
+    border: 1px solid rgba(7,10,20,0.8);
+  }
+  .skin-thickglass .app-tile {
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.45);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.55);
+  }
+  .skin-obsidian .app-tile {
+    border-radius: 13px;
+    border: 1px solid rgba(255,255,255,0.16);
+    box-shadow: none;
+  }
+  .app-tile.folder {
+    background: rgba(17, 23, 46, 0.90) !important;
+    border: 1px solid rgba(176,192,235,0.40);
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 3px;
+    padding: 7px;
+  }
+  .folder-dot {
+    width: 100%;
+    height: 100%;
+    border-radius: 3px;
+    display: block;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);
+  }
+  .app-lbl {
+    font-size: 10px;
+    font-weight: 500;
+    color: #EDE6D6;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+  }
+
+  /* ── Page Indicator Pill & Dock ────────────────────────────────────── */
+  .indicator-row {
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 6px;
+  }
+  .indicator-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(10, 14, 30, 0.82);
+    border: 1px solid rgba(168,190,245,0.28);
+  }
+  .ind-dot { width: 5px; height: 5px; border-radius: 50%; background: rgba(142,157,199,0.48); }
+  .ind-dot.active { width: 13px; border-radius: 999px; background: var(--gold); }
+
+  .dock-wrap { padding: 0 14px 20px; }
+  .dock-bar {
+    height: 76px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(11,15,28,0.86), rgba(8,11,20,0.92));
+    border: 1px solid rgba(168,190,245,0.32);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 0 10px;
+  }
+  .skin-thickglass .dock-bar {
+    border-radius: 26px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.08));
+    border-color: rgba(255,255,255,0.38);
+    backdrop-filter: blur(18px);
+  }
+  .skin-obsidian .dock-bar {
+    border-radius: 26px;
+    background: linear-gradient(180deg, rgba(20,20,26,0.82), rgba(14,14,18,0.88));
+    border-color: rgba(255,255,255,0.18);
+  }
+  .dock-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #FFF;
+    font-weight: 800;
+    font-size: 14px;
+    border: 1px solid rgba(7,10,20,0.8);
+    box-shadow: 0 2px 0 rgba(5,8,18,0.85), inset 0 2px 0 rgba(255,255,255,0.22);
+  }
+  .skin-thickglass .dock-icon { border-radius: 15px; border-color: rgba(255,255,255,0.42); }
+  .skin-obsidian .dock-icon { border-radius: 14px; border-color: rgba(255,255,255,0.16); box-shadow: none; }
+  .dock-drawer-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    background: rgba(242,186,90,0.14);
+    border: 1px solid rgba(242,186,90,0.38);
+    display: grid;
+    grid-template-columns: repeat(3, 4px);
+    gap: 3px;
+    place-content: center;
+  }
+  .dock-drawer-btn i { width: 4px; height: 4px; background: var(--gold-hi); display: block; }
+  .nav-pill {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 112px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.42);
+    z-index: 20;
+  }
+
+  /* ── Implementation Spec Table ─────────────────────────────────────── */
+  .summary-panel {
+    margin-top: 28px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .summary-panel h2 {
+    margin: 0;
+    padding: 14px 18px 10px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold);
+    border-bottom: 1px solid var(--border);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  th, td {
+    padding: 10px 16px;
+    text-align: left;
+    border-bottom: 1px solid rgba(35,47,77,0.65);
+    vertical-align: top;
+  }
+  th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--dim);
+    background: rgba(7,10,18,0.45);
+  }
+  tr:last-child td { border-bottom: 0; }
+  code {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11.5px;
+    color: #C7F2FF;
+    background: rgba(140,226,255,0.08);
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="title-row">
+      <div>
+        <h1>QUIET CUTOUT RIM TABS · QUEST LOG &amp; INTERACTIVE SUBTASKS</h1>
+        <p class="subtitle">Always shows <strong>QUEST LOG · N</strong> when tasks exist (clearing them reveals <strong>✦ HARBOR CLEAR</strong> + 100% open bay lake). Click any <strong>1/3 ▾</strong> pill or subtask checkbox to test live!</p>
+      </div>
+    </div>
+    <div class="controls-bar">
+      <div class="ctrl-group" id="p4SubControls">
+        <span class="ctrl-label">Panel 4 Subtasks</span>
+        <button class="ctrl-btn active" data-p4sub="collapsed">Collapsed</button>
+        <button class="ctrl-btn" data-p4sub="expanded">Expanded</button>
+      </div>
+      <div class="ctrl-group" id="timeControls">
+        <span class="ctrl-label">Time</span>
+        <button class="ctrl-btn active" data-time="night">Night</button>
+        <button class="ctrl-btn" data-time="midnight">Midnight</button>
+        <button class="ctrl-btn" data-time="dawn">Dawn</button>
+        <button class="ctrl-btn" data-time="day">Day</button>
+        <button class="ctrl-btn" data-time="sunset">Sunset</button>
+      </div>
+      <div class="ctrl-group" id="weatherControls">
+        <span class="ctrl-label">Weather</span>
+        <button class="ctrl-btn active" data-weather="clear">Clear</button>
+        <button class="ctrl-btn" data-weather="rain">Rain</button>
+        <button class="ctrl-btn" data-weather="storm">Storm</button>
+        <button class="ctrl-btn" data-weather="snow">Snow</button>
+      </div>
+      <div class="ctrl-group" id="skinControls">
+        <span class="ctrl-label">Theme</span>
+        <button class="ctrl-btn active" data-skin="pixel">Nocturne 8-Bit</button>
+        <button class="ctrl-btn" data-skin="thickglass">Thick Glass</button>
+        <button class="ctrl-btn" data-skin="obsidian">Obsidian Default</button>
+      </div>
+      <button class="toggle-btn active" id="rulerToggle">Lake Ruler: ON</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="phones-grid" id="phonesGrid"></section>
+
+  <section class="summary-panel">
+    <h2>Locked Architecture — Ready to Implement in Kotlin / Compose</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>Behavior &amp; Visual Spec</th>
+          <th>Files to Update</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Quiet Border-Cutout Shelves</strong></td>
+          <td>Dimmed sentence-case shelf name (<code>10.5sp</code> Medium, matching outline hue at <code>~0.72α</code>) sits directly in an open gap in the top <code>1dp</code> rim. Zero yellow, zero pill, zero background box — <code>10dp</code> top / <code>6dp</code> bottom padding.</td>
+          <td><code>CategoryShelvesPage.kt</code> + <code>ObsidianSpatialCard.kt</code> (rim stroke <code>Path</code> gap around measured label width)</td>
+        </tr>
+        <tr>
+          <td><strong>Always-On Harbor Fence Quest Log</strong></td>
+          <td>Always renders <code>QUEST LOG · N</code> + <code>[+]</code> keycap when <code>tasks.isNotEmpty()</code> (even for 1 task — clear-to-reveal-lake incentive!). Collapses to <code>✦ HARBOR CLEAR [+ ADD]</code> only at 0 tasks. Twin <code>6×9dp</code> iron mounting posts connect straight down onto the top shelf rim.</td>
+          <td><code>PixelCityTodoWidgets.kt</code> (<code>PixelCityQuestLogPlaque</code>)</td>
+        </tr>
+        <tr>
+          <td><strong>Inline Subtasks (Collapsed + Tree-Branch Expanded)</strong></td>
+          <td>Parent tasks with subtasks show a clickable <code>done/total ▾</code> badge with 3-segment mini pixel progress pips. Tapping expands an indented pixel tree (<code>├─</code> / <code>└─</code> lines) with <code>11dp</code> inline checkboxes that toggle live in SQLite &amp; auto-update the badge count.</td>
+          <td><code>ObsidianTodoBridge.kt</code> (re-expose <code>subtasks: List&lt;TodoSubtaskItem&gt;</code> &amp; <code>toggleSubtask(id)</code>) + <code>PixelCityTodoWidgets.kt</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<script src="pixel_city_engine.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const OLD_BASELINE_STACK_DP = 444;
+
+  const SHELVES_ROW1 = [
+    {
+      title: 'Daily',
+      cols: 3,
+      items: [
+        { label: 'Phone', bg: '#2B7A54', glyph: 'PH' },
+        { label: 'Chat', bg: '#2D6BA8', glyph: 'CH' },
+        { label: 'Music', bg: '#A63A50', glyph: 'MU' }
+      ]
+    },
+    {
+      title: 'On the Move',
+      cols: 2,
+      items: [
+        { label: 'Maps', bg: '#1D4E89', glyph: 'MP' },
+        { label: 'Ride', folder: ['#38BDF8', '#F2BA5A', '#5FD196', '#FF9EA6'] }
+      ]
+    }
+  ];
+
+  const SHELF_ROW2 = {
+    title: 'Social',
+    cols: 5,
+    items: [
+      { label: 'Mail', bg: '#B8443C', glyph: 'M' },
+      { label: 'Notes', bg: '#B5892E', glyph: 'N' },
+      { label: 'Photos', bg: '#3E6D8F', glyph: 'P' },
+      { label: 'X', bg: '#22283A', glyph: 'X' },
+      { label: 'More', folder: ['#A78BFA', '#38BDF8', '#FBBF24', '#34D399'] }
+    ]
+  };
+
+  function makeTripSubtasks() {
+    return [
+      { id: 's1', title: 'Book airport cab', done: true },
+      { id: 's2', title: 'Pack charger & passport', done: false },
+      { id: 's3', title: 'Print boarding pass', done: false }
+    ];
+  }
+
+  /* Per-panel interactive state so clicking subtasks/pills works independently inside each phone! */
+  const panelState = {
+    p0: { tasks: [] },
+    p1: {
+      tasks: [
+        { id: 't1', title: 'Prep for Friday trip', kind: 'default', expanded: false, subtasks: makeTripSubtasks() }
+      ]
+    },
+    p2: {
+      tasks: [
+        { id: 't1', title: 'Prep for Friday trip', kind: 'default', expanded: true, subtasks: makeTripSubtasks() }
+      ]
+    },
+    p3: {
+      tasks: [
+        { id: 't1', title: 'Prep for Friday trip', kind: 'default', expanded: false, subtasks: makeTripSubtasks() },
+        { id: 't2', title: 'Take Vitamin D capsule', kind: 'recurring', expanded: false, subtasks: [] }
+      ]
+    }
+  };
+
+  const PANELS = [
+    {
+      id: 'p0',
+      name: '0 Tasks · Harbor Clear',
+      tag: 'Reward View',
+      tagCls: 'tag-rec',
+      desc: 'Clear the Quest Log and it shrinks to the sleek fence rail, revealing 100% of the bay lake & reflections.'
+    },
+    {
+      id: 'p1',
+      name: '1 Task · Collapsed',
+      tag: 'Click 1/3 ▾',
+      tagCls: 'tag-gold',
+      desc: 'Always keeps the QUEST LOG · 1 header bar. Compact 1/3 ▾ pill shows mini progress pips; tap to expand.'
+    },
+    {
+      id: 'p2',
+      name: '1 Task · Expanded',
+      tag: 'Live Tree',
+      tagCls: 'tag-gold',
+      desc: 'Pixel tree-branch sub-objectives (├─ / └─) with inline checkboxes. Click any box to toggle 1/3 → 2/3 → 3/3!'
+    },
+    {
+      id: 'p3',
+      name: '2 Tasks · Mixed',
+      tag: 'Subtasks + WK',
+      tagCls: 'tag-alt',
+      desc: 'Quest Log with a subtask parent + recurring weekly task. Use top toggle or pill to inspect height.'
+    }
+  ];
+
+  const appState = {
+    time: 'night',
+    weather: 'clear',
+    skin: 'pixel',
+    ruler: true
+  };
+
+  const engines = [];
+  const blimpCanvases = [];
+
+  function renderIconSlot(it) {
+    if (it.folder) {
+      const dots = it.folder.map(c => `<span class="folder-dot" style="background:${c}"></span>`).join('');
+      return `
+        <div class="icon-slot">
+          <div class="app-tile folder">${dots}</div>
+          <div class="app-lbl">${it.label}</div>
+        </div>`;
+    }
+    return `
+      <div class="icon-slot">
+        <div class="app-tile" style="background:${it.bg}">${it.glyph}</div>
+        <div class="app-lbl">${it.label}</div>
+      </div>`;
+  }
+
+  function renderShelfCard(shelf, isFull) {
+    const iconsHtml = shelf.items.map(renderIconSlot).join('');
+    return `
+      <div class="shelf-card ${isFull ? 'full' : ''}" ${!isFull ? `style="flex:${shelf.cols}"` : ''}>
+        <svg class="rim-svg" aria-hidden="true"><path d=""></path></svg>
+        <div class="shelf-label">${shelf.title}</div>
+        <div class="shelf-icons-row cols-${shelf.cols}">${iconsHtml}</div>
+      </div>`;
+  }
+
+  function renderQuestHtml(panelId) {
+    const tasks = panelState[panelId].tasks;
+    const posts = `<span class="fence-post left"></span><span class="fence-post right"></span>`;
+
+    if (tasks.length === 0) {
+      return `
+        <div class="quest-card">
+          <div class="q-empty">
+            <span class="q-empty-txt">✦ HARBOR CLEAR</span>
+            <span class="q-add">+ ADD</span>
+          </div>
+          ${posts}
+        </div>`;
+    }
+
+    const overdueCount = tasks.filter(t => t.kind === 'overdue').length;
+    const rowsHtml = tasks.map(t => {
+      const cls = t.kind === 'overdue' ? 'overdue' : (t.kind === 'recurring' ? 'rec' : '');
+      let rightBadge = '';
+      if (t.subtasks && t.subtasks.length > 0) {
+        const doneCount = t.subtasks.filter(s => s.done).length;
+        const total = t.subtasks.length;
+        const allDone = doneCount === total;
+        const pips = t.subtasks.map(s => `<span class="sub-pip ${s.done ? 'filled' : ''}"></span>`).join('');
+        const arrow = t.expanded ? '▴' : '▾';
+        rightBadge = `
+          <button type="button" class="sub-pill ${t.expanded ? 'expanded' : ''} ${allDone ? 'all-done' : ''}"
+                  data-action="toggle-expand" data-panel="${panelId}" data-task="${t.id}"
+                  aria-expanded="${t.expanded ? 'true' : 'false'}">
+            <span class="sub-pips">${pips}</span>
+            <span>${doneCount}/${total} ${arrow}</span>
+          </button>`;
+      } else if (t.kind === 'recurring') {
+        rightBadge = `<span class="q-badge-wk">WK</span>`;
+      }
+
+      const subTree = (t.subtasks && t.subtasks.length > 0 && t.expanded)
+        ? `<div class="subtask-tree">
+            ${t.subtasks.map((s, idx) => `
+              <div class="sub-row ${idx === t.subtasks.length - 1 ? 'last' : ''}"
+                   data-action="toggle-sub" data-panel="${panelId}" data-task="${t.id}" data-sub="${s.id}"
+                   role="checkbox" aria-checked="${s.done ? 'true' : 'false'}">
+                <span class="sub-check ${s.done ? 'done' : ''}"></span>
+                <span class="sub-text ${s.done ? 'done' : ''}">${s.title}</span>
+              </div>`).join('')}
+          </div>`
+        : '';
+
+      return `
+        <div class="q-row">
+          <span class="q-check ${cls}"></span>
+          <span class="q-text">${t.title}</span>
+          ${rightBadge}
+        </div>
+        ${subTree}`;
+    }).join('');
+
+    return `
+      <div class="quest-card">
+        <div class="q-header">
+          <span class="q-dot ${overdueCount > 0 ? 'overdue' : ''}"></span>
+          <span class="q-title">QUEST LOG · ${tasks.length}</span>
+          <span class="q-add">+</span>
+        </div>
+        ${rowsHtml}
+        ${posts}
+      </div>`;
+  }
+
+  function drawCutoutRims() {
+    const r = appState.skin === 'pixel' ? 8 : 20;
+    document.querySelectorAll('.shelf-card').forEach(card => {
+      const svg = card.querySelector('.rim-svg');
+      const path = svg?.querySelector('path');
+      const lbl = card.querySelector('.shelf-label');
+      if (!svg || !path || !lbl) return;
+
+      const w = card.offsetWidth;
+      const h = card.offsetHeight;
+      if (w < 20 || h < 20) return;
+
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      const lblLeft = lbl.offsetLeft;
+      const lblW = lbl.offsetWidth;
+      const pad = 4;
+      const gapStart = Math.max(r + 2, lblLeft - pad);
+      const gapEnd = Math.min(w - r - 2, lblLeft + lblW + pad);
+      const s = 0.5;
+
+      const d = [
+        `M ${gapEnd} ${s}`,
+        `L ${w - r} ${s}`,
+        `A ${r - s} ${r - s} 0 0 1 ${w - s} ${r}`,
+        `L ${w - s} ${h - r}`,
+        `A ${r - s} ${r - s} 0 0 1 ${w - r} ${h - s}`,
+        `L ${r} ${h - s}`,
+        `A ${r - s} ${r - s} 0 0 1 ${s} ${h - r}`,
+        `L ${s} ${r}`,
+        `A ${r - s} ${r - s} 0 0 1 ${r} ${s}`,
+        `L ${gapStart} ${s}`
+      ].join(' ');
+      path.setAttribute('d', d);
+    });
+  }
+
+  function buildPhones() {
+    engines.length = 0;
+    blimpCanvases.length = 0;
+    const grid = document.getElementById('phonesGrid');
+    grid.innerHTML = PANELS.map(p => {
+      const taskCount = panelState[p.id].tasks.length;
+      return `
+      <article class="variant-col" data-panel="${p.id}">
+        <div class="variant-head">
+          <div class="variant-title-row">
+            <span class="variant-name">${p.name}</span>
+            <span class="tag ${p.tagCls}">${p.tag}</span>
+          </div>
+          <div class="variant-desc">${p.desc}</div>
+          <div class="metrics-strip">
+            <div class="metric-box">
+              <div class="metric-val" id="m-stack-${p.id}">—</div>
+              <div class="metric-lbl">Stack Height</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val" id="m-save-${p.id}">—</div>
+              <div class="metric-lbl">vs Old 1-Task</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val" id="m-lake-${p.id}">—</div>
+              <div class="metric-lbl">Lake Visible</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phone-scale-wrap">
+          <div class="phone-stage" id="stage-${p.id}">
+            <canvas class="city-canvas" id="city-${p.id}" width="195" height="422"></canvas>
+            <div class="alt-wallpaper"></div>
+            <canvas class="blimp-canvas" id="blimp-${p.id}" width="390" height="844" data-tasks="${taskCount}"></canvas>
+
+            <div class="ruler-layer">
+              <div class="ruler-band">
+                <span class="ruler-tag top">HORIZON · BAY TOP</span>
+                <span class="ruler-tag bot">CLIFF RIM · BAY BOTTOM</span>
+              </div>
+            </div>
+
+            <div class="status-bar">
+              <span>12:28</span>
+              <span>5G · 84%</span>
+            </div>
+
+            <div class="glance-hud">
+              <div class="moon-sprite"></div>
+              <div>
+                <div class="glance-date">Mon, 28 Dec</div>
+                <div class="glance-sub">22°C · ${appState.weather.toUpperCase()} ${appState.time.toUpperCase()}</div>
+              </div>
+            </div>
+
+            <div class="home-bottom-stack" id="stack-${p.id}">
+              <div class="quest-wrap" id="quest-${p.id}">${renderQuestHtml(p.id)}</div>
+              <div class="shelves-wrap">
+                <div class="bento-row">
+                  ${SHELVES_ROW1.map(s => renderShelfCard(s, false)).join('')}
+                </div>
+                ${renderShelfCard(SHELF_ROW2, true)}
+              </div>
+              <div class="indicator-row">
+                <div class="indicator-pill">
+                  <span class="ind-dot active"></span>
+                  <span class="ind-dot"></span>
+                  <span class="ind-dot"></span>
+                </div>
+              </div>
+              <div class="dock-wrap">
+                <div class="dock-bar">
+                  <div class="dock-icon" style="background:#2A7A58">PH</div>
+                  <div class="dock-icon" style="background:#2E63A6">BR</div>
+                  <div class="dock-icon" style="background:#8F4A9E">CM</div>
+                  <div class="dock-icon" style="background:#B86B2B">MS</div>
+                  <div class="dock-drawer-btn"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                </div>
+              </div>
+            </div>
+            <div class="nav-pill"></div>
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+
+    PANELS.forEach(p => {
+      const c = document.getElementById(`city-${p.id}`);
+      const eng = window.PixelCityEngine.createEngine(c, {
+        time: appState.time,
+        weather: appState.weather,
+        holiday: 'none',
+        fps: 8
+      });
+      engines.push(eng);
+      blimpCanvases.push(document.getElementById(`blimp-${p.id}`));
+    });
+
+    applySkin();
+    requestAnimationFrame(() => {
+      drawCutoutRims();
+      measureAll();
+    });
+  }
+
+  function refreshPanelQuest(panelId) {
+    const el = document.getElementById(`quest-${panelId}`);
+    if (el) el.innerHTML = renderQuestHtml(panelId);
+    // Keep Panel 4 top toggle synced if user clicked pill directly inside Panel 4
+    if (panelId === 'p3') {
+      const expanded = !!panelState.p3.tasks[0]?.expanded;
+      document.querySelectorAll('#p4SubControls .ctrl-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.p4sub === (expanded ? 'expanded' : 'collapsed'));
+      });
+    }
+    requestAnimationFrame(measureAll);
+  }
+
+  /* Delegate clicks on subtask expand pills & inline subtask checkboxes */
+  document.getElementById('phonesGrid').addEventListener('click', (e) => {
+    const expandBtn = e.target.closest('[data-action="toggle-expand"]');
+    if (expandBtn) {
+      const pid = expandBtn.dataset.panel;
+      const tid = expandBtn.dataset.task;
+      const task = panelState[pid]?.tasks.find(t => t.id === tid);
+      if (task) {
+        task.expanded = !task.expanded;
+        refreshPanelQuest(pid);
+      }
+      return;
+    }
+    const subRow = e.target.closest('[data-action="toggle-sub"]');
+    if (subRow) {
+      const pid = subRow.dataset.panel;
+      const tid = subRow.dataset.task;
+      const sid = subRow.dataset.sub;
+      const task = panelState[pid]?.tasks.find(t => t.id === tid);
+      const sub = task?.subtasks?.find(s => s.id === sid);
+      if (sub) {
+        sub.done = !sub.done;
+        refreshPanelQuest(pid);
+      }
+    }
+  });
+
+  const BLIMP_LANES = [
+    { worldY: 122, depth: 0.78, period: 26000, phase: 0.14, color: '#F2BA5A', hw: 58 },
+    { worldY: 96,  depth: 0.56, period: 34000, phase: 0.62, color: '#8CE2FF', hw: 64 }
+  ];
+
+  function drawBlimps(nowMs) {
+    const showWaveFactor = appState.weather === 'storm' ? 0.35 : (appState.weather === 'rain' ? 0.58 : 1.0);
+    for (const cv of blimpCanvases) {
+      const count = Number(cv.dataset.tasks || 0);
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, 390, 844);
+      if (!count) continue;
+
+      const labels = ['PREP FOR FRIDAY TRIP', 'TAKE VITAMIN D CAPSULE'].slice(0, count);
+      const sorted = labels.map((label, i) => ({ label, i, lane: BLIMP_LANES[i % BLIMP_LANES.length] }))
+        .sort((a, b) => a.lane.depth - b.lane.depth);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(56, 414, 276, 52);
+      ctx.clip();
+      for (const { lane } of sorted) {
+        const ang = (((nowMs / lane.period) + lane.phase) % 1) * Math.PI * 2;
+        const cx = 195 + Math.sin(ang) * lane.hw * 2;
+        const px = 1.28 * lane.depth;
+        const altNorm = Math.max(0, Math.min(1, (146 - lane.worldY) / 56));
+        const ry = (212 + altNorm * 16) * 2;
+        const baseA = (0.18 + lane.depth * 0.24) * showWaveFactor;
+        for (let s = 0; s < 5; s++) {
+          const wave = Math.sin(s * 0.95 + nowMs * 0.0032 + cx * 0.015) * (2.2 + s * 0.6);
+          const w = (22 * px) * (1 - Math.abs(s - 2) * 0.16);
+          ctx.fillStyle = s === 2 ? lane.color : (s === 3 ? '#FFE293' : '#7B98CF');
+          ctx.globalAlpha = baseA * (s === 2 ? 1 : 0.65);
+          ctx.fillRect(cx + wave - w * 0.5, ry + (s - 2) * 3.2, w, 2);
+        }
+      }
+      ctx.restore();
+
+      for (const { label, i, lane } of sorted) {
+        const ang = (((nowMs / lane.period) + lane.phase) % 1) * Math.PI * 2;
+        const facingRight = Math.cos(ang) >= 0;
+        const dir = facingRight ? 1 : -1;
+        const cx = 195 + Math.sin(ang) * lane.hw * 2;
+        const cy = lane.worldY * 2 + Math.sin(nowMs * 0.002 + i * 1.9) * 2.5 * lane.depth;
+        const px = 1.28 * lane.depth;
+
+        ctx.font = `700 ${Math.round(6.5 + lane.depth * 2.5)}px Silkscreen, monospace`;
+        const tw = Math.min(155, ctx.measureText(label).width);
+        const bw = tw + 14;
+        const bh = 13;
+        const tailX = cx - dir * 11 * px;
+        const leadX = tailX - dir * 7 * px;
+        const trailX = leadX - dir * bw;
+        const topY = cy - bh * 0.5 + Math.sin(nowMs * 0.005 + i) * 1.0;
+
+        ctx.globalAlpha = 0.7;
+        ctx.strokeStyle = '#B8C6E4';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tailX, cy - 2 * px); ctx.lineTo(leadX, topY + 2);
+        ctx.moveTo(tailX, cy + 2 * px); ctx.lineTo(leadX, topY + bh - 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.90;
+        ctx.fillStyle = '#070A14';
+        ctx.strokeStyle = lane.color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(leadX, topY);
+        ctx.lineTo(trailX, topY);
+        ctx.lineTo(trailX + dir * 5, topY + bh * 0.5);
+        ctx.lineTo(trailX, topY + bh);
+        ctx.lineTo(leadX, topY + bh);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#F4ECD8';
+        ctx.textBaseline = 'middle';
+        const tx = facingRight ? (leadX - tw - 5) : (leadX + 5);
+        ctx.fillText(label, tx, topY + bh * 0.55, 155);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(dir, 1);
+        ctx.globalAlpha = 0.85 + lane.depth * 0.15;
+        ctx.fillStyle = '#070A14';
+        ctx.fillRect(-10 * px, -4.5 * px, 20 * px, 9 * px);
+        ctx.fillStyle = '#4A6299';
+        ctx.fillRect(-9 * px, -3 * px, 18 * px, 6 * px);
+        ctx.fillStyle = '#9EB4E0';
+        ctx.fillRect(-7 * px, -3.5 * px, 13 * px, 1.8 * px);
+        ctx.fillStyle = lane.color;
+        ctx.fillRect(-9 * px, -0.5 * px, 18 * px, 1.4 * px);
+        ctx.fillStyle = '#E84B59';
+        ctx.fillRect(-11 * px, -4.8 * px, 3 * px, 2.2 * px);
+        ctx.fillRect(-11 * px, 2.6 * px, 3 * px, 2.2 * px);
+        ctx.fillStyle = '#FFE293';
+        ctx.fillRect(-1.5 * px, 4.5 * px, 4.5 * px, 1.6 * px);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function applySkin() {
+    document.querySelectorAll('.phone-stage').forEach(stage => {
+      stage.classList.remove('skin-pixel', 'skin-thickglass', 'skin-obsidian');
+      stage.classList.add(`skin-${appState.skin}`);
+    });
+  }
+
+  function measureAll() {
+    const BAY_TOP = 408;
+    const BAY_BOT = 468;
+    const BAY_H = BAY_BOT - BAY_TOP;
+
+    PANELS.forEach(p => {
+      const stackEl = document.getElementById(`stack-${p.id}`);
+      const stackH = Math.round(stackEl.getBoundingClientRect().height / 0.8);
+      const stackTopY = 844 - stackH;
+      const visibleLakePx = Math.max(0, Math.min(BAY_BOT, stackTopY) - BAY_TOP);
+      const lakePct = Math.round((visibleLakePx / BAY_H) * 100);
+      const delta = OLD_BASELINE_STACK_DP - stackH;
+
+      document.getElementById(`m-stack-${p.id}`).textContent = `${stackH}dp`;
+      const saveEl = document.getElementById(`m-save-${p.id}`);
+      saveEl.textContent = delta > 0 ? `+${delta}dp` : `${delta}dp`;
+      saveEl.className = 'metric-val ' + (delta >= 50 ? 'good' : (delta >= 0 ? 'warn' : 'bad'));
+
+      const lakeEl = document.getElementById(`m-lake-${p.id}`);
+      lakeEl.textContent = `${lakePct}%`;
+      lakeEl.className = 'metric-val ' + (lakePct >= 95 ? 'good' : (lakePct >= 45 ? 'warn' : 'bad'));
+    });
+  }
+
+  function updateHeaderLabels() {
+    document.querySelectorAll('.glance-sub').forEach(el => {
+      el.textContent = `22°C · ${appState.weather.toUpperCase()} ${appState.time.toUpperCase()}`;
+    });
+  }
+
+  function bindGroup(id, key, onChange) {
+    document.getElementById(id).addEventListener('click', (e) => {
+      const btn = e.target.closest('.ctrl-btn');
+      if (!btn) return;
+      document.querySelectorAll(`#${id} .ctrl-btn`).forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      onChange(btn.dataset[key]);
+    });
+  }
+
+  bindGroup('p4SubControls', 'p4sub', (val) => {
+    panelState.p3.tasks[0].expanded = (val === 'expanded');
+    refreshPanelQuest('p3');
+  });
+  bindGroup('timeControls', 'time', (val) => {
+    appState.time = val;
+    engines.forEach(eng => eng.setState({ time: val }));
+    updateHeaderLabels();
+  });
+  bindGroup('weatherControls', 'weather', (val) => {
+    appState.weather = val;
+    engines.forEach(eng => eng.setState({ weather: val }));
+    updateHeaderLabels();
+  });
+  bindGroup('skinControls', 'skin', (val) => {
+    appState.skin = val;
+    applySkin();
+    requestAnimationFrame(() => {
+      drawCutoutRims();
+      measureAll();
+    });
+  });
+
+  const rulerBtn = document.getElementById('rulerToggle');
+  rulerBtn.addEventListener('click', () => {
+    appState.ruler = !appState.ruler;
+    document.body.classList.toggle('hide-ruler', !appState.ruler);
+    rulerBtn.classList.toggle('active', appState.ruler);
+    rulerBtn.textContent = `Lake Ruler: ${appState.ruler ? 'ON' : 'OFF'}`;
+  });
+
+  window.addEventListener('resize', () => {
+    requestAnimationFrame(() => {
+      drawCutoutRims();
+      measureAll();
+    });
+  });
+
+  buildPhones();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      drawCutoutRims();
+      measureAll();
+    });
+  }
+  const start = performance.now();
+  function loop(ts) {
+    drawBlimps(ts - start);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

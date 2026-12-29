@@ -189,10 +189,6 @@ class AppShortcutRepository(context: Context) {
         resolved
     }
 
-    fun invalidateCache() {
-        pinnedIconCache.evictAll()
-    }
-
     private fun resolveShortcutIconInternal(
         apps: LauncherApps,
         info: ShortcutInfo,

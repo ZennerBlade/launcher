@@ -138,14 +138,6 @@ data class TodayRoutineEntryView(
 )
 
 @Immutable
-data class TodoSummary(
-    val todayActiveCount: Int,
-    val overdueCount: Int,
-    val todayRoutineCount: Int,
-    val nextReminderAtMs: Long?
-)
-
-@Immutable
 data class ParsedQuickTask(
     val rawText: String,
     val title: String,

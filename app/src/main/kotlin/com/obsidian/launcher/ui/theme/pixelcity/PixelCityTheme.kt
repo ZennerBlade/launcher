@@ -9,8 +9,6 @@ import com.obsidian.launcher.ui.theme.ThemeMotionSpec
 import com.obsidian.launcher.ui.theme.ThemePalette
 import com.obsidian.launcher.ui.theme.ThemeSurfaces
 import com.obsidian.launcher.ui.theme.ThemeWallpaperSpec
-import com.obsidian.launcher.ui.theme.ThemeWidgetMode
-import com.obsidian.launcher.ui.theme.ThemeWidgetPolicy
 import com.obsidian.launcher.ui.theme.UnlockRevealStyle
 
 const val PIXEL_CITY_THEME_ID = "nocturne_8bit"
@@ -56,7 +54,6 @@ fun buildPixelCityThemeSpec(chromeStyle: String? = PixelCityChrome.CLEAN.id): La
     return LauncherThemeSpec(
         id = PIXEL_CITY_THEME_ID,
         name = "Nocturne 8-Bit",
-        tagline = "Live palette-cycling pixel skyline & 96×96 diegetic objects",
         previewSwatches = listOf(
             Color(0xFF090D20),
             Color(0xFF1E2957),
@@ -77,8 +74,6 @@ fun buildPixelCityThemeSpec(chromeStyle: String? = PixelCityChrome.CLEAN.id): La
             statusSuccess = Color(0xFF5FD196),
             statusSuccessSoft = Color(0x245FD196),
             statusSuccessText = Color(0xFFA8F0C4),
-            scrimBackdrop = Color(0xA605070E),
-            specularTop = Color(0x40F4ECD8),
             specularSide = Color(0x1CF4ECD8),
             windowBg = Color(0xFF060810),
             surfaceBg = Color(0xFF0E1324)
@@ -154,7 +149,6 @@ fun buildPixelCityThemeSpec(chromeStyle: String? = PixelCityChrome.CLEAN.id): La
             drawerTextSecondary = Color(0xFF9AA8CC),
             drawerSectionHeader = Color(0x70F2BA5A),
 
-            sidebarCornerRadius = 10.dp,
             sidebarBgTop = Color(0xC4080B19),
             sidebarBgMid = Color(0xBD0A0F20),
             sidebarBgBottom = Color(0xD1060812),
@@ -191,9 +185,6 @@ fun buildPixelCityThemeSpec(chromeStyle: String? = PixelCityChrome.CLEAN.id): La
         ),
         wallpaper = ThemeWallpaperSpec(
             overlayBackdrop = { PixelCityBackdrop() }
-        ),
-        widgets = ThemeWidgetPolicy(
-            mode = ThemeWidgetMode.NATIVE
         ),
         motion = ThemeMotionSpec(
             pageTransitionStyle = PageTransitionStyle.PIXEL_SLIDE,

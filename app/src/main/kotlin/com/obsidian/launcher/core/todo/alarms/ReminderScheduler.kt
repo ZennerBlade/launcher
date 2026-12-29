@@ -85,32 +85,33 @@ class ReminderScheduler(context: Context) {
             alarmManager.cancel(pending)
             pending.cancel()
         }
-        notificationManager.cancel(taskId.hashCode())
+        notificationManager.cancel(taskId, 0)
     }
 
     fun dismissNotification(taskId: String) {
-        notificationManager.cancel(taskId.hashCode())
+        notificationManager.cancel(taskId, 0)
     }
 
     fun postTaskNotification(taskId: String, title: String, isTimer: Boolean) {
         ensureChannels()
         val channel = if (isTimer) CHANNEL_TIMERS else CHANNEL_REMINDERS
-        val notifId = taskId.hashCode()
+        val reqCode = taskId.hashCode()
 
         val openIntent = Intent(appContext, TaskDetailActivity::class.java).apply {
+            data = Uri.parse("obsidian-todo://task/$taskId")
             putExtra(ObsidianTodoBridge.EXTRA_TASK_ID, taskId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val openPending = PendingIntent.getActivity(
             appContext,
-            notifId,
+            reqCode,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val donePending = actionPendingIntent(taskId, ACTION_MARK_DONE, notifId + 1)
-        val snooze15Pending = actionPendingIntent(taskId, ACTION_SNOOZE_15M, notifId + 2)
-        val snooze1hPending = actionPendingIntent(taskId, ACTION_SNOOZE_1H, notifId + 3)
+        val donePending = actionPendingIntent(taskId, ACTION_MARK_DONE, reqCode + 1)
+        val snooze15Pending = actionPendingIntent(taskId, ACTION_SNOOZE_15M, reqCode + 2)
+        val snooze1hPending = actionPendingIntent(taskId, ACTION_SNOOZE_1H, reqCode + 3)
 
         val notification = NotificationCompat.Builder(appContext, channel)
             .setSmallIcon(R.drawable.ic_todo_notification)
@@ -126,7 +127,7 @@ class ReminderScheduler(context: Context) {
             .build()
 
         runCatching {
-            notificationManager.notify(notifId, notification)
+            notificationManager.notify(taskId, 0, notification)
         }
     }
 

@@ -8,6 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.obsidian.launcher.LauncherApplication
 import com.obsidian.launcher.ui.todo.theme.ObsidianTodoTheme
 import java.time.LocalDate
@@ -18,6 +20,8 @@ import java.time.format.DateTimeFormatter
  * Android Share Sheet (`ACTION_SEND`), or highlighted text (`ACTION_PROCESS_TEXT`).
  */
 class QuickAddTaskActivity : ComponentActivity() {
+    private var sharedTextState by mutableStateOf("")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -26,17 +30,13 @@ class QuickAddTaskActivity : ComponentActivity() {
         val repo = app.container.todoRepository
         val settings = app.container.todoSettingsRepository
 
-        val sharedText = when (intent?.action) {
-            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-            Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
-            else -> ""
-        }
+        sharedTextState = extractSharedText(intent)
 
         setContent {
             val themeMode by settings.themeMode.collectAsState()
             ObsidianTodoTheme(themeMode = themeMode) {
                 QuickAddSheet(
-                    initialText = sharedText,
+                    initialText = sharedTextState,
                     onDismiss = { finish() },
                     onCreate = { title, dueDay, repeat, mask, remMs, timerMs, subtasks ->
                         repo.createTask(
@@ -60,5 +60,17 @@ class QuickAddTaskActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        sharedTextState = extractSharedText(intent)
+    }
+
+    private fun extractSharedText(incoming: Intent?): String = when (incoming?.action) {
+        Intent.ACTION_SEND -> incoming.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        Intent.ACTION_PROCESS_TEXT -> incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
+        else -> ""
     }
 }

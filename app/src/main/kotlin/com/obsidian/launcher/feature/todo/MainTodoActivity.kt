@@ -1,7 +1,10 @@
 ﻿package com.obsidian.launcher.feature.todo
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -37,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,6 +58,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.obsidian.launcher.LauncherApplication
 import com.obsidian.launcher.core.todo.ObsidianTodoBridge
 import com.obsidian.launcher.core.todo.model.AppThemeMode
@@ -126,7 +133,38 @@ class MainTodoActivity : ComponentActivity() {
                 val palette = LocalTodoPalette.current
                 val tasks by repo.tasks.collectAsState()
                 val routines by repo.routines.collectAsState()
-                val today = remember { LocalDate.now() }
+                var today by remember { mutableStateOf(LocalDate.now()) }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val refreshDate = {
+                        val now = LocalDate.now()
+                        if (now != today) today = now
+                    }
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) refreshDate()
+                    }
+                    val receiver = object : BroadcastReceiver() {
+                        override fun onReceive(context: Context?, intent: Intent?) {
+                            refreshDate()
+                        }
+                    }
+                    val filter = IntentFilter().apply {
+                        addAction(Intent.ACTION_DATE_CHANGED)
+                        addAction(Intent.ACTION_TIME_CHANGED)
+                        addAction(Intent.ACTION_TIMEZONE_CHANGED)
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    ContextCompat.registerReceiver(
+                        this@MainTodoActivity,
+                        receiver,
+                        filter,
+                        ContextCompat.RECEIVER_NOT_EXPORTED
+                    )
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                        runCatching { unregisterReceiver(receiver) }
+                    }
+                }
 
                 var currentTab by remember { mutableStateOf(requestedTabState.value ?: MainTab.TODAY) }
                 var expandedIds by remember { mutableStateOf(setOf<String>()) }
@@ -296,6 +334,7 @@ class MainTodoActivity : ComponentActivity() {
                                 )
                                 MainTab.ROUTINES -> RoutinesScreen(
                                     routines = routines,
+                                    today = today,
                                     selectedDayOfWeek = selectedRoutineDay,
                                     onSelectDay = {
                                         selectedRoutineDay = it
@@ -322,6 +361,7 @@ class MainTodoActivity : ComponentActivity() {
                                 )
                                 MainTab.DONE -> DoneScreen(
                                     tasks = tasks,
+                                    today = today,
                                     onRestore = { id ->
                                         repo.restoreCompletedTask(id)
                                         showToast("Task restored", null)
@@ -409,7 +449,7 @@ class MainTodoActivity : ComponentActivity() {
                             onDeleteSubtask = { repo.deleteSubtask(it) }
                         )
                     } else {
-                        detailTaskId = null
+                        LaunchedEffect(tid) { detailTaskId = null }
                     }
                 }
 

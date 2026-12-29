@@ -30,7 +30,7 @@ import com.obsidian.launcher.ui.glass.GlassPopupCard
  * biometric-preserving double-tap sleep lock (zero Accessibility Service).
  */
 @Composable
-fun AccessibilityLockGuideDialog(
+fun SleepLockGuideDialog(
     onOpenWriteSettings: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -80,15 +80,15 @@ fun AccessibilityLockGuideDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ObsidianPillChip(label = "Later", onClick = onDismiss)
+                    ObsidianPillChip(
+                        label = "Cancel",
+                        onClick = onDismiss
+                    )
                     Spacer(modifier = Modifier.width(10.dp))
                     ObsidianPillChip(
                         label = "Open Settings",
                         accent = true,
-                        onClick = {
-                            onOpenWriteSettings()
-                            onDismiss()
-                        }
+                        onClick = onOpenWriteSettings
                     )
                 }
             }

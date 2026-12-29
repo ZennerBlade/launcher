@@ -115,12 +115,6 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    fun isSpatialHomeV8Migrated(): Boolean = prefs.getBoolean("spatial_home_v8", false)
-
-    fun markSpatialHomeV8Migrated() {
-        prefs.edit().putBoolean("spatial_home_v8", true).apply()
-    }
-
     fun isOccludedFreeItemsRepairedV1(): Boolean = prefs.getBoolean("occluded_items_repaired_v1", false)
 
     fun markOccludedFreeItemsRepairedV1() {

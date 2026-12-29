@@ -1,4 +1,4 @@
-﻿package com.obsidian.launcher.core.todo.data
+package com.obsidian.launcher.core.todo.data
 
 import android.content.ContentValues
 import android.content.Context
@@ -13,19 +13,21 @@ import com.obsidian.launcher.core.todo.model.SubtaskItem
 import com.obsidian.launcher.core.todo.model.TaskItem
 import com.obsidian.launcher.core.todo.model.TaskPriority
 import com.obsidian.launcher.core.todo.model.TodayRoutineEntryView
-import com.obsidian.launcher.core.todo.model.TodoSummary
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Single source of truth for Obsidian ToDo. Every mutation commits transactionally to SQLite WAL,
- * refreshes in-memory StateFlows, syncs opt-in exact alarms, and notifies Obsidian Launcher
- * ContentObservers on /tasks/home, /routines/today, and /summary.
+ * refreshes in-memory StateFlows, and syncs opt-in exact alarms.
  */
 class TodoRepository(
     context: Context,
@@ -34,6 +36,7 @@ class TodoRepository(
 ) {
     private val appContext = context.applicationContext
     private val writeLock = Any()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _tasks = MutableStateFlow<List<TaskItem>>(emptyList())
     val tasks: StateFlow<List<TaskItem>> = _tasks.asStateFlow()
@@ -42,8 +45,10 @@ class TodoRepository(
     val routines: StateFlow<List<RoutineGroup>> = _routines.asStateFlow()
 
     init {
-        reloadAll()
-        ensurePersonalSkincareSeededOnce()
+        ioScope.launch {
+            reloadAll()
+            ensurePersonalSkincareSeededOnce()
+        }
     }
 
     private fun ensurePersonalSkincareSeededOnce() {
@@ -78,40 +83,6 @@ class TodoRepository(
     fun queryTodayRoutinesSync(today: LocalDate = LocalDate.now()): List<TodayRoutineEntryView> = synchronized(writeLock) {
         TaskVisibilityEngine.resolveTodayRoutines(loadAllRoutinesLocked(dbHelper.readableDatabase), today)
     }
-
-    fun queryWeekRoutinesSync(): List<TodayRoutineEntryView> = synchronized(writeLock) {
-        val routines = loadAllRoutinesLocked(dbHelper.readableDatabase)
-        val out = ArrayList<TodayRoutineEntryView>()
-        for (routine in routines.sortedBy { it.sortOrder }) {
-            routine.entries
-                .filter { it.dayOfWeek in 1..7 && it.contentText.isNotBlank() }
-                .sortedWith(compareBy({ it.dayOfWeek }, { it.sortOrder }))
-                .forEach { entry ->
-                    out += TodayRoutineEntryView(
-                        routineId = routine.id,
-                        routineName = routine.name,
-                        categoryTag = routine.categoryTag,
-                        dayOfWeek = entry.dayOfWeek,
-                        slotLabel = entry.slotLabel,
-                        contentText = entry.contentText,
-                        routineSortOrder = routine.sortOrder,
-                        entrySortOrder = entry.sortOrder
-                    )
-                }
-        }
-        out.sortedWith(compareBy({ it.dayOfWeek }, { it.routineSortOrder }, { it.entrySortOrder }))
-    }
-
-    fun querySummarySync(today: LocalDate = LocalDate.now(), nowMs: Long = System.currentTimeMillis()): TodoSummary =
-        synchronized(writeLock) {
-            val db = dbHelper.readableDatabase
-            TaskVisibilityEngine.resolveSummary(
-                tasks = loadAllTasksLocked(db),
-                routines = loadAllRoutinesLocked(db),
-                today = today,
-                nowMs = nowMs
-            )
-        }
 
     fun createTask(
         title: String,
@@ -178,7 +149,6 @@ class TodoRepository(
             loaded.first { it.id == id }
         }
         reminderScheduler.scheduleForTask(item, now)
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
         return item
     }
 
@@ -227,7 +197,6 @@ class TodoRepository(
         if (updated != null) {
             reminderScheduler.scheduleForTask(updated, now)
         }
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
         return updated
     }
 
@@ -279,7 +248,6 @@ class TodoRepository(
                 reminderScheduler.scheduleForTask(updated, now)
             }
         }
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
         return previous
     }
 
@@ -297,7 +265,6 @@ class TodoRepository(
             _tasks.value = loadAllTasksLocked(db)
         }
         reminderScheduler.scheduleForTask(snapshot, now)
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
     }
 
     fun completeTaskFromNotification(taskId: String) {
@@ -335,7 +302,6 @@ class TodoRepository(
             list.firstOrNull { it.id == taskId }
         }
         if (updated != null) reminderScheduler.scheduleForTask(updated, now)
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
     }
 
     fun clearCompleted() {
@@ -344,7 +310,6 @@ class TodoRepository(
             db.delete("tasks", "completed_at_ms IS NOT NULL", null)
             _tasks.value = loadAllTasksLocked(db)
         }
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
     }
 
     fun deleteTask(taskId: String) {
@@ -354,7 +319,6 @@ class TodoRepository(
             db.delete("tasks", "id = ?", arrayOf(taskId))
             _tasks.value = loadAllTasksLocked(db)
         }
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
     }
 
     fun snoozeTask(taskId: String, snoozeMinutes: Int) {
@@ -377,7 +341,6 @@ class TodoRepository(
             list.firstOrNull { it.id == taskId }
         }
         if (updated != null) reminderScheduler.scheduleForTask(updated, now)
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
     }
 
     fun snoozeTaskToTomorrowMorning(taskId: String) {
@@ -403,7 +366,6 @@ class TodoRepository(
             list.firstOrNull { it.id == taskId }
         }
         if (updated != null) reminderScheduler.scheduleForTask(updated, now)
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
     }
 
     fun addSubtask(taskId: String, title: String) {
@@ -427,7 +389,6 @@ class TodoRepository(
             db.update("tasks", ContentValues().apply { put("updated_at_ms", now) }, "id = ?", arrayOf(taskId))
             _tasks.value = loadAllTasksLocked(db)
         }
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
     }
 
     fun toggleSubtask(subtaskId: String): Boolean {
@@ -451,7 +412,6 @@ class TodoRepository(
             _tasks.value = loadAllTasksLocked(db)
             true
         }
-        if (toggled) notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
         return toggled
     }
 
@@ -461,10 +421,9 @@ class TodoRepository(
             db.delete("subtasks", "id = ?", arrayOf(subtaskId))
             _tasks.value = loadAllTasksLocked(db)
         }
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = false)
     }
 
-    // ── Read-Only Weekly Reference Routines (ZERO Checkboxes) ──
+    // -- Read-Only Weekly Reference Routines (ZERO Checkboxes) --
 
     fun createRoutine(name: String, categoryTag: String? = null, initialSlots: List<String> = listOf("Reference")): RoutineGroup {
         val cleanName = name.trim()
@@ -505,7 +464,6 @@ class TodoRepository(
             _routines.value = all
             all.first { it.id == routineId }
         }
-        notifyBridgeObservers(tasksChanged = false, routinesChanged = true)
         return group
     }
 
@@ -537,7 +495,6 @@ class TodoRepository(
             }
             _routines.value = loadAllRoutinesLocked(db)
         }
-        notifyBridgeObservers(tasksChanged = false, routinesChanged = true)
     }
 
     fun deleteRoutine(routineId: String) {
@@ -546,7 +503,6 @@ class TodoRepository(
             db.delete("routines", "id = ?", arrayOf(routineId))
             _routines.value = loadAllRoutinesLocked(db)
         }
-        notifyBridgeObservers(tasksChanged = false, routinesChanged = true)
     }
 
     fun seedStarterSkincareTemplate() {
@@ -614,11 +570,13 @@ class TodoRepository(
             }
             _routines.value = loadAllRoutinesLocked(db)
         }
-        notifyBridgeObservers(tasksChanged = false, routinesChanged = true)
     }
 
     fun replaceAllFromBackup(tasks: List<TaskItem>, routines: List<RoutineGroup>) {
+        val removedTaskIds: List<String>
         synchronized(writeLock) {
+            val incomingIds = tasks.map { it.id }.toHashSet()
+            removedTaskIds = _tasks.value.map { it.id }.filter { it !in incomingIds }
             val db = dbHelper.writableDatabase
             db.beginTransaction()
             try {
@@ -684,25 +642,24 @@ class TodoRepository(
             _tasks.value = loadAllTasksLocked(db)
             _routines.value = loadAllRoutinesLocked(db)
         }
+        for (id in removedTaskIds) {
+            reminderScheduler.cancelForTask(id)
+        }
         rescheduleAllPendingReminders()
-        notifyBridgeObservers(tasksChanged = true, routinesChanged = true)
     }
 
     fun rescheduleAllPendingReminders() {
         val now = System.currentTimeMillis()
+        val todayEpochDay = LocalDate.now().toEpochDay()
         val snapshot = synchronized(writeLock) {
             loadAllTasksLocked(dbHelper.readableDatabase)
         }
         for (t in snapshot) {
-            if (t.completedAtMs == null && (t.effectiveReminderMs ?: 0L) > now) {
+            val doneForCycle = t.isRecurring && t.lastCompletedCycleDay == todayEpochDay
+            if (t.completedAtMs == null && !doneForCycle && (t.effectiveReminderMs ?: 0L) > now) {
                 reminderScheduler.scheduleForTask(t, now)
             }
         }
-    }
-
-    @Suppress("UNUSED_PARAMETER")
-    private fun notifyBridgeObservers(tasksChanged: Boolean, routinesChanged: Boolean) {
-        // In-process StateFlow updates propagate directly to Obsidian Launcher UI in 0 ms.
     }
 
     private fun loadAllTasksLocked(db: SQLiteDatabase): List<TaskItem> {

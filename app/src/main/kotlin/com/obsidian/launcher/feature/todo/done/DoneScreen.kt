@@ -50,11 +50,11 @@ private val DoneTimeOnlyFmt = DateTimeFormatter.ofPattern("h:mm a")
 fun DoneScreen(
     tasks: List<TaskItem>,
     onRestore: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now()
 ) {
     val palette = LocalTodoPalette.current
     val completed = remember(tasks) { TaskVisibilityEngine.resolveCompletedTasks(tasks) }
-    val today = remember { LocalDate.now() }
 
     if (completed.isEmpty()) {
         Column(

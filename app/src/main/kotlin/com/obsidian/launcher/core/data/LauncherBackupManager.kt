@@ -337,7 +337,7 @@ object LauncherBackupManager {
         val appContext = context.applicationContext
         root.optJSONObject("settings_prefs")?.let { prefsObj ->
             val sp = appContext.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
-            importPrefs(sp, prefsObj, forceFlags = mapOf("spatial_home_v8" to true))
+            importPrefs(sp, prefsObj)
         }
         settingsRepository.reloadFromPrefs()
 

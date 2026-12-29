@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 import com.obsidian.launcher.core.model.LauncherSettings
 import com.obsidian.launcher.core.smarthome.decodeHtmlEntities
 import com.obsidian.launcher.core.smarthome.isSamsungTvDescriptor
-import com.obsidian.launcher.core.todo.parseTodoSubtasksJson
 import com.obsidian.launcher.ui.theme.pixelcity.Nocturne8BitTheme
 import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityAtmosphereStore
@@ -40,8 +39,6 @@ class ThemeRegistryTest {
     fun defaultThemeMatchesV1Contracts() {
         val def = ThemeRegistry.resolve(ThemeRegistry.DEFAULT_THEME_ID)
         assertEquals("obsidian_default", def.id)
-        assertEquals(ThemeWidgetMode.NATIVE, def.widgets.mode)
-        assertNull(def.wallpaper.wallpaperResId)
         assertNull(def.wallpaper.overlayBackdrop)
         assertFalse(def.icons.overridesUserIconPack)
         assertTrue(def.optics.enableAgslBevel)
@@ -65,9 +62,7 @@ class ThemeRegistryTest {
         val resolved = ThemeRegistry.resolve(THICK_GLASS_THEME_ID)
         assertEquals(THICK_GLASS_THEME_ID, resolved.id)
         assertTrue(resolved.icons.overridesUserIconPack)
-        assertNull(resolved.wallpaper.wallpaperResId)
         assertNull(resolved.wallpaper.overlayBackdrop)
-        assertEquals(ThemeWidgetMode.NATIVE, resolved.widgets.mode)
         assertEquals(PageTransitionStyle.CRYSTAL_PRISM, resolved.motion.pageTransitionStyle)
         assertEquals(UnlockRevealStyle.CRYSTAL_BLOOM, resolved.motion.unlockRevealStyle)
         assertNotNull(ThemeRegistry.iconProviderFor(THICK_GLASS_THEME_ID))
@@ -193,7 +188,12 @@ class ThemeRegistryTest {
         assertEquals(PixelCityTimeOfDay.NIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(22))
 
         // Sunrise 6:40 AM (400), Sunset 6:00 PM (1080)
+        // Midnight window boundary checks (00:00, 02:00, 04:29 -> MIDNIGHT; 04:30, 23:59 -> NIGHT)
+        assertEquals(PixelCityTimeOfDay.MIDNIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(0, 400, 1080))
         assertEquals(PixelCityTimeOfDay.MIDNIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(120, 400, 1080))
+        assertEquals(PixelCityTimeOfDay.MIDNIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(269, 400, 1080))
+        assertEquals(PixelCityTimeOfDay.NIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(270, 400, 1080))
+        assertEquals(PixelCityTimeOfDay.NIGHT, PixelCityTimeOfDay.AUTO.resolveEffective(1439, 400, 1080))
         assertEquals(PixelCityTimeOfDay.DAWN, PixelCityTimeOfDay.AUTO.resolveEffective(400, 400, 1080))
         assertEquals(PixelCityTimeOfDay.DAY, PixelCityTimeOfDay.AUTO.resolveEffective(780, 400, 1080))
         assertEquals(PixelCityTimeOfDay.SUNSET, PixelCityTimeOfDay.AUTO.resolveEffective(1060, 400, 1080))
@@ -363,7 +363,7 @@ class ThemeRegistryTest {
     }
 
     @Test
-    fun obsidianTodoBridgeDefaultsAndSubtaskJsonParser() {
+    fun obsidianTodoBridgeDefaultsAndTodoModes() {
         assertEquals(0.85f, LauncherSettings().themePixelQuestOpacity, 1e-4f)
         assertEquals("both", LauncherSettings().themePixelTodoMode)
         assertEquals(PixelCityTodoMode.BOTH, PixelCityTodoMode.fromId(null))
@@ -372,9 +372,6 @@ class ThemeRegistryTest {
         assertEquals(PixelCityTodoMode.QUEST_LOG, PixelCityTodoMode.fromId("quest_log"))
         assertEquals(PixelCityTodoMode.BLIMPS, PixelCityTodoMode.fromId("blimps"))
         assertEquals(PixelCityTodoMode.OFF, PixelCityTodoMode.fromId("off"))
-        assertTrue(parseTodoSubtasksJson(null).isEmpty())
-        assertTrue(parseTodoSubtasksJson("").isEmpty())
-        assertTrue(parseTodoSubtasksJson("not-json").isEmpty())
     }
 
     @Test

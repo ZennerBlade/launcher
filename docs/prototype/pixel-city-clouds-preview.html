@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nocturne 8-Bit — 3-Depth Clouds &amp; Altitude Preview</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --panel: #10141f;
+      --panel-2: #151b2a;
+      --border: rgba(176, 192, 235, 0.22);
+      --border-strong: rgba(212, 224, 255, 0.42);
+      --text: #eef2ff;
+      --muted: #93a0c2;
+      --accent: #f2f5ff;
+      --accent-ink: #0a0d16;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 24px 36px;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(56, 84, 152, 0.16), transparent 45%),
+        radial-gradient(circle at 85% 10%, rgba(120, 74, 102, 0.12), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .seg {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(5, 8, 16, 0.72);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+
+    button:hover { color: var(--text); }
+    button.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .ctrl-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      min-width: 68px;
+    }
+
+    .ctrl-btn:hover { border-color: var(--border-strong); }
+
+    .scrubber-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 200px;
+      min-width: 180px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: #cbd7f8;
+      cursor: pointer;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(16, 20, 31, 0.78);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .legend-item strong { color: var(--text); display: block; font-size: 12px; }
+    .legend-item span { color: var(--muted); font-size: 11px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: border-color 140ms ease, transform 140ms ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .card-head {
+      padding: 10px 12px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 620;
+    }
+
+    .card-tag {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(5, 8, 16, 0.55);
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      background: #05070c;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-top: 1px solid rgba(176, 192, 235, 0.12);
+      border-bottom: 1px solid rgba(176, 192, 235, 0.12);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .swatches {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px 10px;
+      flex-wrap: wrap;
+    }
+
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      color: var(--muted);
+      background: rgba(5, 8, 16, 0.5);
+      border: 1px solid rgba(176, 192, 235, 0.14);
+      padding: 2px 6px 2px 4px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .swatch i {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    /* Fullscreen modal zoom */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 12, 0.90);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 20;
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-inner {
+      max-width: 960px;
+      width: 100%;
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-body {
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+      background: #04060b;
+    }
+
+    .modal-body canvas {
+      width: auto;
+      max-width: 100%;
+      max-height: 76vh;
+    }
+
+    .section-title {
+      margin: 22px 0 10px;
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-title span {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .status.ok { color: #8de6b6; }
+    .status.err { color: #ff8e8e; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Nocturne 8-Bit — 3-Depth Clouds &amp; Skyline Altitude</h1>
+      <p class="subtitle">Rendered directly from compiled <code>PixelCityEngine</code> (24-frame pixel-exact animated sprite sheets). Click any card to inspect larger.</p>
+    </div>
+    <div id="loadStatus" class="status">Loading 8 animated sprite sheets…</div>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="View crop">
+      <button id="viewCloseup" class="active" data-view="closeup">Skyline Close-Up (y 36..210)</button>
+      <button id="viewFull" data-view="full">Full Screen (195×422)</button>
+    </div>
+
+    <div class="seg" role="group" aria-label="Shadows toggle">
+      <button id="shadowOn" class="active" data-shadows="on">Shadows: ON</button>
+      <button id="shadowOff" data-shadows="off">Shadows: OFF</button>
+    </div>
+
+    <button id="playBtn" class="ctrl-btn">Pause</button>
+
+    <div class="seg" role="group" aria-label="Frame rate">
+      <button data-fps="4">4 fps</button>
+      <button class="active" data-fps="8">8 fps</button>
+    </div>
+
+    <div class="scrubber-wrap">
+      <span class="mono">Frame</span>
+      <input id="scrubber" type="range" min="0" max="23" value="0" />
+      <span id="frameLabel" class="mono">00 / 23</span>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#7CB0DE"></div>
+      <div>
+        <strong>Far (depth = 0 · y 52..71)</strong>
+        <span>Behind ALL buildings &amp; spires · soft upper-sky tone</span>
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#B5CDE3"></div>
+      <div>
+        <strong>Mid (depth = 1 · y 74..92)</strong>
+        <span>Solid behind ALL hero towers &amp; glowing red beacons</span>
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#F7FBFF"></div>
+      <div>
+        <strong>Near (depth = 2 · y 89..99)</strong>
+        <span>Solid foreground clouds + moving cast shadows on building crowns</span>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section-title">Sun Position &amp; Moon Phase Intensity Proof <span>Continuous celestial angle + constant Sun (100%) vs. phase-scaled Moon + weather attenuation</span></h2>
+  <div id="proofGrid" class="grid"></div>
+
+  <h2 class="section-title">Lock Screen Distant Vista — Synced Clouds &amp; Physical Shadows <span>PixelCityDistantEngine live wallpaper parity (Far/Mid behind hero towers &amp; beacon, Near crowns + cast shadows)</span></h2>
+  <div id="lockGrid" class="grid"></div>
+
+  <h2 class="section-title">Weather, Cloud Depths &amp; Time of Day <span>Full-moon phase used on Night cloudy/snow/storm cards</span></h2>
+  <div id="grid" class="grid"></div>
+
+  <div id="modal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <div>
+          <strong id="modalTitle">Scene</strong>
+          <div id="modalSub" class="mono"></div>
+        </div>
+        <button id="modalClose" class="ctrl-btn">Close</button>
+      </div>
+      <div class="modal-body">
+        <canvas id="modalCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SRC_W = 195;
+    const SRC_H = 422;
+    const FRAMES = 24;
+    const CROP_Y = 36;
+    const CROP_H = 174; // y 36..210
+
+    const PROOF_SCENES = [
+      { id: "day_morning",    title: "Day · Morning (Sun Left)",     tag: "Cast → Right", file: "day_morning.png",    far: "#7CB0DE", mid: "#B5CDE3", near: "#F7FBFF", note: "100% Sun" },
+      { id: "day_noon",       title: "Day · Noon (Sun Overhead)",    tag: "Tight Down",   file: "day_noon.png",       far: "#7CB0DE", mid: "#B5CDE3", near: "#F7FBFF", note: "100% Sun" },
+      { id: "night_fullmoon", title: "Night · Full Moon (Clear)",    tag: "100% Lunar",   file: "night_fullmoon.png", far: "#19234A", mid: "#2D3C70", near: "#5367A0", note: "Cast ← Left" },
+      { id: "night_newmoon",  title: "Night · New Moon (Clear)",     tag: "0% Lunar",     file: "night_newmoon.png",  far: "#19234A", mid: "#2D3C70", near: "#5367A0", note: "Faded Away" }
+    ];
+
+    const SCENES = [
+      { id: "day_cloudy",    title: "Day · Cloudy",           tag: "42% weather", file: "day_cloudy.png",    far: "#7CB0DE", mid: "#B5CDE3", near: "#F7FBFF" },
+      { id: "day_snow",      title: "Day · Clear + Snow",     tag: "36% weather", file: "day_snow.png",      far: "#7CB0DE", mid: "#B5CDE3", near: "#F7FBFF" },
+      { id: "day_clear",     title: "Day · Clear",            tag: "100% clear",  file: "day_clear.png",     far: "#7CB0DE", mid: "#B5CDE3", near: "#F7FBFF" },
+      { id: "sunset_cloudy", title: "Sunset · Cloudy",        tag: "42% weather", file: "sunset_cloudy.png", far: "#6A3159", mid: "#C25C59", near: "#F5A16E" },
+      { id: "night_cloudy",  title: "Night · Cloudy",         tag: "Full × 42%",  file: "night_cloudy.png",  far: "#19234A", mid: "#2D3C70", near: "#5367A0" },
+      { id: "dawn_cloudy",   title: "Dawn · Cloudy",          tag: "42% weather", file: "dawn_cloudy.png",   far: "#5A426B", mid: "#A86C78", near: "#E8AB91" },
+      { id: "night_snow",    title: "Night · 3-Depth Snow",   tag: "Full × 36%",  file: "night_snow.png",    far: "#19234A", mid: "#2D3C70", near: "#5367A0" },
+      { id: "night_storm",   title: "Night · Thunderstorm",   tag: "Bolt flash!", file: "night_storm.png",   far: "#19234A", mid: "#2D3C70", near: "#5367A0" }
+    ];
+
+    const LOCK_SCENES = [
+      { id: "lock_day_morning",    title: "Lock · Day Morning (Cloudy)",  tag: "Sun ← Left",   file: "lock_day_morning.png",    far: "#6D9ECC", mid: "#A9C3DB", near: "#EFF6FC", isLock: true },
+      { id: "lock_sunset_cloudy",  title: "Lock · Sunset (Cloudy)",       tag: "Sun → Right",  file: "lock_sunset_cloudy.png",  far: "#602C52", mid: "#B55454", near: "#ED9868", isLock: true },
+      { id: "lock_night_fullmoon", title: "Lock · Full Moon (Clear)",     tag: "100% Lunar",   file: "lock_night_fullmoon.png", far: "#161F42", mid: "#293766", near: "#4D6096", isLock: true },
+      { id: "lock_night_newmoon",  title: "Lock · New Moon (Clear)",      tag: "0% Lunar",     file: "lock_night_newmoon.png",  far: "#161F42", mid: "#293766", near: "#4D6096", isLock: true }
+    ];
+
+    const ALL_SCENES = [...PROOF_SCENES, ...LOCK_SCENES, ...SCENES];
+
+    let viewMode = "closeup";
+    let showShadows = true;
+    let fps = 8;
+    let playing = true;
+    let frame = 0;
+    let lastTs = 0;
+    let loadedCount = 0;
+    let failedCount = 0;
+    let modalScene = null;
+    const TOTAL_SHEETS = ALL_SCENES.length * 2;
+
+    const proofGrid = document.getElementById("proofGrid");
+    const lockGrid = document.getElementById("lockGrid");
+    const grid = document.getElementById("grid");
+    const statusEl = document.getElementById("loadStatus");
+    const scrubber = document.getElementById("scrubber");
+    const frameLabel = document.getElementById("frameLabel");
+    const playBtn = document.getElementById("playBtn");
+    const modal = document.getElementById("modal");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalSub = document.getElementById("modalSub");
+    const modalCanvas = document.getElementById("modalCanvas");
+    const modalCtx = modalCanvas.getContext("2d");
+
+    function createCard(scene, container) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div class="card-head">
+          <div class="card-title">${scene.title}</div>
+          <div class="card-tag">${scene.tag}</div>
+        </div>
+        <div class="canvas-wrap"><canvas></canvas></div>
+        <div class="swatches">
+          <span class="swatch"><i style="background:${scene.far}"></i>Far ${scene.far}</span>
+          <span class="swatch"><i style="background:${scene.mid}"></i>Mid ${scene.mid}</span>
+          <span class="swatch"><i style="background:${scene.near}"></i>Near ${scene.near}</span>
+        </div>
+      `;
+      const canvas = card.querySelector("canvas");
+      const ctx = canvas.getContext("2d");
+      const imgShadow = new Image();
+      const imgNoShadow = new Image();
+      imgShadow.src = `cloud-preview-frames/${scene.file}?v=4`;
+      imgNoShadow.src = `cloud-preview-frames/${scene.file.replace(".png", "_noshadow.png")}?v=4`;
+
+      const entry = { scene, card, canvas, ctx, imgShadow, imgNoShadow, readyShadow: false, readyNoShadow: false };
+      imgShadow.onload = () => {
+        entry.readyShadow = true;
+        loadedCount++;
+        updateStatus();
+        drawEntry(entry);
+      };
+      imgNoShadow.onload = () => {
+        entry.readyNoShadow = true;
+        loadedCount++;
+        updateStatus();
+        drawEntry(entry);
+      };
+      const onErr = () => {
+        failedCount++;
+        updateStatus();
+      };
+      imgShadow.onerror = onErr;
+      imgNoShadow.onerror = onErr;
+      card.addEventListener("click", () => openModal(entry));
+      container.appendChild(card);
+      return entry;
+    }
+
+    const entries = [
+      ...PROOF_SCENES.map(s => createCard(s, proofGrid)),
+      ...LOCK_SCENES.map(s => createCard(s, lockGrid)),
+      ...SCENES.map(s => createCard(s, grid))
+    ];
+
+    function activeImg(entry) {
+      return showShadows ? entry.imgShadow : entry.imgNoShadow;
+    }
+
+    function isEntryReady(entry) {
+      return showShadows ? entry.readyShadow : entry.readyNoShadow;
+    }
+
+    function updateStatus() {
+      if (failedCount > 0) {
+        statusEl.textContent = `Loaded ${loadedCount}/${TOTAL_SHEETS} (${failedCount} failed)`;
+        statusEl.className = "status err";
+      } else if (loadedCount === TOTAL_SHEETS) {
+        statusEl.textContent = `All ${TOTAL_SHEETS}/${TOTAL_SHEETS} sprite sheets loaded (Shadows ${showShadows ? "ON" : "OFF"})`;
+        statusEl.className = "status ok";
+      } else {
+        statusEl.textContent = `Loading ${loadedCount}/${TOTAL_SHEETS} sprite sheets…`;
+      }
+    }
+
+    function sizeCanvas(canvas) {
+      const scale = viewMode === "closeup" ? 3 : 2;
+      const targetW = SRC_W * scale;
+      const targetH = (viewMode === "closeup" ? CROP_H : SRC_H) * scale;
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    }
+
+    function drawTo(ctx, canvas, img, f, forceScale, isLock) {
+      const sy = viewMode === "closeup" ? (isLock ? 192 : CROP_Y) : 0;
+      const sh = viewMode === "closeup" ? CROP_H : SRC_H;
+      const scale = forceScale || (viewMode === "closeup" ? 3 : 2);
+      const tw = SRC_W * scale;
+      const th = sh * scale;
+      if (canvas.width !== tw || canvas.height !== th) {
+        canvas.width = tw;
+        canvas.height = th;
+      }
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, tw, th);
+      ctx.drawImage(img, f * SRC_W, sy, SRC_W, sh, 0, 0, tw, th);
+    }
+
+    function drawEntry(entry) {
+      if (!isEntryReady(entry)) return;
+      drawTo(entry.ctx, entry.canvas, activeImg(entry), frame, undefined, entry.scene.isLock);
+    }
+
+    function drawAll() {
+      entries.forEach(drawEntry);
+      if (modalScene && isEntryReady(modalScene)) {
+        drawTo(modalCtx, modalCanvas, activeImg(modalScene), frame, viewMode === "closeup" ? 4 : 2, modalScene.scene.isLock);
+      }
+      scrubber.value = String(frame);
+      frameLabel.textContent = `${String(frame).padStart(2, "0")} / ${FRAMES - 1}`;
+    }
+
+    function openModal(entry) {
+      modalScene = entry;
+      modalTitle.textContent = entry.scene.title;
+      modalSub.textContent = `Far ${entry.scene.far} · Mid ${entry.scene.mid} · Near ${entry.scene.near}`;
+      modal.classList.add("open");
+      drawAll();
+    }
+
+    document.getElementById("modalClose").addEventListener("click", () => {
+      modal.classList.remove("open");
+      modalScene = null;
+    });
+    modal.addEventListener("click", e => {
+      if (e.target === modal) {
+        modal.classList.remove("open");
+        modalScene = null;
+      }
+    });
+
+    document.querySelectorAll("[data-view]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        viewMode = btn.dataset.view;
+        document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b === btn));
+        drawAll();
+      });
+    });
+
+    document.querySelectorAll("[data-shadows]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        showShadows = btn.dataset.shadows === "on";
+        document.querySelectorAll("[data-shadows]").forEach(b => b.classList.toggle("active", b === btn));
+        updateStatus();
+        drawAll();
+      });
+    });
+
+    document.querySelectorAll("[data-fps]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        fps = Number(btn.dataset.fps);
+        document.querySelectorAll("[data-fps]").forEach(b => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    playBtn.addEventListener("click", () => {
+      playing = !playing;
+      playBtn.textContent = playing ? "Pause" : "Play";
+    });
+
+    scrubber.addEventListener("input", () => {
+      frame = Number(scrubber.value);
+      drawAll();
+    });
+
+    function loop(ts) {
+      if (playing && ts - lastTs >= 1000 / fps) {
+        lastTs = ts;
+        frame = (frame + 1) % FRAMES;
+        drawAll();
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

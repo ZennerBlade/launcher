@@ -22,11 +22,9 @@ import com.obsidian.launcher.core.todo.model.AppThemeMode
 
 @Immutable
 data class TodoPalette(
-    val isDark: Boolean,
     val bgGround: Color,
     val bgSurface: Color,
     val bgRecessed: Color,
-    val bgScrim: Color,
     val borderHairline: Color,
     val borderStrong: Color,
     val inkPrimary: Color,
@@ -45,11 +43,9 @@ data class TodoPalette(
 )
 
 val GraphiteStudioPalette = TodoPalette(
-    isDark = true,
     bgGround = Color(0xFF12151B),
     bgSurface = Color(0xFF1A1E26),
     bgRecessed = Color(0xFF0E1116),
-    bgScrim = Color(0x9E06080C),
     borderHairline = Color(0xFF272D39),
     borderStrong = Color(0xFF374051),
     inkPrimary = Color(0xFFEEF1F6),
@@ -68,11 +64,9 @@ val GraphiteStudioPalette = TodoPalette(
 )
 
 val MineralDaylightPalette = TodoPalette(
-    isDark = false,
     bgGround = Color(0xFFF5F6F8),
     bgSurface = Color(0xFFFFFFFF),
     bgRecessed = Color(0xFFECEFF4),
-    bgScrim = Color(0x5C14181F),
     borderHairline = Color(0xFFE2E6EC),
     borderStrong = Color(0xFFC9D1DD),
     inkPrimary = Color(0xFF14181F),

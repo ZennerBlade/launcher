@@ -88,9 +88,11 @@ import com.obsidian.launcher.ui.theme.pixelcity.PixelCityHoliday
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityMotionState
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityRuntimeState
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTimeOfDay
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTodoMode
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityWeather
 import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassBackdrop
 import com.obsidian.launcher.ui.theme.thickglass.LocalThickGlassMotion
+import com.obsidian.launcher.ui.theme.thickglass.SystemWallpaperOpticalStore
 import com.obsidian.launcher.ui.theme.thickglass.THICK_GLASS_THEME_ID
 import com.obsidian.launcher.ui.theme.thickglass.ThickGlassMotionState
 import com.obsidian.launcher.ui.theme.thickglass.rememberSystemWallpaperBackdropState
@@ -397,26 +399,46 @@ class MainLauncherActivity : ComponentActivity() {
                         }
                     }
                 }
-                val isPixelOverlayCovering = showSettings || drawerAnim.value > 0.05f || sidebarAnim.value > 0.05f
+                LaunchedEffect(activeTheme.id) {
+                    if (activeTheme.id != THICK_GLASS_THEME_ID) {
+                        SystemWallpaperOpticalStore.clearCache()
+                    }
+                }
+                val isPixelOverlayCovering by remember {
+                    derivedStateOf { showSettings || drawerAnim.value > 0.05f || sidebarAnim.value > 0.05f }
+                }
                 val pixelUpperDimTarget = if (currentHomePageId == settings.defaultHomePageId) 0f else 0.56f
-                val pixelUpperDimAlpha by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = pixelUpperDimTarget,
-                    animationSpec = tween(durationMillis = 220),
-                    label = "pixelUpperSkyDim"
-                )
+                val pixelUpperDimAnim = remember { Animatable(pixelUpperDimTarget) }
+                LaunchedEffect(pixelUpperDimTarget) {
+                    pixelUpperDimAnim.animateTo(
+                        targetValue = pixelUpperDimTarget,
+                        animationSpec = tween(durationMillis = 220)
+                    ) {
+                        pixelCityMotion.upperSkyDimAlpha.floatValue = value
+                    }
+                }
+                LaunchedEffect(activeTheme.id, rootSettings.themePixelTodoMode) {
+                    pixelCityMotion.showBlimps.value =
+                        PixelCityTodoMode.fromId(rootSettings.themePixelTodoMode).showBlimps
+                    if (activeTheme.id == PIXEL_CITY_THEME_ID) {
+                        container.obsidianTodoBridge.state.collect { st ->
+                            pixelCityMotion.blimpTasks.value = st.tasks
+                        }
+                    } else {
+                        pixelCityMotion.blimpTasks.value = emptyList()
+                    }
+                }
                 val pixelRuntimeState = remember(
                     rootSettings.themePixelTime,
                     rootSettings.themePixelWeather,
                     rootSettings.themePixelHoliday,
-                    isPixelOverlayCovering,
-                    pixelUpperDimAlpha
+                    isPixelOverlayCovering
                 ) {
                     PixelCityRuntimeState(
                         timeMode = PixelCityTimeOfDay.fromId(rootSettings.themePixelTime),
                         weather = PixelCityWeather.fromId(rootSettings.themePixelWeather),
                         holidayMode = PixelCityHoliday.fromId(rootSettings.themePixelHoliday),
-                        isPaused = isPixelOverlayCovering,
-                        upperSkyDimAlpha = pixelUpperDimAlpha
+                        isPaused = isPixelOverlayCovering
                     )
                 }
                 CompositionLocalProvider(
@@ -530,14 +552,17 @@ class MainLauncherActivity : ComponentActivity() {
                     }
                 }
 
-                BackHandler(
-                    enabled = activeShelfEditor != null ||
-                        pickShelfTargetApp != null ||
-                        showSettings ||
-                        sidebarAnim.value > 0.05f ||
-                        drawerAnim.value > 0.05f ||
-                        currentHomePageId != settings.defaultHomePageId
-                ) {
+                val hasAnyOverlayOpen by remember {
+                    derivedStateOf {
+                        activeShelfEditor != null ||
+                            pickShelfTargetApp != null ||
+                            showSettings ||
+                            sidebarAnim.value > 0.05f ||
+                            drawerAnim.value > 0.05f ||
+                            currentHomePageId != settings.defaultHomePageId
+                    }
+                }
+                BackHandler(enabled = hasAnyOverlayOpen) {
                     when {
                         activeShelfEditor != null -> activeShelfEditor = null
                         pickShelfTargetApp != null -> pickShelfTargetApp = null
@@ -629,8 +654,11 @@ class MainLauncherActivity : ComponentActivity() {
                     },
                     onRequestDoubleTapLock = {
                         if (SystemActions.isColorOsOneKeyLockAvailable(this@MainLauncherActivity)) {
-                            markLockedForReveal("doubleTapColorOsLock")
-                            SystemActions.lockWithColorOsOneKey(this@MainLauncherActivity)
+                            val locked = SystemActions.lockWithColorOsOneKey(this@MainLauncherActivity)
+                            if (locked) {
+                                markLockedForReveal("doubleTapColorOsLock")
+                            }
+                            locked
                         } else {
                             val started = BiometricSleepLockController.startSleepLock(this@MainLauncherActivity)
                             if (started) {
@@ -979,6 +1007,7 @@ class MainLauncherActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        BiometricSleepLockController.restoreIfNeeded(this, this)
         val km = getSystemService(KeyguardManager::class.java)
         val pm = getSystemService(PowerManager::class.java)
         if (km?.isKeyguardLocked == true || pm?.isInteractive == false) {
@@ -990,6 +1019,7 @@ class MainLauncherActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        BiometricSleepLockController.restoreIfNeeded(this, this)
         runCatching { unregisterReceiver(screenStateReceiver) }
         container.widgetHost.clearViewsSafe()
         super.onDestroy()
@@ -1052,6 +1082,7 @@ class MainLauncherActivity : ComponentActivity() {
         }
     }
 
+    @Suppress("DEPRECATION")
     @Deprecated("Required by AppWidgetHost.startAppWidgetConfigureActivityForResult")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)

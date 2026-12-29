@@ -5,6 +5,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -170,6 +171,8 @@ class PixelCityEngine {
         val waterShim: IntArray,
         val celestial: IntArray,
         val cloud: IntArray,
+        val cloudFar: IntArray,
+        val cloudNear: IntArray,
         val cliff: IntArray,
         val foliage: IntArray,
         val basalt: IntArray,
@@ -185,9 +188,16 @@ class PixelCityEngine {
 
     private enum class MoonPhase { MOON, SUN }
 
-    private data class Cloud(val x: Float, val y: Int, val w: Int, val h: Int, val speed: Float)
+    private data class Cloud(val x: Float, val y: Int, val w: Int, val h: Int, val speed: Float, val depth: Int)
     private data class RainDrop(val x: Int, val y: Int, val spd: Int, val len: Int, val depth: Int)
-    private data class SnowFlake(val x: Float, val y: Float, val spd: Float, val phase: Float, val big: Boolean)
+    private data class SnowFlake(
+        val x: Float,
+        val y: Float,
+        val spd: Float,
+        val phase: Float,
+        val depth: Int,
+        val big: Boolean
+    )
     private data class Bird(val x: Float, val y: Int, val spd: Float)
     private data class Tower(val x: Int, val w: Int, val top: Int, val kind: String, val isFg: Boolean)
 
@@ -217,11 +227,16 @@ class PixelCityEngine {
 
     private val roofMap = IntArray(W) { -1 }
     private val clouds = listOf(
-        Cloud(20f, 66, 38, 10, 0.22f),
-        Cloud(112f, 58, 34, 9, 0.16f),
-        Cloud(64f, 84, 46, 11, 0.26f),
-        Cloud(160f, 88, 36, 9, 0.18f),
-        Cloud(-18f, 74, 40, 10, 0.21f)
+        // Clear/Rain/Snow balanced subset (indices 0..3): 1 far, 2 mid, 1 near
+        Cloud(18f, 56, 32, 7, 0.11f, depth = 0),
+        Cloud(78f, 74, 42, 9, 0.20f, depth = 1),
+        Cloud(146f, 84, 38, 8, 0.23f, depth = 1),
+        Cloud(32f, 91, 38, 8, 0.31f, depth = 2),
+        // Additional overcast clouds for Cloudy / Storm (indices 4..7)
+        Cloud(114f, 52, 34, 7, 0.09f, depth = 0),
+        Cloud(-18f, 64, 30, 7, 0.13f, depth = 0),
+        Cloud(-10f, 78, 44, 9, 0.18f, depth = 1),
+        Cloud(122f, 89, 40, 8, 0.34f, depth = 2)
     )
     private val birds = listOf(
         Bird(30f, 78, 0.55f),
@@ -234,6 +249,7 @@ class PixelCityEngine {
     private var activeTime: PixelCityTimeOfDay = PixelCityTimeOfDay.NIGHT
     private var baseSpec: PaletteSpec = paletteFor(activeTime)
     private val staticBuf = ByteArray(W * H)
+    private val depthBuf = ByteArray(W * H)
     private val baseClut = IntArray(PALETTE_SIZE)
     private val frameClut = IntArray(PALETTE_SIZE)
     private val rotateTmp = IntArray(4)
@@ -263,13 +279,31 @@ class PixelCityEngine {
                 depth = depth
             )
         }
-        snowFlakes = List(76) {
+        snowFlakes = List(96) { i ->
+            val depth = when {
+                i < 34 -> 0 // far atmospheric mist snow behind hero towers
+                i < 72 -> 1 // mid-city snow across towers/bridge/bay, behind cliff/trees
+                else -> 2   // sparse near foreground flakes
+            }
             SnowFlake(
                 x = (prng.next() * W).toFloat(),
-                y = (prng.next() * 234).toFloat(),
-                spd = (0.9 + prng.next() * 1.1).toFloat(),
+                y = (prng.next() * when (depth) {
+                    0 -> HORIZON_Y
+                    1 -> BAY_BOTTOM_Y
+                    else -> H
+                }).toFloat(),
+                spd = when (depth) {
+                    0 -> (0.38 + prng.next() * 0.26).toFloat()
+                    1 -> (0.78 + prng.next() * 0.42).toFloat()
+                    else -> (1.32 + prng.next() * 0.56).toFloat()
+                },
                 phase = (prng.next() * Math.PI * 2.0).toFloat(),
-                big = prng.next() < 0.3
+                depth = depth,
+                big = when (depth) {
+                    0 -> false
+                    1 -> prng.next() < 0.18
+                    else -> prng.next() < 0.45
+                }
             )
         }
         populateClut(baseSpec, baseClut)
@@ -297,7 +331,8 @@ class PixelCityEngine {
         celestialProgress: Float = 0.78f,
         minuteOfDay: Int = 180,
         moonPhase: Float = 0.5f,
-        southernHemisphere: Boolean = false
+        southernHemisphere: Boolean = false,
+        enableShadows: Boolean = true
     ) {
         val effWeather = if (weather == PixelCityWeather.AUTO) PixelCityWeather.CLEAR else weather
         val lCycle = tick % 32
@@ -309,6 +344,9 @@ class PixelCityEngine {
             val stormTint = 0xFF0A0E18.toInt()
             for (i in 0 until 58) {
                 if (i in 24..37) continue
+                frameClut[i] = lerpArgb(frameClut[i], stormTint, 0.34f)
+            }
+            for (i in 74..79) {
                 frameClut[i] = lerpArgb(frameClut[i], stormTint, 0.34f)
             }
         } else if (effWeather == PixelCityWeather.CLOUDY) {
@@ -332,8 +370,12 @@ class PixelCityEngine {
             frameClut[12] = lerpArgb(frameClut[12], flashColor, 0.45f)
             frameClut[14] = lerpArgb(frameClut[14], flashColor, 0.60f)
             frameClut[51] = 0xFFD7E8FF.toInt()
+            frameClut[74] = lerpArgb(frameClut[74], flashColor, 0.35f)
+            frameClut[75] = lerpArgb(frameClut[75], flashColor, 0.45f)
             frameClut[48] = 0xFFC4D4F0.toInt()
             frameClut[49] = 0xFFFFFFFF.toInt()
+            frameClut[77] = 0xFFE3EEFF.toInt()
+            frameClut[78] = 0xFFFFFFFF.toInt()
         }
 
         // Layer 1–6: Fast indexed CLUT blit (sky, mountains, skyline, bridge, bay, opaque cliff & foliage)
@@ -358,14 +400,59 @@ class PixelCityEngine {
             }
         }
 
-        drawClouds(outPixels, effWeather)
+        applyBackgroundDepthHaze(outPixels, effWeather, lightningFlash)
+        val isSun = baseSpec.moonPhase == MoonPhase.SUN
+        val celestialBase = if (isSun) {
+            1.0f
+        } else {
+            0.04f + 0.66f * moonIllum.toDouble().pow(0.85).toFloat()
+        }
+        val weatherFactor = when {
+            lightningFlash -> 0.85f
+            effWeather == PixelCityWeather.CLOUDY -> 0.42f
+            effWeather == PixelCityWeather.SNOW -> 0.36f
+            effWeather == PixelCityWeather.RAIN -> 0.28f
+            effWeather == PixelCityWeather.STORM -> 0.18f
+            else -> 1.0f
+        }
+        val directShadowIntensity = (if (lightningFlash) 0.85f else celestialBase * weatherFactor).coerceIn(0f, 1f)
+        val ambientShadowIntensity = (0.28f + 0.72f * directShadowIntensity).coerceIn(0f, 1f)
+        val effLightX = if (lightningFlash) 86 else celX
+        val lightXNorm = ((effLightX - W * 0.5f) / (W * 0.40f)).coerceIn(-1f, 1f)
+        val elevation = if (lightningFlash) 0.75f else sin(celP * Math.PI).toFloat().coerceIn(0.18f, 1f)
+
+        if (enableShadows) {
+            applyBuildingCastShadows(
+                outPixels,
+                lightXNorm,
+                elevation,
+                directShadowIntensity,
+                ambientShadowIntensity
+            )
+        }
+        drawClouds(
+            outPixels,
+            effWeather,
+            lightXNorm,
+            elevation,
+            directShadowIntensity,
+            ambientShadowIntensity,
+            enableShadows
+        )
+        val festiveSnow = holiday == PixelCityHoliday.CHRISTMAS &&
+            (effWeather == PixelCityWeather.CLEAR || effWeather == PixelCityWeather.CLOUDY)
         if (effWeather == PixelCityWeather.RAIN || effWeather == PixelCityWeather.STORM) {
             drawRainTier(outPixels, tier = 0, isStorm = effWeather == PixelCityWeather.STORM)
+        } else if (effWeather == PixelCityWeather.SNOW || festiveSnow) {
+            drawSnowTier(outPixels, tier = 0, festive = festiveSnow)
         }
         drawMonorail(outPixels)
         drawClockTowerHands(outPixels, minuteOfDay)
         drawHolidayMidground(outPixels, holiday, showSanta)
         drawBayReflections(outPixels, effWeather, celX, moonIllum)
+        if (enableShadows) {
+            applyWaterAndCliffShadows(outPixels, directShadowIntensity, ambientShadowIntensity)
+        }
 
         // Subtle streetlamp breathing halo (strictly on top of foliage)
         val lx = 176
@@ -441,16 +528,18 @@ class PixelCityEngine {
                 val py = ry - s
                 if (px !in 0 until W || py !in 0 until H) continue
                 val tTail = if (effLen <= 1) 0f else s.toFloat() / (effLen - 1)
-                val bufIdx = staticBuf[py * W + px].toInt() and 0xFF
+                val pIdx = py * W + px
+                val bufIdx = staticBuf[pIdx].toInt() and 0xFF
+                val depth = depthBuf[pIdx]
                 when (tier) {
                     0 -> {
                         // Far plane: muted slate haze occluded behind hero skyline
-                        if (bufIdx > 17) continue
+                        if (depth >= DEPTH_REAR_TOWER) continue
                         blendPx(out, px, py, farCol, 0.22f - tTail * 0.12f)
                     }
                     1 -> {
                         // Mid plane: cool steel-silver (warm catch over lit windows), behind cliff/trees
-                        if (bufIdx in 51..61) continue
+                        if (depth >= DEPTH_FOREGROUND) continue
                         val col = if (bufIdx in 24..31) midLitCol else midCol
                         blendPx(out, px, py, col, 0.42f - tTail * 0.24f)
                     }
@@ -579,32 +668,239 @@ class PixelCityEngine {
         }
     }
 
-    private fun drawClouds(out: IntArray, weather: PixelCityWeather) {
-        val count = if (weather == PixelCityWeather.CLOUDY || weather == PixelCityWeather.STORM) clouds.size else 3
-        val body = frameClut[48]
-        val hi = frameClut[49]
-        val sh = frameClut[50]
-        for (i in 0 until count) {
-            val c = clouds[i]
-            val bx = floor(((c.x + tick * c.speed) % (W + 56f))).toInt() - 28
-            for (yy in 0 until c.h) {
-                val inset = when (yy) {
-                    0 -> 7
-                    1 -> 3
-                    c.h - 1 -> 2
-                    else -> 0
-                }
-                for (xx in inset until c.w - inset) {
-                    val px = bx + xx
-                    val py = c.y + yy
-                    if (py !in 54..138 || px !in 0 until W) continue
-                    if ((staticBuf[py * W + px].toInt() and 0xFF) >= 12) continue
-                    val pCol = when {
-                        yy == 0 || (yy == 1 && xx < c.w * 0.65f) -> hi
-                        yy == c.h - 1 -> sh
-                        else -> body
+    private fun applyBackgroundDepthHaze(
+        out: IntArray,
+        weather: PixelCityWeather,
+        lightningFlash: Boolean
+    ) {
+        var horizonHaze = lerpArgb(frameClut[5], frameClut[7], 0.58f)
+        if (lightningFlash) {
+            horizonHaze = lerpArgb(horizonHaze, 0xFF8FB4E8.toInt(), 0.40f)
+        }
+        val weatherBoost = when (weather) {
+            PixelCityWeather.CLOUDY,
+            PixelCityWeather.RAIN,
+            PixelCityWeather.SNOW,
+            PixelCityWeather.STORM -> 0.15f
+            else -> 0f
+        }
+        for (y in 108 until HORIZON_Y) {
+            val vertT = ((y - 108f) / (HORIZON_Y - 108f)).coerceIn(0f, 1f)
+            val rowOff = y * W
+            for (x in 0 until W) {
+                val idx = rowOff + x
+                when (depthBuf[idx]) {
+                    DEPTH_MOUNTAIN -> {
+                        val a = (0.34f + vertT * 0.28f + weatherBoost).coerceAtMost(0.76f)
+                        blendPx(out, x, y, horizonHaze, a)
                     }
-                    drawPx(out, px, py, pCol)
+                    DEPTH_DISTANT_CITY -> {
+                        val bufIdx = staticBuf[idx].toInt() and 0xFF
+                        val a = if (bufIdx in 24..31) {
+                            (0.42f + vertT * 0.14f + weatherBoost * 0.6f).coerceAtMost(0.72f)
+                        } else {
+                            (0.28f + vertT * 0.26f + weatherBoost).coerceAtMost(0.72f)
+                        }
+                        blendPx(out, x, y, horizonHaze, a)
+                    }
+                    DEPTH_REAR_TOWER -> {
+                        if (y >= 158) {
+                            val bufIdx = staticBuf[idx].toInt() and 0xFF
+                            if (bufIdx !in 24..37) {
+                                val baseT = (y - 158f) / (HORIZON_Y - 158f)
+                                blendPx(out, x, y, horizonHaze, baseT * 0.11f)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun applyBuildingCastShadows(
+        out: IntArray,
+        lightXNorm: Float,
+        elevation: Float,
+        directIntensity: Float,
+        ambientIntensity: Float
+    ) {
+        val shadowCol = if (baseSpec.isDay) 0xFF0E1D33.toInt() else 0xFF040712.toInt()
+        val rayX = lightXNorm
+        val rayY = -(0.35f + elevation * 0.75f)
+        val maxFgSteps = (2f + (1f - elevation * 0.65f) * 7f).roundToInt().coerceIn(2, 9)
+        val maxDistSteps = (2f + (1f - elevation * 0.65f) * 5f).roundToInt().coerceIn(2, 7)
+        val fgStrength = (if (baseSpec.isDay) 0.46f
+            else if (activeTime == PixelCityTimeOfDay.SUNSET || activeTime == PixelCityTimeOfDay.DAWN) 0.42f
+            else 0.44f) * directIntensity
+        val distStrength = (if (baseSpec.isDay) 0.30f else 0.28f) * directIntensity
+        val doDirectional = directIntensity >= 0.05f
+        val eaveRearAlpha = 0.20f * ambientIntensity
+        val eaveFgAlpha = 0.22f * ambientIntensity
+
+        for (y in 68 until BRIDGE_Y) {
+            val rowOff = y * W
+            for (x in 0 until W) {
+                val idx = rowOff + x
+                val bufIdx = staticBuf[idx].toInt() and 0xFF
+                if (bufIdx in 24..31 || bufIdx in 34..37) continue
+                val depth = depthBuf[idx]
+                if (depth == DEPTH_REAR_TOWER) {
+                    if (doDirectional) {
+                        for (step in 1..maxFgSteps) {
+                            val sx = (x + rayX * step).roundToInt()
+                            val sy = (y + rayY * step).roundToInt()
+                            if (sx in 0 until W && sy in 0 until BRIDGE_Y && depthBuf[sy * W + sx] == DEPTH_FG_TOWER) {
+                                blendPx(out, x, y, shadowCol, fgStrength * (1f - (step - 1f) / (maxFgSteps + 0.5f)))
+                                break
+                            }
+                        }
+                    }
+                    if (bufIdx == 19 && y >= 2 &&
+                        (staticBuf[(y - 1) * W + x] == 20.toByte() || staticBuf[(y - 2) * W + x] == 20.toByte())
+                    ) {
+                        blendPx(out, x, y, shadowCol, eaveRearAlpha)
+                    }
+                } else if (depth == DEPTH_FG_TOWER) {
+                    if (bufIdx == 22 && y >= 2 &&
+                        (staticBuf[(y - 1) * W + x] == 23.toByte() || staticBuf[(y - 2) * W + x] == 23.toByte())
+                    ) {
+                        blendPx(out, x, y, shadowCol, eaveFgAlpha)
+                    }
+                } else if (depth == DEPTH_DISTANT_CITY && doDirectional) {
+                    for (step in 1..maxDistSteps) {
+                        val sx = (x + rayX * step).roundToInt()
+                        val sy = (y + rayY * step).roundToInt()
+                        if (sx in 0 until W && sy in 0 until BRIDGE_Y && depthBuf[sy * W + sx] >= DEPTH_REAR_TOWER) {
+                            blendPx(out, x, y, shadowCol, distStrength * (1f - (step - 1f) / (maxDistSteps + 0.5f)))
+                            break
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun applyWaterAndCliffShadows(
+        out: IntArray,
+        directIntensity: Float,
+        ambientIntensity: Float
+    ) {
+        val bridgeShadowCol = 0xFF040814.toInt()
+        val rows = (3 + (directIntensity * 3f).roundToInt()).coerceIn(3, 6)
+        val bridgeBaseAlpha = (if (baseSpec.isDay) 0.44f else 0.38f) * ambientIntensity
+        val denom = rows.toFloat()
+        for (y in HORIZON_Y until (HORIZON_Y + rows)) {
+            val rowOff = y * W
+            val decay = 1f - (y - HORIZON_Y) / denom
+            val a = bridgeBaseAlpha * decay
+            for (x in 0 until W) {
+                if (depthBuf[rowOff + x] == DEPTH_BRIDGE_BAY) {
+                    blendPx(out, x, y, bridgeShadowCol, a)
+                }
+            }
+        }
+        val cliffShadowCol = 0xFF03050C.toInt()
+        val a1 = 0.22f * ambientIntensity
+        val a2 = 0.14f * ambientIntensity
+        for (x in 0 until W) {
+            val rimY = cliffProfile[x]
+            val y1 = rimY + 1
+            val y2 = rimY + 2
+            if (y1 in 218..239) blendPx(out, x, y1, cliffShadowCol, a1)
+            if (y2 in 218..239) blendPx(out, x, y2, cliffShadowCol, a2)
+        }
+    }
+
+    private fun drawClouds(
+        out: IntArray,
+        weather: PixelCityWeather,
+        lightXNorm: Float,
+        elevation: Float,
+        directIntensity: Float,
+        ambientIntensity: Float,
+        enableShadows: Boolean
+    ) {
+        val count = if (weather == PixelCityWeather.CLOUDY || weather == PixelCityWeather.STORM) clouds.size else 4
+        val sdx = (-lightXNorm * 4.5f).roundToInt()
+        val castRows = (3 + ((1f - elevation) * 2.5f).roundToInt()).coerceIn(3, 5)
+        val castShadowTint = if (baseSpec.isDay) 0xFF102038.toInt() else 0xFF050814.toInt()
+        val castBaseStr = (if (baseSpec.isDay) 0.42f else 0.38f) * directIntensity
+        val castCloudShadows = enableShadows && directIntensity >= 0.06f
+
+        for (tier in 0..2) {
+            val maxDepth = when (tier) {
+                0 -> DEPTH_MOUNTAIN
+                1 -> DEPTH_REAR_TOWER
+                else -> DEPTH_FOREGROUND
+            }
+            val body = when (tier) { 0 -> frameClut[74]; 1 -> frameClut[48]; else -> frameClut[77] }
+            val hi = when (tier) { 0 -> frameClut[75]; 1 -> frameClut[49]; else -> frameClut[78] }
+            val sh = when (tier) { 0 -> frameClut[76]; 1 -> frameClut[50]; else -> frameClut[79] }
+            val deepSh = if (enableShadows && tier >= 1) {
+                val depthAmt = (if (tier == 2) 0.30f else 0.20f) * ambientIntensity
+                lerpArgb(sh, 0xFF0A1024.toInt(), depthAmt)
+            } else {
+                sh
+            }
+            val coreAlpha = when (tier) { 0 -> 0.68f; 1 -> 0.96f; else -> 1.0f }
+            val edgeAlpha = when (tier) { 0 -> 0.38f; 1 -> 0.68f; else -> 0.74f }
+
+            for (i in 0 until count) {
+                val c = clouds[i]
+                if (c.depth != tier) continue
+                val bx = floor(((c.x + tick * c.speed) % (W + 56f))).toInt() - 28
+
+                // Dynamic moving cast shadow projected from Near clouds onto upper building crowns
+                if (castCloudShadows && tier == 2) {
+                    val botInset = 4
+                    for (syOff in 1..castRows) {
+                        val py = c.y + c.h - 1 + syOff
+                        if (py !in 0 until BRIDGE_Y) continue
+                        val falloff = 1f - (syOff - 1f) / (castRows + 0.5f)
+                        val rowOff = py * W
+                        for (xx in botInset until c.w - botInset) {
+                            val px = bx + xx + sdx
+                            if (px !in 0 until W) continue
+                            val pIdx = rowOff + px
+                            val d = depthBuf[pIdx]
+                            if (d != DEPTH_REAR_TOWER && d != DEPTH_FG_TOWER) continue
+                            val bufIdx = staticBuf[pIdx].toInt() and 0xFF
+                            if (bufIdx in 34..37) continue
+                            val edgeTaper = if (xx == botInset || xx == c.w - botInset - 1) 0.55f else 1f
+                            val winScale = if (bufIdx in 24..31) 0.15f else 1f
+                            blendPx(out, px, py, castShadowTint, castBaseStr * falloff * edgeTaper * winScale)
+                        }
+                    }
+                }
+
+                for (yy in 0 until c.h) {
+                    val inset = when (yy) {
+                        0 -> if (tier == 2) 6 else 7
+                        1 -> 3
+                        c.h - 1 -> if (tier == 2) 4 else 2
+                        else -> 0
+                    }
+                    val isEdgeRow = yy == 0 || yy == c.h - 1
+                    for (xx in inset until c.w - inset) {
+                        val px = bx + xx
+                        val py = c.y + yy
+                        if (py !in 48..104 || px !in 0 until W) continue
+                        if (depthBuf[py * W + px] >= maxDepth) continue
+                        val row1Lit = yy == 1 && when {
+                            lightXNorm < -0.18f -> xx < c.w * 0.68f
+                            lightXNorm > 0.18f -> xx > c.w * 0.32f
+                            else -> xx > c.w * 0.16f && xx < c.w * 0.84f
+                        }
+                        val pCol = when {
+                            yy == 0 || row1Lit -> hi
+                            yy == c.h - 1 -> deepSh
+                            enableShadows && tier >= 1 && yy == c.h - 2 && xx > inset + 1 && xx < c.w - inset - 2 -> sh
+                            else -> body
+                        }
+                        val isEdgeCol = xx == inset || xx == c.w - inset - 1
+                        val a = if (isEdgeRow || isEdgeCol) edgeAlpha else coreAlpha
+                        blendPx(out, px, py, pCol, a)
+                    }
                 }
             }
         }
@@ -1015,7 +1311,9 @@ class PixelCityEngine {
         val festiveSnow = holiday == PixelCityHoliday.CHRISTMAS &&
             (weather == PixelCityWeather.CLEAR || weather == PixelCityWeather.CLOUDY)
         if (festiveSnow) {
-            drawSnowLayer(out, 44)
+            drawSnowCaps(out)
+            drawSnowTier(out, tier = 1, festive = true)
+            drawSnowTier(out, tier = 2, festive = true)
             return
         }
         when (weather) {
@@ -1073,43 +1371,89 @@ class PixelCityEngine {
                     }
                 }
             }
-            PixelCityWeather.SNOW -> drawSnowLayer(out, snowFlakes.size)
+            PixelCityWeather.SNOW -> {
+                drawSnowCaps(out)
+                drawSnowTier(out, tier = 1, festive = false)
+                drawSnowTier(out, tier = 2, festive = false)
+            }
         }
     }
 
-    private fun drawSnowLayer(out: IntArray, flakeCount: Int) {
+    private fun drawSnowCaps(out: IntArray) {
         val bright = frameClut[70]
-        val dim = frameClut[71]
         for (x in 0 until W) {
             val cy = cliffProfile[x]
-            if (x % 3 != 1) drawPx(out, x, cy, bright)
+            if (((x + 2) / 5) % 6 != 4) drawPx(out, x, cy, bright)
             val rTop = roofMap[x]
             if (rTop > 0) {
                 drawPx(out, x, rTop, bright)
                 if (x % 2 == 0) drawPx(out, x, rTop - 1, bright)
             }
         }
-        val count = min(flakeCount, snowFlakes.size)
-        for (i in 0 until count) {
+    }
+
+    private fun drawSnowTier(out: IntArray, tier: Int, festive: Boolean) {
+        val bright = frameClut[70]
+        val dim = frameClut[71]
+        val farCol = lerpArgb(frameClut[5], dim, 0.42f)
+        val midCol = lerpArgb(frameClut[14], bright, 0.58f)
+        val midLitCol = lerpArgb(bright, frameClut[27], 0.45f)
+        val swayFreq = when (tier) { 0 -> 0.08f; 1 -> 0.11f; else -> 0.13f }
+        val swayAmp = when (tier) { 0 -> 2.2f; 1 -> 4.0f; else -> 6.2f }
+        val maxY = when (tier) { 0 -> HORIZON_Y + 2; 1 -> BAY_BOTTOM_Y; else -> H }
+
+        for (i in snowFlakes.indices) {
             val f = snowFlakes[i]
-            val sx = floor((f.x + sin(tick * 0.12f + f.phase) * 5f + W * 4f) % W).toInt()
-            val sy = floor((f.y + tick * f.spd) % 232f).toInt()
-            if (sy < 18) continue
-            drawPx(out, sx, sy, if (f.big) bright else dim)
-            if (f.big) {
-                drawPx(out, sx + 1, sy, bright)
-                drawPx(out, sx, sy + 1, dim)
+            if (f.depth != tier) continue
+            if (festive && (i % 2 == 1)) continue
+            val sx = floor((f.x + sin(tick * swayFreq + f.phase) * swayAmp + W * 4f) % W).toInt()
+            val sy = floor((f.y + tick * f.spd) % maxY.toFloat()).toInt()
+            if (sy < 18 || sx !in 0 until W || sy !in 0 until H) continue
+            val pIdx = sy * W + sx
+            val depth = depthBuf[pIdx]
+            when (tier) {
+                0 -> {
+                    if (depth >= DEPTH_REAR_TOWER) continue
+                    blendPx(out, sx, sy, farCol, 0.36f)
+                }
+                1 -> {
+                    if (depth >= DEPTH_FOREGROUND) continue
+                    val bufIdx = staticBuf[pIdx].toInt() and 0xFF
+                    if (bufIdx in 24..31) {
+                        blendPx(out, sx, sy, midLitCol, 0.78f)
+                    } else {
+                        blendPx(out, sx, sy, midCol, 0.62f)
+                    }
+                    if (f.big && sx + 1 < W && depthBuf[sy * W + sx + 1] < DEPTH_FOREGROUND) {
+                        blendPx(out, sx + 1, sy, midCol, 0.30f)
+                    }
+                }
+                else -> {
+                    val lowerFade = if (sy <= 246) 1f else (1f - (sy - 246f) / 176f).coerceAtLeast(0.20f)
+                    blendPx(out, sx, sy, bright, 0.88f * lowerFade)
+                    if (f.big) {
+                        if (sx + 1 < W) blendPx(out, sx + 1, sy, bright, 0.58f * lowerFade)
+                        if (sy + 1 < H) blendPx(out, sx, sy + 1, bright, 0.48f * lowerFade)
+                        if (sx + 1 < W && sy + 1 < H) blendPx(out, sx + 1, sy + 1, dim, 0.26f * lowerFade)
+                    }
+                }
             }
         }
     }
 
     private fun buildStaticScene(winLitProb: Double) {
         staticBuf.fill(0)
+        depthBuf.fill(DEPTH_SKY)
         roofMap.fill(-1)
         val rng = Mulberry32(20261224)
+        var currentDepth = DEPTH_SKY
 
         fun setPx(x: Int, y: Int, c: Int) {
-            if (x in 0 until W && y in 0 until H) staticBuf[y * W + x] = c.toByte()
+            if (x in 0 until W && y in 0 until H) {
+                val i = y * W + x
+                staticBuf[i] = c.toByte()
+                depthBuf[i] = currentDepth
+            }
         }
         fun fillRect(x: Int, y: Int, w: Int, h: Int, c: Int) {
             for (yy in y until y + h) {
@@ -1146,6 +1490,7 @@ class PixelCityEngine {
         }
 
         // 3. Far misty mountains
+        currentDepth = DEPTH_MOUNTAIN
         for (x in 0 until W) {
             val ridge = sin(x * 0.036 + 0.5) * 14 + sin(x * 0.085 + 2.0) * 6 + cos(x * 0.021) * 8
             val topY = (166 - abs(ridge)).roundToInt()
@@ -1159,6 +1504,7 @@ class PixelCityEngine {
         }
 
         // 4. Distant background skyline
+        currentDepth = DEPTH_DISTANT_CITY
         var dx = 0
         while (dx < W) {
             val bw = 9 + (rng.next() * 13).toInt()
@@ -1183,6 +1529,7 @@ class PixelCityEngine {
 
         // 5. Hero midground skyline
         towers.forEachIndexed { idx, b ->
+            currentDepth = if (b.isFg) DEPTH_FG_TOWER else DEPTH_REAR_TOWER
             val dark = if (b.isFg) 21 else 18
             val body = if (b.isFg) 22 else 19
             val edge = if (b.isFg) 23 else 20
@@ -1304,6 +1651,7 @@ class PixelCityEngine {
         }
 
         // 6. Arched harbor bridge
+        currentDepth = DEPTH_BRIDGE_BAY
         fillRect(0, BRIDGE_Y, W, 2, 64)
         fillRect(0, BRIDGE_Y + 2, W, 3, 63)
         fillRect(0, BRIDGE_Y + 5, W, 2, 62)
@@ -1344,11 +1692,22 @@ class PixelCityEngine {
         }
 
         // 8. Opaque foreground cliff overlook & locked ultra-dark basalt dock ground
+        currentDepth = DEPTH_FOREGROUND
         for (x in 0 until W) {
             val cy = cliffProfile[x]
             setPx(x, cy, 51)
-            setPx(x, cy + 1, if (x % 3 == 0) 52 else 53)
-            fillRect(x, cy + 2, 1, 4, if (x % 5 == 1) 52 else 53)
+            for (dy in 1..5) {
+                val py = cy + dy
+                val thr = (BAYER4[(py and 3) * 4 + (x and 3)] + 0.5f) / 16f
+                val strata = when (dy) {
+                    1 -> if (thr > 0.30f) 52 else 53
+                    2 -> if (thr > 0.58f) 52 else 53
+                    3 -> 53
+                    4 -> if (thr > 0.72f) 61 else 53
+                    else -> if (thr > 0.45f) 61 else 53
+                }
+                setPx(x, py, strata)
+            }
             for (y in (cy + 6) until H) {
                 val d = (y - (cy + 6)) / 52f
                 val thr = (BAYER4[(y and 3) * 4 + (x and 3)] + 0.5f) / 16f
@@ -1441,6 +1800,8 @@ class PixelCityEngine {
         spec.mono.copyInto(out, 68)
         spec.weather.copyInto(out, 70)
         spec.accent.copyInto(out, 72)
+        spec.cloudFar.copyInto(out, 74)
+        spec.cloudNear.copyInto(out, 77)
     }
 
     private fun lerpArgb(c1: Int, c2: Int, t: Float): Int {
@@ -1458,6 +1819,13 @@ class PixelCityEngine {
         private const val HORIZON_Y = 204
         private const val BRIDGE_Y = 190
         private const val BAY_BOTTOM_Y = 238
+        private const val DEPTH_SKY: Byte = 0
+        private const val DEPTH_MOUNTAIN: Byte = 1
+        private const val DEPTH_DISTANT_CITY: Byte = 2
+        private const val DEPTH_REAR_TOWER: Byte = 3
+        private const val DEPTH_FG_TOWER: Byte = 4
+        private const val DEPTH_BRIDGE_BAY: Byte = 5
+        private const val DEPTH_FOREGROUND: Byte = 6
         private const val NEW_MOON_EPOCH_MS = 947182440000L
         private const val SYNODIC_MONTH_MS = 2_551_442_877.0
 
@@ -1495,7 +1863,9 @@ class PixelCityEngine {
                 waterBase = c(0xFF03050D, 0xFF070B1A, 0xFF0E152E),
                 waterShim = c(0xFF1B264B, 0xFF354575, 0xFF70593B, 0xFFB89150),
                 celestial = c(0xFFDCE4F7, 0xFFF4F7FF, 0xFF28355E),
-                cloud = c(0xFF141B36, 0xFF212B4F, 0xFF0C1022),
+                cloudFar = c(0xFF0E1530, 0xFF18224A, 0xFF080C1E),
+                cloud = c(0xFF1D2852, 0xFF314275, 0xFF111836),
+                cloudNear = c(0xFF364980, 0xFF637BB5, 0xFF1B254B),
                 cliff = c(0xFF283358, 0xFF11172E, 0xFF080C1A),
                 foliage = c(0xFF04070E, 0xFF09101A, 0xFF111D26, 0xFF1D333B),
                 basalt = c(0xFF04050B, 0xFF060810, 0xFF080A14, 0xFF0A0D19),
@@ -1520,7 +1890,9 @@ class PixelCityEngine {
                 waterBase = c(0xFF181A33, 0xFF2E2A4A, 0xFF5E4460),
                 waterShim = c(0xFF6E516A, 0xFFAE736C, 0xFFE8A579, 0xFFFCE0AA),
                 celestial = c(0xFFFFF3CF, 0xFFFFC782, 0xFFE8926E),
-                cloud = c(0xFF996873, 0xFFD9A18E, 0xFF543C59),
+                cloudFar = c(0xFF5A426B, 0xFF7D587B, 0xFF3A2C52),
+                cloud = c(0xFFA86C78, 0xFFD9968B, 0xFF6B4360),
+                cloudNear = c(0xFFE8AB91, 0xFFFFE2BD, 0xFF965B6B),
                 cliff = c(0xFF705268, 0xFF241F36, 0xFF111021),
                 foliage = c(0xFF0B1018, 0xFF152224, 0xFF263B33, 0xFF49614C),
                 basalt = c(0xFF060810, 0xFF080A14, 0xFF0B0D18, 0xFF0F1120),
@@ -1545,7 +1917,9 @@ class PixelCityEngine {
                 waterBase = c(0xFF1E4A7D, 0xFF2D629C, 0xFF4782B8),
                 waterShim = c(0xFF5690C4, 0xFF7EB2DE, 0xFFB0D9F5, 0xFFECF6FC),
                 celestial = c(0xFFFFFFFF, 0xFFFFF3B0, 0xFFFCD977),
-                cloud = c(0xFFEBF5FC, 0xFFFFFFFF, 0xFFA9C8E0),
+                cloudFar = c(0xFF7CB0DE, 0xFF9EC7EB, 0xFF5D92C4),
+                cloud = c(0xFFB5CDE3, 0xFFD4E4F2, 0xFF81A4C7),
+                cloudNear = c(0xFFF7FBFF, 0xFFFFFFFF, 0xFFBDD1E6),
                 cliff = c(0xFF567796, 0xFF1A2638, 0xFF0D1422),
                 foliage = c(0xFF0A1712, 0xFF153322, 0xFF265734, 0xFF4E8A4F),
                 basalt = c(0xFF060810, 0xFF080B14, 0xFF0A0E19, 0xFF0D1220),
@@ -1570,7 +1944,9 @@ class PixelCityEngine {
                 waterBase = c(0xFF1E1433, 0xFF3D2247, 0xFF733850),
                 waterShim = c(0xFF823D52, 0xFFC7654E, 0xFFF09D54, 0xFFFCE090),
                 celestial = c(0xFFFFF8D6, 0xFFFFC864, 0xFFF07D4F),
-                cloud = c(0xFFBA5C59, 0xFFF2A679, 0xFF59294B),
+                cloudFar = c(0xFF6A3159, 0xFF964766, 0xFF421E45),
+                cloud = c(0xFFC25C59, 0xFFEC956C, 0xFF73304B),
+                cloudNear = c(0xFFF5A16E, 0xFFFFE099, 0xFF9C4256),
                 cliff = c(0xFF8A4754, 0xFF24162E, 0xFF110C1D),
                 foliage = c(0xFF0B0D14, 0xFF1A1C21, 0xFF332F2B, 0xFF6B4E3C),
                 basalt = c(0xFF060810, 0xFF080A14, 0xFF0B0D18, 0xFF0F1120),
@@ -1595,7 +1971,9 @@ class PixelCityEngine {
                 waterBase = c(0xFF070B1C, 0xFF0D142E, 0xFF172246),
                 waterShim = c(0xFF273562, 0xFF4D5D8E, 0xFF9E7E54, 0xFFE8BC6B),
                 celestial = c(0xFFCED8F2, 0xFFF2F6FF, 0xFF444F80),
-                cloud = c(0xFF232C54, 0xFF3B4573, 0xFF151B38),
+                cloudFar = c(0xFF19234A, 0xFF263466, 0xFF101736),
+                cloud = c(0xFF2D3C70, 0xFF475B94, 0xFF1B254A),
+                cloudNear = c(0xFF5367A0, 0xFF8AA1D6, 0xFF2B3863),
                 cliff = c(0xFF384370, 0xFF181F3B, 0xFF0E1326),
                 foliage = c(0xFF060A14, 0xFF0C1720, 0xFF162930, 0xFF274447),
                 basalt = c(0xFF05070E, 0xFF070A13, 0xFF090D18, 0xFF0C111E),

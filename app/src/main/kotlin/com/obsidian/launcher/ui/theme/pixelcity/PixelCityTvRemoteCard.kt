@@ -42,7 +42,6 @@ import com.obsidian.launcher.core.smarthome.SamsungTvState
 import com.obsidian.launcher.ui.components.ObsidianSpatialCard
 
 private val RemoteInk = Color(0xFF060912)
-private val RemoteDeckBg = Color(0xFF0A0F1F)
 private val RemoteKeyTop = Color(0xFF1D2847)
 private val RemoteKeyBottom = Color(0xFF12192E)
 private val RemoteKeyPressedTop = Color(0xFF3E3522)

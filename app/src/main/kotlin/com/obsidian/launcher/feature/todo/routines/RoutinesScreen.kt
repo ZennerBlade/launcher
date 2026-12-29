@@ -65,10 +65,10 @@ fun RoutinesScreen(
     onDeleteRoutine: (String) -> Unit,
     onSeedSkincareTemplate: () -> Unit,
     onOpenAddRoutine: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now()
 ) {
     val palette = LocalTodoPalette.current
-    val today = remember { LocalDate.now() }
     val weekDates = remember(today) {
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         (0..6).map { monday.plusDays(it.toLong()) }

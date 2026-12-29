@@ -19,10 +19,6 @@ class TodoSettingsRepository(context: Context) {
         _themeMode.value = mode
     }
 
-    fun reloadFromPrefs() {
-        _themeMode.value = AppThemeMode.fromPref(prefs.getString(KEY_THEME_MODE, AppThemeMode.DARK.name))
-    }
-
     companion object {
         const val PREFS_NAME = "obsidian_todo_prefs"
         private const val KEY_THEME_MODE = "theme_mode"

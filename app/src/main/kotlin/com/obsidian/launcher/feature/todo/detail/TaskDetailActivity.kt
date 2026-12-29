@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.obsidian.launcher.LauncherApplication
@@ -51,7 +52,7 @@ class TaskDetailActivity : ComponentActivity() {
                         onDeleteSubtask = { repo.deleteSubtask(it) }
                     )
                 } else {
-                    finish()
+                    LaunchedEffect(Unit) { finish() }
                 }
             }
         }

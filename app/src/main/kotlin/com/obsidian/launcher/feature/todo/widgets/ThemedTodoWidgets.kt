@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +57,7 @@ private val DayShortLabels = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "S
 fun ThemedHomeTasksCard(
     todoState: ObsidianTodoUiState,
     onToggleTask: (TodoHomeTask) -> Unit,
+    onToggleSubtask: (String) -> Unit = {},
     onOpenTaskDetail: (String) -> Unit,
     onOpenQuickAdd: () -> Unit,
     onOpenTodoApp: () -> Unit,
@@ -64,6 +67,7 @@ fun ThemedHomeTasksCard(
     val isLight = surfaces.isLightGlass
     val isThickGlass = surfaces.useThickMoldedGlass
     val view = LocalView.current
+    var expandedTaskIds by remember { mutableStateOf(setOf<String>()) }
 
     val primaryInk = if (isLight) Color(0xFF14181F) else Color(0xFFF4F4F6)
     val secondaryInk = if (isLight) Color(0xFF475061) else Color(0x99FFFFFF)
@@ -233,96 +237,182 @@ fun ThemedHomeTasksCard(
                             modifier = Modifier.padding(start = 34.dp)
                         )
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onOpenTaskDetail(task.id) }
-                            .padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Tactile circular check well (generous hit target)
-                        Box(
+                    val hasSubtasks = task.subtaskTotal > 0 && task.subtasks.isNotEmpty()
+                    val isExpanded = hasSubtasks && task.id in expandedTaskIds
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Checkbox,
-                                    onClick = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                        onToggleTask(task)
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .heightIn(min = 38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onOpenTaskDetail(task.id) }
+                                .padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            // Tactile circular check well (generous hit target)
                             Box(
                                 modifier = Modifier
-                                    .size(18.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(checkFill)
-                                    .border(
-                                        width = 1.4.dp,
-                                        color = if (task.isOverdue) overdueInk else checkBorder,
-                                        shape = CircleShape
-                                    )
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Checkbox,
+                                        onClick = {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                            onToggleTask(task)
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(checkFill)
+                                        .border(
+                                            width = 1.4.dp,
+                                            color = if (task.isOverdue) overdueInk else checkBorder,
+                                            shape = CircleShape
+                                        )
+                                )
+                            }
+
+                            Text(
+                                text = task.title,
+                                color = primaryInk,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
                             )
+
+                            // Compact optional right metadata badge
+                            when {
+                                task.isOverdue -> {
+                                    val label = if (task.overdueDays <= 1) "Yest." else "${task.overdueDays}d"
+                                    Text(
+                                        text = label,
+                                        color = overdueInk,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(overdueBg)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                task.isRecurring -> {
+                                    Text(
+                                        text = "Repeat",
+                                        color = recurringInk,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(recurringBg)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            if (hasSubtasks) {
+                                val arrow = if (isExpanded) "▴" else "▾"
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "${task.subtaskDone}/${task.subtaskTotal} $arrow",
+                                    color = if (task.subtaskDone >= task.subtaskTotal) allClearDot else secondaryInk,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(pillBg)
+                                        .border(0.7.dp, pillBorder, CircleShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button
+                                        ) {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                            expandedTaskIds = if (isExpanded) {
+                                                expandedTaskIds - task.id
+                                            } else {
+                                                expandedTaskIds + task.id
+                                            }
+                                        }
+                                        .padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                )
+                            }
                         }
 
-                        Text(
-                            text = task.title,
-                            color = primaryInk,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp)
-                        )
-
-                        // Compact optional right metadata badge
-                        when {
-                            task.isOverdue -> {
-                                val label = if (task.overdueDays <= 1) "Yest." else "${task.overdueDays}d"
-                                Text(
-                                    text = label,
-                                    color = overdueInk,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = TextStyle(fontFeatureSettings = "tnum"),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(overdueBg)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                            task.subtaskTotal > 0 -> {
-                                Text(
-                                    text = "${task.subtaskDone}/${task.subtaskTotal}",
-                                    color = secondaryInk,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = TextStyle(fontFeatureSettings = "tnum"),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(pillBg)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                            task.isRecurring -> {
-                                Text(
-                                    text = "Repeat",
-                                    color = recurringInk,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(recurringBg)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                        if (isExpanded) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 34.dp, end = 6.dp, bottom = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                task.subtasks.forEach { sub ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 26.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Checkbox
+                                            ) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                onToggleSubtask(sub.id)
+                                            }
+                                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(13.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (sub.isDone) allClearDot.copy(alpha = 0.22f)
+                                                    else checkFill
+                                                )
+                                                .border(
+                                                    width = 1.2.dp,
+                                                    color = if (sub.isDone) allClearDot else checkBorder,
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (sub.isDone) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(5.dp)
+                                                        .clip(CircleShape)
+                                                        .background(allClearDot)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = sub.title,
+                                            color = if (sub.isDone) mutedInk else primaryInk.copy(alpha = 0.88f),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = TextStyle(
+                                                textDecoration = if (sub.isDone) TextDecoration.LineThrough else TextDecoration.None
+                                            ),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

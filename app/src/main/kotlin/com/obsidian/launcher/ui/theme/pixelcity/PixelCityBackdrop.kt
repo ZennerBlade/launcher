@@ -2,6 +2,7 @@ package com.obsidian.launcher.ui.theme.pixelcity
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.FilterQuality
+import com.obsidian.launcher.core.todo.TodoHomeTask
 import com.obsidian.launcher.ui.theme.easeOutCubic
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -32,7 +34,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Calendar
 import kotlinx.coroutines.delay
-import com.obsidian.launcher.ui.theme.easeOutCubic
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -40,6 +41,27 @@ import kotlin.math.sin
 class PixelCityMotionState {
     /** Universal convention: `1f` = IDLE (rest, 0 GPU cost), `0f` = ARMED (Frame 0), `0f->1f` = PLAYING. */
     val unlockWakeProgress = mutableFloatStateOf(1f)
+    /** Draw-phase veil opacity applied over skyline + blimps on shelf-heavy Pages 1 & 2. */
+    val upperSkyDimAlpha = mutableFloatStateOf(0f)
+    /** Shared blimp fleet inputs synced from HomeWorkspaceScreen / ObsidianTodoBridge. */
+    val blimpTasks = mutableStateOf<List<TodoHomeTask>>(emptyList())
+    val showBlimps = mutableStateOf(true)
+    val blimpDeflateRequest = mutableStateOf<Pair<String, Long>?>(null)
+    @Volatile
+    var hitTestBlimp: ((rootPos: Offset) -> TodoHomeTask?)? = null
+
+    private var deflateNonce = 0L
+
+    fun requestBlimpDeflate(taskId: String) {
+        deflateNonce++
+        blimpDeflateRequest.value = taskId to deflateNonce
+    }
+
+    fun clearBlimpDeflateRequest(nonce: Long) {
+        if (blimpDeflateRequest.value?.second == nonce) {
+            blimpDeflateRequest.value = null
+        }
+    }
 }
 
 val LocalPixelCityMotion = staticCompositionLocalOf<PixelCityMotionState?> { null }
@@ -66,8 +88,7 @@ data class PixelCityRuntimeState(
     val timeMode: PixelCityTimeOfDay = PixelCityTimeOfDay.AUTO,
     val weather: PixelCityWeather = PixelCityWeather.AUTO,
     val holidayMode: PixelCityHoliday = PixelCityHoliday.AUTO,
-    val isPaused: Boolean = false,
-    val upperSkyDimAlpha: Float = 0f
+    val isPaused: Boolean = false
 )
 
 val LocalPixelCityRuntimeState = staticCompositionLocalOf { PixelCityRuntimeState() }
@@ -113,6 +134,8 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
         Bitmap.createBitmap(PixelCityEngine.W, PixelCityEngine.H, Bitmap.Config.ARGB_8888)
     }
     var frameSeq by remember { mutableIntStateOf(0) }
+    var effectiveTimeState by remember { mutableStateOf(PixelCityTimeOfDay.NIGHT) }
+    var effectiveWeatherState by remember { mutableStateOf(PixelCityWeather.CLEAR) }
 
     fun syncAndBlit() {
         val cal = Calendar.getInstance()
@@ -125,6 +148,8 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
             sunsetMin = atmosphere?.sunsetMin
         )
         val effectiveWeather = runtime.weather.resolveEffective(atmosphere?.weather)
+        if (effectiveTimeState != effectiveTime) effectiveTimeState = effectiveTime
+        if (effectiveWeatherState != effectiveWeather) effectiveWeatherState = effectiveWeather
         engine.setEffectiveTime(effectiveTime)
         val effectiveHoliday = runtime.holidayMode.resolveEffective(month1Based, dayOfMonth)
         val showSanta = runtime.holidayMode.shouldShowSanta(month1Based, dayOfMonth)
@@ -174,27 +199,40 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
     }
 
     val pixelMotion = LocalPixelCityMotion.current
-    Canvas(modifier = modifier.fillMaxSize()) {
-        // Read frameSeq strictly in draw phase so ticks never trigger recomposition.
-        @Suppress("UNUSED_VARIABLE")
-        val seq = frameSeq
 
-        val scale = max(size.width / PixelCityEngine.W, size.height / PixelCityEngine.H)
-        val dstW = (PixelCityEngine.W * scale).roundToInt()
-        val dstH = (PixelCityEngine.H * scale).roundToInt()
-        val dstX = ((size.width - dstW) * 0.5f).roundToInt()
-        // Anchor bottom flush so cliff rim + basalt dock zone stay aligned across aspect ratios.
-        val dstY = (size.height - dstH).roundToInt()
+    Box(modifier = modifier.fillMaxSize()) {
+        // 1. Live indexed palette-cycling pixel skyline
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Read frameSeq strictly in draw phase so ticks never trigger recomposition.
+            @Suppress("UNUSED_VARIABLE")
+            val seq = frameSeq
 
-        val wakeRaw = pixelMotion?.unlockWakeProgress?.floatValue ?: 1f
-        if (wakeRaw < 0.999f) {
-            val zoomP = easeOutCubic((wakeRaw / 0.62f).coerceIn(0f, 1f))
-            val zoomScale = 0.86f + 0.14f * zoomP
-            scale(
-                scaleX = zoomScale,
-                scaleY = zoomScale,
-                pivot = Offset(size.width * 0.5f, size.height * 0.48f)
-            ) {
+            val scale = max(size.width / PixelCityEngine.W, size.height / PixelCityEngine.H)
+            val dstW = (PixelCityEngine.W * scale).roundToInt()
+            val dstH = (PixelCityEngine.H * scale).roundToInt()
+            val dstX = ((size.width - dstW) * 0.5f).roundToInt()
+            // Anchor bottom flush so cliff rim + basalt dock zone stay aligned across aspect ratios.
+            val dstY = (size.height - dstH).roundToInt()
+
+            val wakeRaw = pixelMotion?.unlockWakeProgress?.floatValue ?: 1f
+            if (wakeRaw < 0.999f) {
+                val zoomP = easeOutCubic((wakeRaw / 0.62f).coerceIn(0f, 1f))
+                val zoomScale = 0.86f + 0.14f * zoomP
+                scale(
+                    scaleX = zoomScale,
+                    scaleY = zoomScale,
+                    pivot = Offset(size.width * 0.5f, size.height * 0.48f)
+                ) {
+                    drawImage(
+                        image = imageBitmap,
+                        srcOffset = IntOffset.Zero,
+                        srcSize = IntSize(PixelCityEngine.W, PixelCityEngine.H),
+                        dstOffset = IntOffset(dstX, dstY),
+                        dstSize = IntSize(dstW, dstH),
+                        filterQuality = FilterQuality.None
+                    )
+                }
+            } else {
                 drawImage(
                     image = imageBitmap,
                     srcOffset = IntOffset.Zero,
@@ -204,78 +242,84 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
                     filterQuality = FilterQuality.None
                 )
             }
-        } else {
-            drawImage(
-                image = imageBitmap,
-                srcOffset = IntOffset.Zero,
-                srcSize = IntSize(PixelCityEngine.W, PixelCityEngine.H),
-                dstOffset = IntOffset(dstX, dstY),
-                dstSize = IntSize(dstW, dstH),
-                filterQuality = FilterQuality.None
+        }
+
+        // 2. Persistent multi-depth patrolling sky blimp fleet + trailing full-message banners + bay reflections
+        if (pixelMotion != null && pixelMotion.showBlimps.value) {
+            PixelCitySkyBlimpFleet(
+                tasks = pixelMotion.blimpTasks.value,
+                deflateRequest = pixelMotion.blimpDeflateRequest.value,
+                onDeflateConsumed = { nonce -> pixelMotion.clearBlimpDeflateRequest(nonce) },
+                isPaused = !isResumed || runtime.isPaused,
+                effectiveTime = effectiveTimeState,
+                effectiveWeather = effectiveWeatherState,
+                onRegisterHitTester = { tester -> pixelMotion.hitTestBlimp = tester },
+                modifier = Modifier.fillMaxSize()
             )
         }
 
-        // Smooth dusk atmospheric veil over the upper skyline on shelf-heavy Pages 1 & 2.
-        val dim = runtime.upperSkyDimAlpha.coerceIn(0f, 1f)
-        if (dim > 0.005f) {
-            drawRect(
-                brush = pageVeilBrush,
-                topLeft = Offset.Zero,
-                size = Size(size.width, size.height * 0.72f),
-                alpha = dim
-            )
-        }
+        // 3. Draw-phase foreground veil (Pages 1 & 2 dim + CITY_LIGHTS_WAKE Bayer dither & golden surge)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val dim = (pixelMotion?.upperSkyDimAlpha?.floatValue ?: 0f).coerceIn(0f, 1f)
+            if (dim > 0.005f) {
+                drawRect(
+                    brush = pageVeilBrush,
+                    topLeft = Offset.Zero,
+                    size = Size(size.width, size.height * 0.72f),
+                    alpha = dim
+                )
+            }
 
-        // City Lights Wake-Up: 4x4 ordered Bayer dither materialize + warm golden horizon surge.
-        // Universal contract: `1f` = IDLE rest (0 work), `0f` = ARMED Frame 0 full night veil, `0f->1f` = PLAYING.
-        if (wakeRaw < 0.999f) {
-            if (wakeRaw < 0.48f) {
-                val dp = (wakeRaw / 0.48f).coerceIn(0f, 1f)
-                val ditherColor = Color(0xFF050814)
-                if (dp <= 0.001f) {
-                    drawRect(
-                        color = ditherColor,
-                        topLeft = Offset.Zero,
-                        size = size
-                    )
-                } else {
-                    val cell = (size.width / 48f).coerceAtLeast(12f)
-                    val cols = (size.width / cell).toInt() + 1
-                    val rows = (size.height / cell).toInt() + 1
-                    val cellSize = Size(cell + 0.5f, cell + 0.5f)
-                    for (row in 0 until rows) {
-                        val bayerRow = (row and 3) shl 2
-                        val top = row * cell
-                        for (col in 0 until cols) {
-                            val thr = (BAYER4[bayerRow or (col and 3)] + 0.5f) / 16f
-                            if (dp < thr) {
-                                drawRect(
-                                    color = ditherColor,
-                                    topLeft = Offset(col * cell, top),
-                                    size = cellSize
-                                )
+            val wakeRaw = pixelMotion?.unlockWakeProgress?.floatValue ?: 1f
+            if (wakeRaw < 0.999f) {
+                if (wakeRaw < 0.48f) {
+                    val dp = (wakeRaw / 0.48f).coerceIn(0f, 1f)
+                    val ditherColor = Color(0xFF050814)
+                    if (dp <= 0.001f) {
+                        drawRect(
+                            color = ditherColor,
+                            topLeft = Offset.Zero,
+                            size = size
+                        )
+                    } else {
+                        val cell = (size.width / 48f).coerceAtLeast(12f)
+                        val cols = (size.width / cell).toInt() + 1
+                        val rows = (size.height / cell).toInt() + 1
+                        val cellSize = Size(cell + 0.5f, cell + 0.5f)
+                        for (row in 0 until rows) {
+                            val bayerRow = (row and 3) shl 2
+                            val top = row * cell
+                            for (col in 0 until cols) {
+                                val thr = (BAYER4[bayerRow or (col and 3)] + 0.5f) / 16f
+                                if (dp < thr) {
+                                    drawRect(
+                                        color = ditherColor,
+                                        topLeft = Offset(col * cell, top),
+                                        size = cellSize
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-            if (wakeRaw in 0.22f..0.72f) {
-                val hp = (wakeRaw - 0.22f) / 0.50f
-                val surge = sin(hp * Math.PI.toFloat())
-                val surgeBrush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.00f to Color(0xFFFFE293).copy(alpha = surge * 0.26f),
-                        0.55f to Color(0xFFF2BA5A).copy(alpha = surge * 0.12f),
-                        1.00f to Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.5f, size.height * 0.45f),
-                    radius = size.width * 0.65f
-                )
-                drawRect(
-                    brush = surgeBrush,
-                    topLeft = Offset.Zero,
-                    size = size
-                )
+                if (wakeRaw in 0.22f..0.72f) {
+                    val hp = (wakeRaw - 0.22f) / 0.50f
+                    val surge = sin(hp * Math.PI.toFloat())
+                    val surgeBrush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color(0xFFFFE293).copy(alpha = surge * 0.26f),
+                            0.55f to Color(0xFFF2BA5A).copy(alpha = surge * 0.12f),
+                            1.00f to Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.45f),
+                        radius = size.width * 0.65f
+                    )
+                    drawRect(
+                        brush = surgeBrush,
+                        topLeft = Offset.Zero,
+                        size = size
+                    )
+                }
             }
         }
     }

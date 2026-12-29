@@ -7,12 +7,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class ThemeWidgetMode {
-    NATIVE,
-    FRAMED,
-    SHADER_RESKIN
-}
-
 enum class PageTransitionStyle {
     NONE,
     CRYSTAL_PRISM,
@@ -40,8 +34,6 @@ data class ThemePalette(
     val statusSuccess: Color = Color(0xFF34D399),
     val statusSuccessSoft: Color = Color(0x2034D399),
     val statusSuccessText: Color = Color(0xFF6EE7B7),
-    val scrimBackdrop: Color = Color(0x8F050505),
-    val specularTop: Color = Color(0x52FFFFFF),
     val specularSide: Color = Color(0x18FFFFFF),
     val windowBg: Color = Color(0xFF0A0A0D),
     val surfaceBg: Color = Color(0xFF141418)
@@ -160,7 +152,6 @@ data class ThemeSurfaces(
     val drawerSectionHeader: Color = Color(0x47FFFFFF),
 
     // Left Widget Sidebar
-    val sidebarCornerRadius: Dp = 30.dp,
     val sidebarBgTop: Color = Color(0x780B0B10),
     val sidebarBgMid: Color = Color(0x620E0E14),
     val sidebarBgBottom: Color = Color(0x8008080C),
@@ -227,13 +218,7 @@ data class ThemeIconSpec(
 
 @Immutable
 data class ThemeWallpaperSpec(
-    val wallpaperResId: Int? = null,
     val overlayBackdrop: (@Composable () -> Unit)? = null
-)
-
-@Immutable
-data class ThemeWidgetPolicy(
-    val mode: ThemeWidgetMode = ThemeWidgetMode.NATIVE
 )
 
 @Immutable
@@ -256,21 +241,18 @@ data class ThemeMotionSpec(
 data class LauncherThemeSpec(
     val id: String,
     val name: String,
-    val tagline: String,
     val previewSwatches: List<Color>,
     val palette: ThemePalette = ThemePalette(),
     val surfaces: ThemeSurfaces = ThemeSurfaces(),
     val optics: ThemeGlassOptics = ThemeGlassOptics(),
     val icons: ThemeIconSpec = ThemeIconSpec(),
     val wallpaper: ThemeWallpaperSpec = ThemeWallpaperSpec(),
-    val widgets: ThemeWidgetPolicy = ThemeWidgetPolicy(),
     val motion: ThemeMotionSpec = ThemeMotionSpec()
 )
 
 val ObsidianDefaultTheme = LauncherThemeSpec(
     id = ThemeRegistry.DEFAULT_THEME_ID,
     name = "Obsidian Default",
-    tagline = "Smoked obsidian glass & platinum monochrome",
     previewSwatches = listOf(
         Color(0xFF0A0A0D),
         Color(0xFF1A1A20),

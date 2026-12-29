@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -50,6 +52,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -73,6 +76,7 @@ import com.obsidian.launcher.ui.components.AppIconImage
 import com.obsidian.launcher.ui.components.BadgeStyle
 import com.obsidian.launcher.ui.components.BadgedAppIcon
 import com.obsidian.launcher.ui.components.HomeIconLabel
+import com.obsidian.launcher.ui.components.IntegratedTabSpec
 import com.obsidian.launcher.ui.components.ObsidianSpatialCard
 import com.obsidian.launcher.ui.components.RectHolder
 import com.obsidian.launcher.ui.components.rememberResolvedIcon
@@ -91,14 +95,16 @@ private sealed interface ShelfVisualRow {
     data class BentoPairRow(val left: ResolvedShelf, val right: ResolvedShelf) : ShelfVisualRow
 }
 
+const val MAX_SHELF_VISUAL_ROWS_PER_PAGE = 8
+
 /**
  * Packs shelves into zero-dead-space Bento rows and chunks them into pages
- * holding up to [maxRowsPerPage] visual rows each (e.g., 6 rows per page).
+ * holding up to [maxRowsPerPage] visual rows each (e.g., 8 rows per page).
  */
 internal fun partitionShelvesByMaxRows(
     shelves: List<ShelfGroup>,
     itemsById: Map<Long, GridItem>,
-    maxRowsPerPage: Int = 6
+    maxRowsPerPage: Int = MAX_SHELF_VISUAL_ROWS_PER_PAGE
 ): List<List<ShelfGroup>> {
     val nonEmpty = shelves.mapNotNull { shelf ->
         val count = shelf.itemIds.count { id ->
@@ -496,61 +502,97 @@ private fun StaticShelfCard(
         spring<Float>(dampingRatio = motion.shelfShiftDamping, stiffness = motion.shelfShiftStiffness)
     }
     val headerBoundsHolder = remember { RectHolder() }
+    val cardBoundsHolder = remember { RectHolder() }
+    var labelWidthPx by remember { mutableIntStateOf(0) }
+    val tabRiseDp = 7.dp
+    val tabPadHDp = 6.dp
+    val tabLeftDp = if (surfaces.shelfCornerRadius >= 18.dp) 22.dp else 12.dp
+    val tabCornerDp = if (surfaces.shelfCornerRadius >= 18.dp) 6.dp else 4.dp
+    val tabLeftPx = with(density) { tabLeftDp.toPx() }
+    val tabPadHPx = with(density) { tabPadHDp.toPx() }
+    val tabRisePx = with(density) { tabRiseDp.toPx() }
+    val tabCornerPx = with(density) { tabCornerDp.toPx() }
+    val topTabSpec = if (labelWidthPx > 0 && surfaces.pixelChromeStyle != "minimal") {
+        IntegratedTabSpec(
+            leftPx = tabLeftPx,
+            rightPx = tabLeftPx + labelWidthPx + tabPadHPx * 2f,
+            risePx = tabRisePx,
+            tabCornerRadiusPx = tabCornerPx
+        )
+    } else {
+        null
+    }
+    val quietLabelColor = when {
+        surfaces.usePixelChrome -> Color(0xB89EB0D8)
+        surfaces.isLightGlass -> Color(0x8A18181B)
+        else -> Color(0x8AF4F4F6)
+    }
+    val labelShadow = if (surfaces.isLightGlass) {
+        null
+    } else {
+        Shadow(color = Color(0xB804060E), offset = Offset(0f, 1f), blurRadius = 2f)
+    }
 
     ObsidianSpatialCard(
         cornerRadius = surfaces.shelfCornerRadius,
         wakeStartFraction = wakeStartFraction,
+        topTabSpec = topTabSpec,
+        borderOverrideColor = if (isDropHovered) surfaces.shelfHoverBorder else null,
         modifier = modifier
             .onGloballyPositioned { coords ->
-                onCardBoundsChanged(shelfId, coords.boundsInRoot())
+                val rect = coords.boundsInRoot()
+                cardBoundsHolder.rect = rect
+                onCardBoundsChanged(shelfId, rect)
             }
-            .then(
-                if (isDropHovered) {
-                    Modifier.border(1.25.dp, surfaces.shelfHoverBorder, cardShape)
-                } else {
-                    Modifier
-                }
-            )
+            .pointerInput(shelfId, title) {
+                detectTapGestures(
+                    onLongPress = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongPressHeader(shelfId, title, cardBoundsHolder.rect)
+                    }
+                )
+            }
     ) {
+        // Quiet dimmed shelf label seated inside the unified raised folder tab
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = tabLeftDp + tabPadHDp, top = 1.dp)
+                .widthIn(max = 112.dp)
+                .onGloballyPositioned { headerBoundsHolder.rect = it.boundsInRoot() }
+                .pointerInput(shelfId, title) {
+                    detectTapGestures(
+                        onLongPress = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onLongPressHeader(shelfId, title, headerBoundsHolder.rect)
+                        }
+                    )
+                }
+                .padding(vertical = 2.dp)
+        ) {
+            Text(
+                text = title,
+                color = quietLabelColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = if (labelShadow != null) TextStyle(shadow = labelShadow) else TextStyle.Default,
+                modifier = Modifier.onSizeChanged { labelWidthPx = it.width }
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
                     start = innerHorizontalPadding,
                     end = innerHorizontalPadding,
-                    top = cardTopPadding,
+                    top = tabRiseDp + cardTopPadding,
                     bottom = cardBottomPadding
                 )
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = headerHeightDp)
-                    .onGloballyPositioned { headerBoundsHolder.rect = it.boundsInRoot() }
-                    .pointerInput(shelfId, title) {
-                        detectTapGestures(
-                            onLongPress = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onLongPressHeader(shelfId, title, headerBoundsHolder.rect)
-                            }
-                        )
-                    }
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(
-                    text = title,
-                    color = surfaces.shelfHeaderText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.2.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.height(headerGapDp))
-
             var gridWidthPx by remember { mutableIntStateOf(0) }
             Box(
                 modifier = Modifier

@@ -1027,13 +1027,13 @@ fun ThumbFolderSheet(
                                                 }
                                                 val activeEntry = draggedEntry
                                                 val tgtIdx = hoverTargetGlobalIdx
-                                                val shouldEject = isOutsideCard && activeEntry != null
+                                                val wasOutsideCard = isOutsideCard
                                                 draggedEntry = null
                                                 hoverTargetGlobalIdx = -1
                                                 isOutsideCard = false
                                                 folderEdgeFlipDir = 0
                                                 dragging = false
-                                                if (shouldEject && activeEntry != null) {
+                                                if (activeEntry != null && wasOutsideCard) {
                                                     val ejectLabel = activeEntry.shortcutLabel
                                                         ?: currentAllApps[activeEntry.appKey]?.label
                                                         ?: activeEntry.appKey.className.substringAfterLast('.')

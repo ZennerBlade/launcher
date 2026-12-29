@@ -43,22 +43,17 @@ object GlassColors {
 
     // Neutral platinum silver-white accent + obsidian contrast ink
     val Accent = Color(0xFFF2F2F5)
-    val AccentSoft = Color(0x26F2F2F5)
 
     val TextPrimary = Color(0xFFF4F4F5)
     val TextSecondary = Color(0xFF98989F)
     val Danger = Color(0xFFFF5C5C)
 
-    val AccentInteractive = Color(0xFFF2F2F5)
-    val AccentInteractiveDeep = Color(0xFFDCDCE2)
     val AccentInteractiveSoft = Color(0x22FFFFFF)
     val AccentInteractiveBorder = Color(0x52FFFFFF)
     val AccentInteractiveText = Color(0xFFF4F4F5)
 
     // Semantic Status (verified green badge + quiet monochrome pending state)
     val StatusSuccess = Color(0xFF34D399)
-    val StatusSuccessSoft = Color(0x2034D399)
-    val StatusSuccessText = Color(0xFF6EE7B7)
 }
 
 /**

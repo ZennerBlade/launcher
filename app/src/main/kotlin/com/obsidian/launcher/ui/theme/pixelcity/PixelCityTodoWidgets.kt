@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,11 +21,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -38,32 +39,45 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.obsidian.launcher.core.todo.ObsidianTodoUiState
 import com.obsidian.launcher.core.todo.TodoHomeTask
 import com.obsidian.launcher.ui.components.ObsidianSpatialCard
+import com.obsidian.launcher.ui.theme.LocalLauncherTheme
+import com.obsidian.launcher.ui.theme.easeOutCubic
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -99,6 +113,8 @@ private data class DeflatingBlimp(
     val id: String,
     val startXPx: Float,
     val startYPx: Float,
+    val px: Float,
+    val depth: Float,
     val facingRight: Boolean,
     val stripeColor: Color,
     val startMs: Long,
@@ -118,9 +134,56 @@ private data class AirPuff(
     val color: Color
 )
 
-private val BlimpLaneYFracs = floatArrayOf(0.18f, 0.42f, 0.66f, 0.86f, 0.30f)
-private val BlimpLanePeriodsMs = longArrayOf(18_500L, 22_000L, 16_500L, 24_000L, 20_000L)
-private val BlimpLanePhases = floatArrayOf(0.18f, 0.62f, 0.37f, 0.81f, 0.05f)
+private data class BlimpLane(
+    val worldY: Float,
+    val depth: Float, // 0.56f = FAR, 0.78f..0.82f = MID, 0.90f = NEAR
+    val periodMs: Long,
+    val phase: Float,
+    val travelHalfWidthWorld: Float,
+    val fontSp: Float
+)
+
+private val BlimpLanes = listOf(
+    BlimpLane(worldY = 122f, depth = 0.78f, periodMs = 26_000L, phase = 0.14f, travelHalfWidthWorld = 62f, fontSp = 6.6f),
+    BlimpLane(worldY = 96f,  depth = 0.56f, periodMs = 35_000L, phase = 0.62f, travelHalfWidthWorld = 68f, fontSp = 5.8f),
+    BlimpLane(worldY = 138f, depth = 0.90f, periodMs = 21_500L, phase = 0.38f, travelHalfWidthWorld = 58f, fontSp = 7.2f),
+    BlimpLane(worldY = 108f, depth = 0.62f, periodMs = 31_000L, phase = 0.84f, travelHalfWidthWorld = 66f, fontSp = 6.0f),
+    BlimpLane(worldY = 129f, depth = 0.82f, periodMs = 28_000L, phase = 0.03f, travelHalfWidthWorld = 60f, fontSp = 6.8f)
+)
+
+private fun skyHazeColorFor(time: PixelCityTimeOfDay): Color = when (time) {
+    PixelCityTimeOfDay.MIDNIGHT -> Color(0xFF172144)
+    PixelCityTimeOfDay.DAWN -> Color(0xFF9E6E78)
+    PixelCityTimeOfDay.DAY -> Color(0xFF90C6F0)
+    PixelCityTimeOfDay.SUNSET -> Color(0xFFAD5A5B)
+    else -> Color(0xFF293469)
+}
+
+private fun pixelCliffY(x: Int): Int {
+    var y = when {
+        x < 34 -> 224 + (x / 10)
+        x < 64 -> 228 + (if (x > 48) 2 else 0)
+        x < 130 -> 232 + (if (x in 81..114) 2 else 0)
+        x < 162 -> 229 - ((x - 130) / 14)
+        else -> 224 - ((x - 162) / 18)
+    }
+    if ((x % 11 == 4) && x in 33..161) y -= 1
+    return y
+}
+
+private fun buildBayClipPath(dstX: Float, dstY: Float, engineScale: Float): Path {
+    val path = Path()
+    val xStart = 28
+    val xEnd = 166
+    path.moveTo(dstX + xStart * engineScale, dstY + 207f * engineScale)
+    path.lineTo(dstX + xEnd * engineScale, dstY + 207f * engineScale)
+    for (x in xEnd downTo xStart step 3) {
+        val bottomY = (pixelCliffY(x) - 2).coerceAtLeast(212)
+        path.lineTo(dstX + x * engineScale, dstY + bottomY * engineScale)
+    }
+    path.close()
+    return path
+}
 
 private fun accentForTask(task: TodoHomeTask): Color = when {
     task.isOverdue -> PixelCrimson
@@ -134,9 +197,14 @@ private fun DrawScope.drawPixelBlimpHull(
     px: Float,
     facingRight: Boolean,
     stripeColor: Color,
+    hazeColor: Color,
+    hazeAmount: Float,
     blinkOn: Boolean,
-    deflateRatio: Float = 0f
+    deflateRatio: Float = 0f,
+    alphaMul: Float = 1f
 ) {
+    fun haze(col: Color): Color = lerp(col, hazeColor, hazeAmount).copy(alpha = col.alpha * alphaMul)
+
     val dir = if (facingRight) 1f else -1f
     val squeezeY = (1f - deflateRatio * 0.42f).coerceAtLeast(0.45f)
     val stretchX = 1f + deflateRatio * 0.16f
@@ -145,66 +213,204 @@ private fun DrawScope.drawPixelBlimpHull(
         // Outer dark pixel outline (22x9 pixel grid centered at cx, cy)
         val ox = cx - 11f * px
         val oy = cy - 4.5f * px
-        drawRect(PixelInk, Offset(ox + 3f * px, oy), Size(16f * px, 9f * px))
-        drawRect(PixelInk, Offset(ox + 1f * px, oy + 1.5f * px), Size(20f * px, 6f * px))
+        drawRect(haze(PixelInk), Offset(ox + 3f * px, oy), Size(16f * px, 9f * px))
+        drawRect(haze(PixelInk), Offset(ox + 1f * px, oy + 1.5f * px), Size(20f * px, 6f * px))
 
         // Main steel-indigo airship hull
-        drawRect(Color(0xFF2D3F6B), Offset(ox + 4f * px, oy + 1f * px), Size(14f * px, 7f * px))
-        drawRect(Color(0xFF4A6299), Offset(ox + 2f * px, oy + 2.2f * px), Size(18f * px, 4.6f * px))
+        drawRect(haze(Color(0xFF2D3F6B)), Offset(ox + 4f * px, oy + 1f * px), Size(14f * px, 7f * px))
+        drawRect(haze(Color(0xFF4A6299)), Offset(ox + 2f * px, oy + 2.2f * px), Size(18f * px, 4.6f * px))
         // Crisp sky-blue top highlight sheen
-        drawRect(Color(0xFF9EB4E0), Offset(ox + 4f * px, oy + 1.4f * px), Size(13f * px, 1.8f * px))
+        drawRect(haze(Color(0xFF9EB4E0)), Offset(ox + 4f * px, oy + 1.4f * px), Size(13f * px, 1.8f * px))
         // Lower keel shading
-        drawRect(Color(0xFF1D2A4A), Offset(ox + 4f * px, oy + 6.2f * px), Size(14f * px, 1.5f * px))
+        drawRect(haze(Color(0xFF1D2A4A)), Offset(ox + 4f * px, oy + 6.2f * px), Size(14f * px, 1.5f * px))
 
         // Status accent stripe across center of envelope
-        drawRect(stripeColor, Offset(ox + 2f * px, oy + 4.0f * px), Size(18f * px, 1.2f * px))
+        drawRect(haze(stripeColor), Offset(ox + 2f * px, oy + 4.0f * px), Size(18f * px, 1.2f * px))
 
         // Rear crimson stabilizers / fins
-        drawRect(PixelInk, Offset(ox - 1f * px, oy - 0.5f * px), Size(4.2f * px, 3.2f * px))
-        drawRect(PixelInk, Offset(ox - 1f * px, oy + 6.3f * px), Size(4.2f * px, 3.2f * px))
-        drawRect(PixelCrimson, Offset(ox, oy + 0.3f * px), Size(2.8f * px, 2f * px))
-        drawRect(PixelCrimson, Offset(ox, oy + 6.7f * px), Size(2.8f * px, 2f * px))
+        drawRect(haze(PixelInk), Offset(ox - 1f * px, oy - 0.5f * px), Size(4.2f * px, 3.2f * px))
+        drawRect(haze(PixelInk), Offset(ox - 1f * px, oy + 6.3f * px), Size(4.2f * px, 3.2f * px))
+        drawRect(haze(PixelCrimson), Offset(ox, oy + 0.3f * px), Size(2.8f * px, 2f * px))
+        drawRect(haze(PixelCrimson), Offset(ox, oy + 6.7f * px), Size(2.8f * px, 2f * px))
 
         // Hanging passenger gondola with warm glowing window
-        drawRect(PixelInk, Offset(ox + 8.5f * px, oy + 8.6f * px), Size(6.5f * px, 2.8f * px))
-        drawRect(PixelGoldHi, Offset(ox + 9.5f * px, oy + 9.3f * px), Size(4.5f * px, 1.3f * px))
+        drawRect(haze(PixelInk), Offset(ox + 8.5f * px, oy + 8.6f * px), Size(6.5f * px, 2.8f * px))
+        drawRect(haze(PixelGoldHi), Offset(ox + 9.5f * px, oy + 9.3f * px), Size(4.5f * px, 1.3f * px))
 
         // Blinking nose beacon
         if (blinkOn && deflateRatio < 0.1f) {
-            drawRect(PixelGoldHi, Offset(ox + 20.6f * px, oy + 3.8f * px), Size(1.8f * px, 1.4f * px))
+            drawRect(PixelGoldHi.copy(alpha = alphaMul), Offset(ox + 20.6f * px, oy + 3.8f * px), Size(1.8f * px, 1.4f * px))
+        }
+    }
+}
+
+private fun DrawScope.drawTrailingBanner(
+    cx: Float,
+    cy: Float,
+    px: Float,
+    facingRight: Boolean,
+    bannerLayout: TextLayoutResult,
+    stripeColor: Color,
+    hazeColor: Color,
+    hazeAmount: Float,
+    textColor: Color,
+    padHPx: Float,
+    padVPx: Float,
+    notchPx: Float,
+    waveOffsetPx: Float,
+    bannerPath: Path
+): Rect {
+    fun haze(col: Color): Color = lerp(col, hazeColor, hazeAmount)
+
+    val dir = if (facingRight) 1f else -1f
+    val tailX = cx - dir * 11f * px
+    val cableLen = 6.0f * px
+    val bannerW = bannerLayout.size.width + padHPx * 2f + notchPx
+    val bannerH = bannerLayout.size.height + padVPx * 2f
+    val leadX = tailX - dir * cableLen
+    val trailX = leadX - dir * bannerW
+    val topY = cy - bannerH * 0.5f + waveOffsetPx
+    val botY = topY + bannerH
+    val midY = (topY + botY) * 0.5f
+
+    // Twin diagonal pixel tow cables attached behind the tail fins
+    val ropeCol = haze(Color(0xFFB8C6E4)).copy(alpha = 0.72f)
+    val ropeW = (px * 0.55f).coerceAtLeast(1.1f)
+    drawLine(ropeCol, Offset(tailX, cy - 2.2f * px), Offset(leadX, topY + 1.5f), strokeWidth = ropeW)
+    drawLine(ropeCol, Offset(tailX, cy + 2.2f * px), Offset(leadX, botY - 1.5f), strokeWidth = ropeW)
+
+    // Swallowtail pennant flag trailing strictly behind the blimp
+    val notchTipX = trailX + dir * notchPx
+    bannerPath.reset()
+    bannerPath.moveTo(leadX, topY)
+    bannerPath.lineTo(trailX, topY)
+    bannerPath.lineTo(notchTipX, midY)
+    bannerPath.lineTo(trailX, botY)
+    bannerPath.lineTo(leadX, botY)
+    bannerPath.close()
+
+    val clothFill = haze(PixelInk).copy(alpha = 0.88f)
+    val rimCol = haze(stripeColor).copy(alpha = 0.90f)
+    drawPath(bannerPath, color = clothFill)
+    drawPath(bannerPath, color = rimCol, style = Stroke(width = (px * 0.55f).coerceAtLeast(1.1f)))
+
+    // Accent vertical mast strip at the leading edge where tow ropes attach
+    val mastLeft = if (facingRight) leadX - 2f else leadX
+    drawRect(rimCol, Offset(mastLeft, topY), Size(2.2f, bannerH))
+
+    // Draw FULL message text (zero truncation!) centered inside pennant body
+    val textLeft = if (facingRight) {
+        leadX - bannerLayout.size.width - padHPx
+    } else {
+        leadX + padHPx
+    }
+    val textTop = topY + padVPx
+    drawText(
+        textLayoutResult = bannerLayout,
+        color = haze(textColor),
+        topLeft = Offset(textLeft, textTop)
+    )
+
+    val minX = minOf(leadX, trailX)
+    val maxX = maxOf(leadX, trailX)
+    return Rect(minX, topY, maxX, botY)
+}
+
+private fun DrawScope.drawBlimpWaterReflection(
+    cx: Float,
+    worldY: Float,
+    px: Float,
+    bannerMinX: Float,
+    bannerMaxX: Float,
+    dstY: Float,
+    engineScale: Float,
+    depth: Float,
+    stripeColor: Color,
+    nowMs: Long,
+    weatherFactor: Float
+) {
+    // Map sky worldY (90..146) into bay water reflection band (211..231): lower blimps reflect closer to bridge/horizon
+    val altNorm = ((146f - worldY) / 56f).coerceIn(0f, 1f)
+    val refWorldY = 212f + altNorm * 16f
+    val refCenterY = dstY + refWorldY * engineScale
+    val baseAlpha = (0.16f + depth * 0.22f) * weatherFactor
+    val halfHullW = 10.5f * px
+    val stripH = (engineScale * 0.95f).coerceAtLeast(1.5f)
+    val bannerW = (bannerMaxX - bannerMinX).coerceAtLeast(0f)
+    val bannerCx = (bannerMinX + bannerMaxX) * 0.5f
+
+    for (strip in 0 until 5) {
+        val t = strip / 4f
+        val y = refCenterY + (strip - 2) * stripH * 1.65f
+        val wave = sin(strip * 0.95f + nowMs * 0.0032f + cx * 0.015f) * engineScale * (1.1f + t * 0.45f)
+        val widthFactor = 1f - kotlin.math.abs(strip - 2) * 0.16f
+        val segW = halfHullW * 2f * widthFactor
+        val segColor = when (strip) {
+            2 -> stripeColor.copy(alpha = baseAlpha * 1.05f)
+            3 -> PixelGoldHi.copy(alpha = baseAlpha * 0.75f)
+            else -> Color(0xFF7B98CF).copy(alpha = baseAlpha * 0.65f)
+        }
+        drawRect(
+            color = segColor,
+            topLeft = Offset(cx + wave - segW * 0.5f, y),
+            size = Size(segW, stripH)
+        )
+        if (bannerW > 6f && (strip == 1 || strip == 2)) {
+            val bSegW = bannerW * (if (strip == 2) 0.72f else 0.55f)
+            drawRect(
+                color = stripeColor.copy(alpha = baseAlpha * 0.30f),
+                topLeft = Offset(bannerCx - wave * 0.7f - bSegW * 0.5f, y + stripH * 0.2f),
+                size = Size(bSegW, stripH * 0.85f)
+            )
         }
     }
 }
 
 /**
- * Home Page 0 patrolling sky blimp fleet — one cozy 8-bit airship per active task (up to 5).
- * Patrols gently back-and-forth inside the visible sky band so reminders never drift off-screen.
- * Tapping a blimp (or completing its task in the Quest Log) pops & deflates it like an untied
- * balloon losing air: fizzing pixel puffs, wild squash/spin wobble, and spiraling off-screen!
+ * Persistent background patrolling sky blimp fleet rendered inside [PixelCityBackdrop] so airships
+ * remain visible across ALL Home pages strictly behind icons/shelves/widgets.
+ * Features 3-tier depth layering (FAR/MID/NEAR), atmospheric haze, trailing swallowtail banners
+ * displaying the FULL task message behind each blimp, and shimmering bay water reflections.
+ * Zero idle CPU/GPU cost when paused, screen off, or empty.
  */
 @Composable
 fun PixelCitySkyBlimpFleet(
     tasks: List<TodoHomeTask>,
-    externalDeflateTaskId: String?,
-    onExternalDeflateConsumed: () -> Unit,
+    deflateRequest: Pair<String, Long>?,
+    onDeflateConsumed: (Long) -> Unit,
     isPaused: Boolean,
-    onPopTask: (TodoHomeTask) -> Unit,
+    effectiveTime: PixelCityTimeOfDay,
+    effectiveWeather: PixelCityWeather,
+    onRegisterHitTester: ((Offset) -> TodoHomeTask?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val visibleTasks = remember(tasks) { tasks.take(5) }
     val deflating = remember { mutableStateListOf<DeflatingBlimp>() }
     val puffs = remember { mutableStateListOf<AirPuff>() }
     val lastKnownPositions = remember { HashMap<String, Triple<Float, Float, Boolean>>() }
-    val haptic = LocalHapticFeedback.current
+    val lastKnownMeta = remember { HashMap<String, Pair<Float, Float>>() } // px to depth
+    val hitTargets = remember { HashMap<String, Pair<TodoHomeTask, Rect>>() }
+    val rootOffsetHolder = remember { floatArrayOf(0f, 0f) }
+    val bannerPath = remember { Path() }
     val density = LocalDensity.current
     val pixelMotion = LocalPixelCityMotion.current
+    val textMeasurer = rememberTextMeasurer()
     var clockMs by remember { mutableLongStateOf(0L) }
     val startEpochMs = remember { System.currentTimeMillis() }
 
     val activeIds = remember(deflating.size) { deflating.map { it.id }.toSet() }
-    val currentExternalConsume by rememberUpdatedState(onExternalDeflateConsumed)
+    val currentDeflateConsumed by rememberUpdatedState(onDeflateConsumed)
+    val currentVisibleTasks by rememberUpdatedState(visibleTasks)
 
-    fun triggerDeflation(task: TodoHomeTask, xPx: Float, yPx: Float, facingRight: Boolean) {
+    // Prune stale cached positions & hitboxes whenever task list changes
+    LaunchedEffect(visibleTasks) {
+        val keep = visibleTasks.map { it.id }.toHashSet()
+        lastKnownPositions.keys.retainAll(keep)
+        lastKnownMeta.keys.retainAll(keep)
+        hitTargets.keys.retainAll(keep)
+    }
+
+    fun triggerDeflation(task: TodoHomeTask, xPx: Float, yPx: Float, px: Float, depth: Float, facingRight: Boolean) {
         if (deflating.any { it.id == task.id }) return
         val now = clockMs
         val hash = (task.id.hashCode() and 0x7FFF)
@@ -216,6 +422,8 @@ fun PixelCitySkyBlimpFleet(
                 id = task.id,
                 startXPx = xPx,
                 startYPx = yPx,
+                px = px,
+                depth = depth,
                 facingRight = facingRight,
                 stripeColor = stripe,
                 startMs = now,
@@ -224,11 +432,10 @@ fun PixelCitySkyBlimpFleet(
                 seed = (hash % 17) * 0.7f
             )
         )
-        // Initial crisp pop starburst particles
         val burstColors = listOf(PixelGoldHi, PixelCream, PixelCyanSoft, stripe)
         for (i in 0 until 12) {
             val angle = (2.0 * PI * i / 12.0).toFloat()
-            val spd = with(density) { (26.dp + ((i % 3) * 14).dp).toPx() } / 1000f
+            val spd = with(density) { (22.dp + ((i % 3) * 12).dp).toPx() } / 1000f
             puffs.add(
                 AirPuff(
                     xPx = xPx,
@@ -237,25 +444,51 @@ fun PixelCitySkyBlimpFleet(
                     vyPx = sin(angle) * spd,
                     birthMs = now,
                     lifeMs = 420L + (i % 3) * 110L,
-                    sizePx = with(density) { (if (i % 2 == 0) 4.dp else 3.dp).toPx() },
+                    sizePx = with(density) { (if (i % 2 == 0) 3.5.dp else 2.5.dp).toPx() },
                     color = burstColors[i % burstColors.size]
                 )
             )
         }
     }
 
-    // Consume external deflation requests triggered by Quest Log checkboxes
-    LaunchedEffect(externalDeflateTaskId) {
-        val tid = externalDeflateTaskId ?: return@LaunchedEffect
-        val task = visibleTasks.firstOrNull { it.id == tid }
-        val pos = lastKnownPositions[tid]
-        if (task != null && pos != null) {
-            triggerDeflation(task, pos.first, pos.second, pos.third)
+    // Register root-space hit tester for WorkspaceGridPage empty-sky single taps
+    DisposableEffect(Unit) {
+        onRegisterHitTester { rootPos ->
+            val localX = rootPos.x - rootOffsetHolder[0]
+            val localY = rootPos.y - rootOffsetHolder[1]
+            var bestTask: TodoHomeTask? = null
+            var bestDepth = -1f
+            for (task in currentVisibleTasks) {
+                val rect = hitTargets[task.id]?.second ?: continue
+                if (rect.contains(Offset(localX, localY))) {
+                    val d = lastKnownMeta[task.id]?.second ?: 0f
+                    if (d >= bestDepth) {
+                        bestDepth = d
+                        bestTask = task
+                    }
+                }
+            }
+            bestTask
         }
-        currentExternalConsume()
+        onDispose {
+            onRegisterHitTester { null }
+        }
     }
 
-    // Run lightweight animation loop ONLY when visible and non-empty (0 idle battery drain)
+    // Consume external deflation requests triggered by Quest Log checkboxes OR empty-sky tap
+    LaunchedEffect(deflateRequest?.second) {
+        val req = deflateRequest ?: return@LaunchedEffect
+        val (tid, nonce) = req
+        val task = visibleTasks.firstOrNull { it.id == tid }
+        val pos = lastKnownPositions[tid]
+        val meta = lastKnownMeta[tid]
+        if (task != null && pos != null && meta != null) {
+            triggerDeflation(task, pos.first, pos.second, meta.first, meta.second, pos.third)
+        }
+        currentDeflateConsumed(nonce)
+    }
+
+    // Run animation loop ONLY when visible/resumed and non-empty (0 idle battery drain)
     val shouldTick = !isPaused && (visibleTasks.isNotEmpty() || deflating.isNotEmpty() || puffs.isNotEmpty())
     LaunchedEffect(shouldTick) {
         if (!shouldTick) return@LaunchedEffect
@@ -269,9 +502,8 @@ fun PixelCitySkyBlimpFleet(
                 clockMs = System.currentTimeMillis() - startEpochMs
                 delay(55L)
             }
-            // Spawn continuous fizzing air puffs behind deflating blimps & prune finished items
             val now = clockMs
-            val pxUnit = with(density) { 2.4.dp.toPx() }
+            val pxUnit = with(density) { 2.0.dp.toPx() }
             for (i in deflating.lastIndex downTo 0) {
                 val d = deflating[i]
                 val elapsed = now - d.startMs
@@ -280,10 +512,10 @@ fun PixelCitySkyBlimpFleet(
                 } else if (elapsed > 60L && puffs.size < 96 && (elapsed / 24L) != ((elapsed - 16L) / 24L)) {
                     val p = (elapsed / 980f).coerceIn(0f, 1f)
                     val accel = p * p
-                    val bx = d.startXPx + d.exitDirX * accel * with(density) { 360.dp.toPx() } +
-                        sin(p * 20f + d.seed) * with(density) { 30.dp.toPx() }
-                    val by = d.startYPx + d.exitDirY * accel * with(density) { 260.dp.toPx() } +
-                        cos(p * 17f + d.seed) * with(density) { 26.dp.toPx() }
+                    val bx = d.startXPx + d.exitDirX * accel * with(density) { 320.dp.toPx() } +
+                        sin(p * 20f + d.seed) * with(density) { 26.dp.toPx() }
+                    val by = d.startYPx + d.exitDirY * accel * with(density) { 240.dp.toPx() } +
+                        cos(p * 17f + d.seed) * with(density) { 22.dp.toPx() }
                     puffs.add(
                         AirPuff(
                             xPx = bx,
@@ -292,7 +524,7 @@ fun PixelCitySkyBlimpFleet(
                             vyPx = 0.02f * pxUnit + sin(now * 0.03f) * 0.02f * pxUnit,
                             birthMs = now,
                             lifeMs = 360L,
-                            sizePx = with(density) { 3.5.dp.toPx() },
+                            sizePx = with(density) { 3.dp.toPx() },
                             color = if (p < 0.5f) PixelCream else PixelCyanSoft
                         )
                     )
@@ -306,150 +538,260 @@ fun PixelCitySkyBlimpFleet(
 
     if (visibleTasks.isEmpty() && deflating.isEmpty() && puffs.isEmpty()) return
 
+    val hazeColor = remember(effectiveTime) { skyHazeColorFor(effectiveTime) }
+    val weatherHazeBoost = when (effectiveWeather) {
+        PixelCityWeather.STORM -> 0.16f
+        PixelCityWeather.CLOUDY, PixelCityWeather.RAIN -> 0.09f
+        else -> 0f
+    }
+    val weatherReflectionFactor = when (effectiveWeather) {
+        PixelCityWeather.STORM -> 0.35f
+        PixelCityWeather.CLOUDY, PixelCityWeather.RAIN -> 0.55f
+        else -> 1.0f
+    }
+
     BoxWithConstraints(
         modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val w = pixelMotion?.unlockWakeProgress?.floatValue ?: 1f
-                if (w < 0.999f) {
-                    val s = samplePixelCityWake(w, 0.28f)
-                    alpha = s.eased
-                    translationY = (1f - s.eased) * 6.dp.toPx()
-                }
+            .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                val p = coords.positionInRoot()
+                rootOffsetHolder[0] = p.x
+                rootOffsetHolder[1] = p.y
             }
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        val hullPx = with(density) { 2.4.dp.toPx() }
-        val now = clockMs
-        val blinkOn = ((now / 420L) % 2L) == 0L
-
-        // Compute patrol coordinates for every active cruising blimp
-        data class CruisingBlimp(
-            val task: TodoHomeTask,
-            val cx: Float,
-            val cy: Float,
-            val facingRight: Boolean
-        )
-        val cruising = visibleTasks.mapIndexedNotNull { idx, task ->
-            if (task.id in activeIds) return@mapIndexedNotNull null
-            val period = BlimpLanePeriodsMs[idx % BlimpLanePeriodsMs.size].toFloat()
-            val phase = BlimpLanePhases[idx % BlimpLanePhases.size]
-            val t = ((now / period) + phase) % 1f
-            // Smooth triangle-sine back-and-forth patrol strictly inside 16%..84% of visible sky!
-            val angle = t * 2f * PI.toFloat()
-            val normX = 0.5f + 0.34f * sin(angle)
-            val facingRight = cos(angle) >= 0f
-            val bobY = sin(now * 0.0022f + idx * 1.9f) * with(density) { 3.5.dp.toPx() }
-            val cx = normX * widthPx
-            val cy = (BlimpLaneYFracs[idx % BlimpLaneYFracs.size] * heightPx) + bobY
-            lastKnownPositions[task.id] = Triple(cx, cy, facingRight)
-            CruisingBlimp(task = task, cx = cx, cy = cy, facingRight = facingRight)
+        val engineScale = max(widthPx / PixelCityEngine.W, heightPx / PixelCityEngine.H)
+        val dstX = (widthPx - PixelCityEngine.W * engineScale) * 0.5f
+        val dstY = heightPx - PixelCityEngine.H * engineScale
+        val bayClipPath = remember(widthPx, heightPx) {
+            buildBayClipPath(dstX, dstY, engineScale)
         }
-
-        // Draw-phase Canvas for cruising hulls + deflating blimps + fizzing air puffs
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            cruising.forEach { b ->
-                drawPixelBlimpHull(
-                    cx = b.cx,
-                    cy = b.cy,
-                    px = hullPx,
-                    facingRight = b.facingRight,
-                    stripeColor = accentForTask(b.task),
-                    blinkOn = blinkOn
+        val maxBannerTextWidthPx = remember(widthPx) {
+            (widthPx * 0.52f).roundToInt().coerceAtLeast(80)
+        }
+        // Cache TextLayoutResult per task title & depth tier so zero text layout happens per frame!
+        val bannerLayouts = remember(visibleTasks, maxBannerTextWidthPx) {
+            visibleTasks.mapIndexed { idx, task ->
+                val lane = BlimpLanes[idx % BlimpLanes.size]
+                val style = TextStyle(
+                    fontFamily = PixelCityFontFamily,
+                    fontSize = lane.fontSp.sp,
+                    lineHeight = (lane.fontSp + 1.4f).sp,
+                    letterSpacing = 0.25.sp
                 )
-            }
+                task.id to textMeasurer.measure(
+                    text = task.title.trim().uppercase(),
+                    style = style,
+                    maxLines = 3,
+                    softWrap = true,
+                    overflow = TextOverflow.Clip,
+                    constraints = Constraints(maxWidth = maxBannerTextWidthPx)
+                )
+            }.toMap()
+        }
+        val padHPx = with(density) { 4.5.dp.toPx() }
+        val padVPx = with(density) { 2.5.dp.toPx() }
+        val notchPx = with(density) { 5.dp.toPx() }
+        val basePx = engineScale * 0.64f
 
-            // Deflating untied-balloon blimps spiraling crazily off-screen
-            deflating.forEach { d ->
-                val p = ((now - d.startMs) / 980f).coerceIn(0f, 1f)
-                val accel = p * p
-                val bx = d.startXPx + d.exitDirX * accel * with(density) { 360.dp.toPx() } +
-                    sin(p * 20f + d.seed) * with(density) { 30.dp.toPx() }
-                val by = d.startYPx + d.exitDirY * accel * with(density) { 260.dp.toPx() } +
-                    cos(p * 17f + d.seed) * with(density) { 26.dp.toPx() }
-                val rotDeg = sin(p * 34f + d.seed) * 48f * (0.4f + p * 0.8f)
-                val sc = (1f - p * 0.62f).coerceAtLeast(0.35f)
-                rotate(degrees = rotDeg, pivot = Offset(bx, by)) {
-                    scale(scaleX = sc, scaleY = sc, pivot = Offset(bx, by)) {
-                        drawPixelBlimpHull(
-                            cx = bx,
-                            cy = by,
-                            px = hullPx,
-                            facingRight = d.facingRight,
-                            stripeColor = d.stripeColor,
-                            blinkOn = false,
-                            deflateRatio = p
-                        )
+        // Single draw-phase Canvas reading `clockMs` strictly inside DrawScope (0 recompositions per frame!)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val now = clockMs
+            val blinkOn = ((now / 420L) % 2L) == 0L
+            val wakeRaw = pixelMotion?.unlockWakeProgress?.floatValue ?: 1f
+
+            fun drawScene() {
+                // Sort active cruising blimps back-to-front by depth tier (`FAR` -> `MID` -> `NEAR`)
+                val cruising = ArrayList<Triple<Int, TodoHomeTask, BlimpLane>>(visibleTasks.size)
+                visibleTasks.forEachIndexed { idx, task ->
+                    if (task.id !in activeIds) {
+                        cruising.add(Triple(idx, task, BlimpLanes[idx % BlimpLanes.size]))
                     }
                 }
-            }
+                cruising.sortBy { it.third.depth }
 
-            // Fizzing pixel air puffs & pop starburst particles
-            puffs.forEach { pf ->
-                val age = (now - pf.birthMs).coerceAtLeast(0L).toFloat()
-                val lifeFrac = (age / pf.lifeMs.toFloat()).coerceIn(0f, 1f)
-                val pxX = pf.xPx + pf.vxPx * age
-                val pxY = pf.yPx + pf.vyPx * age
-                val sz = pf.sizePx * (1f - lifeFrac * 0.45f)
-                drawRect(
-                    color = pf.color.copy(alpha = (1f - lifeFrac) * 0.92f),
-                    topLeft = Offset(pxX - sz * 0.5f, pxY - sz * 0.5f),
-                    size = Size(sz, sz)
+                data class DrawItem(
+                    val idx: Int,
+                    val task: TodoHomeTask,
+                    val lane: BlimpLane,
+                    val cx: Float,
+                    val cy: Float,
+                    val px: Float,
+                    val facingRight: Boolean,
+                    val bannerLayout: TextLayoutResult,
+                    val bannerHalfW: Float,
+                    val bannerMinX: Float,
+                    val bannerMaxX: Float
                 )
-            }
-        }
 
-        // Individual crisp banner + tap hitbox strictly over each cruising blimp (empty sky passes through!)
-        cruising.forEach { b ->
-            val accent = accentForTask(b.task)
-            val label = remember(b.task.title) {
-                b.task.title.trim().take(16).uppercase()
-            }
-            val hitW = 104.dp
-            val hitH = 44.dp
-            val hitWPx = with(density) { hitW.toPx() }
-            val hitHPx = with(density) { hitH.toPx() }
-            Box(
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            x = (b.cx - hitWPx * 0.5f).roundToInt(),
-                            y = (b.cy - hitHPx * 0.42f).roundToInt()
-                        )
-                    }
-                    .size(hitW, hitH)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = "Complete task ${b.task.title}"
-                    ) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        triggerDeflation(b.task, b.cx, b.cy, b.facingRight)
-                        onPopTask(b.task)
-                    },
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                // Compact hanging pixel reminder tag beneath gondola
-                Box(
-                    modifier = Modifier
-                        .padding(bottom = 1.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(PixelInk.copy(alpha = 0.86f))
-                        .border(1.dp, accent.copy(alpha = 0.85f), RoundedCornerShape(3.dp))
-                        .padding(horizontal = 4.dp, vertical = 1.5.dp)
-                ) {
-                    Text(
-                        text = label,
-                        color = if (b.task.isOverdue) PixelCrimsonSoft else PixelCream,
-                        fontSize = 6.5.sp,
-                        fontFamily = PixelCityFontFamily,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        letterSpacing = 0.2.sp
+                val drawItems = ArrayList<DrawItem>(cruising.size)
+                for ((idx, task, lane) in cruising) {
+                    val layout = bannerLayouts[task.id] ?: continue
+                    val px = basePx * lane.depth
+                    val t = ((now / lane.periodMs.toFloat()) + lane.phase) % 1f
+                    val angle = t * 2f * PI.toFloat()
+                    val normSin = sin(angle)
+                    val facingRight = cos(angle) >= 0f
+                    val worldX = (PixelCityEngine.W * 0.5f) + normSin * lane.travelHalfWidthWorld
+                    val bobY = sin(now * 0.0020f + idx * 1.9f) * engineScale * (1.25f * lane.depth)
+                    val cx = dstX + worldX * engineScale
+                    val cy = dstY + lane.worldY * engineScale + bobY
+                    val bannerW = layout.size.width + padHPx * 2f + notchPx
+                    val tailGap = 11f * px + 6f * px
+                    val dir = if (facingRight) 1f else -1f
+                    val leadX = cx - dir * tailGap
+                    val trailX = leadX - dir * bannerW
+                    val bMin = minOf(leadX, trailX)
+                    val bMax = maxOf(leadX, trailX)
+
+                    lastKnownPositions[task.id] = Triple(cx, cy, facingRight)
+                    lastKnownMeta[task.id] = px to lane.depth
+                    drawItems.add(
+                        DrawItem(idx, task, lane, cx, cy, px, facingRight, layout, bannerW * 0.5f, bMin, bMax)
                     )
                 }
+
+                // 1. Bay water reflections clipped strictly inside open water band
+                clipPath(bayClipPath) {
+                    for (item in drawItems) {
+                        drawBlimpWaterReflection(
+                            cx = item.cx,
+                            worldY = item.lane.worldY,
+                            px = item.px,
+                            bannerMinX = item.bannerMinX,
+                            bannerMaxX = item.bannerMaxX,
+                            dstY = dstY,
+                            engineScale = engineScale,
+                            depth = item.lane.depth,
+                            stripeColor = accentForTask(item.task),
+                            nowMs = now,
+                            weatherFactor = weatherReflectionFactor
+                        )
+                    }
+                    for (d in deflating) {
+                        val p = ((now - d.startMs) / 980f).coerceIn(0f, 1f)
+                        val bx = d.startXPx + d.exitDirX * p * p * 320f * density.density
+                        drawBlimpWaterReflection(
+                            cx = bx,
+                            worldY = 126f,
+                            px = d.px * (1f - p * 0.5f),
+                            bannerMinX = bx,
+                            bannerMaxX = bx,
+                            dstY = dstY,
+                            engineScale = engineScale,
+                            depth = d.depth * (1f - p),
+                            stripeColor = d.stripeColor,
+                            nowMs = now,
+                            weatherFactor = weatherReflectionFactor
+                        )
+                    }
+                }
+
+                // 2. Cruising blimps back-to-front: trailing banner drawn strictly BEHIND hull!
+                for (item in drawItems) {
+                    val stripe = accentForTask(item.task)
+                    val hazeAmt = (((1f - item.lane.depth) * 0.58f) + weatherHazeBoost).coerceIn(0.06f, 0.42f)
+                    val waveY = sin(now * 0.0052f + item.idx * 1.7f) * item.px * 0.48f
+                    val textCol = if (item.task.isOverdue) PixelCrimsonSoft else PixelCream
+
+                    val bannerRect = drawTrailingBanner(
+                        cx = item.cx,
+                        cy = item.cy,
+                        px = item.px,
+                        facingRight = item.facingRight,
+                        bannerLayout = item.bannerLayout,
+                        stripeColor = stripe,
+                        hazeColor = hazeColor,
+                        hazeAmount = hazeAmt * 0.65f,
+                        textColor = textCol,
+                        padHPx = padHPx,
+                        padVPx = padVPx,
+                        notchPx = notchPx,
+                        waveOffsetPx = waveY,
+                        bannerPath = bannerPath
+                    )
+                    drawPixelBlimpHull(
+                        cx = item.cx,
+                        cy = item.cy,
+                        px = item.px,
+                        facingRight = item.facingRight,
+                        stripeColor = stripe,
+                        hazeColor = hazeColor,
+                        hazeAmount = hazeAmt,
+                        blinkOn = blinkOn
+                    )
+
+                    val hullRect = Rect(
+                        left = item.cx - 14f * item.px,
+                        top = item.cy - 9f * item.px,
+                        right = item.cx + 14f * item.px,
+                        bottom = item.cy + 14f * item.px
+                    )
+                    val unionRect = Rect(
+                        left = minOf(hullRect.left, bannerRect.left) - 8f,
+                        top = minOf(hullRect.top, bannerRect.top) - 8f,
+                        right = maxOf(hullRect.right, bannerRect.right) + 8f,
+                        bottom = maxOf(hullRect.bottom, bannerRect.bottom) + 8f
+                    )
+                    hitTargets[item.task.id] = item.task to unionRect
+                }
+
+                // 3. Deflating untied-balloon blimps spiraling off-screen
+                for (d in deflating) {
+                    val p = ((now - d.startMs) / 980f).coerceIn(0f, 1f)
+                    val accel = p * p
+                    val bx = d.startXPx + d.exitDirX * accel * 320f * density.density +
+                        sin(p * 20f + d.seed) * 26f * density.density
+                    val by = d.startYPx + d.exitDirY * accel * 240f * density.density +
+                        cos(p * 17f + d.seed) * 22f * density.density
+                    val rotDeg = sin(p * 34f + d.seed) * 48f * (0.4f + p * 0.8f)
+                    val sc = (1f - p * 0.62f).coerceAtLeast(0.35f)
+                    rotate(degrees = rotDeg, pivot = Offset(bx, by)) {
+                        scale(scaleX = sc, scaleY = sc, pivot = Offset(bx, by)) {
+                            drawPixelBlimpHull(
+                                cx = bx,
+                                cy = by,
+                                px = d.px,
+                                facingRight = d.facingRight,
+                                stripeColor = d.stripeColor,
+                                hazeColor = hazeColor,
+                                hazeAmount = 0.14f,
+                                blinkOn = false,
+                                deflateRatio = p,
+                                alphaMul = (1f - p * 0.45f).coerceAtLeast(0f)
+                            )
+                        }
+                    }
+                }
+
+                // 4. Fizzing pixel air puffs & pop starburst particles
+                for (pf in puffs) {
+                    val age = (now - pf.birthMs).coerceAtLeast(0L).toFloat()
+                    val lifeFrac = (age / pf.lifeMs.toFloat()).coerceIn(0f, 1f)
+                    val pxX = pf.xPx + pf.vxPx * age
+                    val pxY = pf.yPx + pf.vyPx * age
+                    val sz = pf.sizePx * (1f - lifeFrac * 0.45f)
+                    drawRect(
+                        color = pf.color.copy(alpha = (1f - lifeFrac) * 0.92f),
+                        topLeft = Offset(pxX - sz * 0.5f, pxY - sz * 0.5f),
+                        size = Size(sz, sz)
+                    )
+                }
+            }
+
+            if (wakeRaw < 0.999f) {
+                val zoomP = easeOutCubic((wakeRaw / 0.62f).coerceIn(0f, 1f))
+                val zoomScale = 0.86f + 0.14f * zoomP
+                scale(
+                    scaleX = zoomScale,
+                    scaleY = zoomScale,
+                    pivot = Offset(size.width * 0.5f, size.height * 0.48f)
+                ) {
+                    drawScene()
+                }
+            } else {
+                drawScene()
             }
         }
     }
@@ -465,6 +807,7 @@ fun PixelCityQuestLogPlaque(
     todoState: ObsidianTodoUiState,
     opacity: Float,
     onToggleTask: (TodoHomeTask) -> Unit,
+    onToggleSubtask: (String) -> Unit = {},
     onOpenTaskDetail: (String) -> Unit,
     onOpenQuickAdd: () -> Unit,
     onOpenTodoApp: () -> Unit,
@@ -473,11 +816,20 @@ fun PixelCityQuestLogPlaque(
     val clampedOpacity = opacity.coerceIn(0f, 1f)
     val haptic = LocalHapticFeedback.current
     val pixelMotion = LocalPixelCityMotion.current
+    val surfaces = LocalLauncherTheme.current.surfaces
+    var expandedTaskIds by remember { mutableStateOf(setOf<String>()) }
     val shape = RoundedCornerShape(8.dp)
     val rimAlpha = if (clampedOpacity <= 0.04f) 0.18f else (0.24f + 0.76f * clampedOpacity)
-    val bgTop = Color(0xFF0D1224).copy(alpha = 0.94f * clampedOpacity)
-    val bgBottom = Color(0xFF090C18).copy(alpha = 0.96f * clampedOpacity)
+    val bgTop = Color(0xFF0A0D18).copy(alpha = 0.78f * clampedOpacity)
+    val bgBottom = Color(0xFF080A14).copy(alpha = 0.84f * clampedOpacity)
     val textShadow = Shadow(color = PixelInk, offset = Offset(1.2f, 1.5f), blurRadius = 2.5f)
+    val isRpg = surfaces.pixelChromeStyle == "rpg"
+    val plaqueBorderWidth = if (isRpg) 1.6.dp else 1.dp
+    val plaqueBorderColor = when {
+        isRpg -> Color(0xFFDCE4FA).copy(alpha = rimAlpha)
+        surfaces.pixelChromeStyle == "minimal" -> Color(0x28B0C0EB).copy(alpha = rimAlpha)
+        else -> Color(0x36B0C0EB).copy(alpha = rimAlpha)
+    }
 
     Box(
         modifier = modifier
@@ -491,10 +843,10 @@ fun PixelCityQuestLogPlaque(
                 }
             }
             .drawWithContent {
-                // Twin iron harbor mounting pegs below plaque when visible
+                // Quiet dark-slate twin harbor mounting pegs connecting down to the top shelf
                 if (clampedOpacity >= 0.20f) {
                     val pegW = 5.dp.toPx()
-                    val pegH = 8.dp.toPx()
+                    val pegH = 11.dp.toPx()
                     val leftX = 20.dp.toPx()
                     val rightX = size.width - 20.dp.toPx() - pegW
                     val pegAlpha = ((clampedOpacity - 0.15f) / 0.85f).coerceIn(0f, 1f)
@@ -505,7 +857,7 @@ fun PixelCityQuestLogPlaque(
                             size = Size(pegW + 2f, pegH)
                         )
                         drawRect(
-                            color = Color(0xFF4A5B82).copy(alpha = pegAlpha),
+                            color = Color(0xFF3A496B).copy(alpha = pegAlpha * 0.75f),
                             topLeft = Offset(px, size.height - 1f),
                             size = Size(pegW, pegH - 1f)
                         )
@@ -529,42 +881,10 @@ fun PixelCityQuestLogPlaque(
             .clip(shape)
             .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
             .border(1.5.dp, PixelInk.copy(alpha = clampedOpacity), shape)
-            .border(1.dp, Color(0xFF6B81B3).copy(alpha = rimAlpha * 0.65f), shape)
-            .padding(horizontal = 10.dp, vertical = 7.dp)
+            .border(plaqueBorderWidth, plaqueBorderColor, shape)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         when {
-            !todoState.isInstalled -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "QUEST LOG · INSTALL OBSIDIAN TODO",
-                        color = PixelMuted,
-                        fontSize = 8.5.sp,
-                        fontFamily = PixelCityFontFamily,
-                        style = TextStyle(shadow = textShadow)
-                    )
-                }
-            }
-
-            todoState.hasPermissionError -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "QUEST LOG · SIGNING MISMATCH",
-                        color = PixelCrimsonSoft,
-                        fontSize = 8.5.sp,
-                        fontFamily = PixelCityFontFamily,
-                        style = TextStyle(shadow = textShadow)
-                    )
-                }
-            }
-
             todoState.tasks.isEmpty() -> {
                 Row(
                     modifier = Modifier
@@ -645,97 +965,236 @@ fun PixelCityQuestLogPlaque(
                         PixelMiniKeycap(label = "+", onClick = onOpenQuickAdd)
                     }
 
-                    // Up to 3 actionable 1-tap rows
+                    // Up to 3 actionable 1-tap rows with expandable pixel subtask trees
                     visible.forEach { task ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(30.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // Crisp pixel checkbox with generous touch target
-                            Box(
+                        val hasSubtasks = task.subtaskTotal > 0 && task.subtasks.isNotEmpty()
+                        val isExpanded = hasSubtasks && task.id in expandedTaskIds
+
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
                                 modifier = Modifier
-                                    .size(30.dp)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Checkbox,
-                                        onClickLabel = "Complete ${task.title}"
-                                    ) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onToggleTask(task)
-                                    },
-                                contentAlignment = Alignment.CenterStart
+                                    .fillMaxWidth()
+                                    .height(28.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                // Crisp pixel checkbox with generous touch target
                                 Box(
                                     modifier = Modifier
-                                        .size(16.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(Color(0xFF080C18).copy(alpha = 0.65f + 0.35f * clampedOpacity))
-                                        .border(
-                                            1.5.dp,
-                                            if (task.isOverdue) PixelCrimson else Color(0xFF9EB0D8),
-                                            RoundedCornerShape(3.dp)
+                                        .size(28.dp)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Checkbox,
+                                            onClickLabel = "Complete ${task.title}"
+                                        ) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onToggleTask(task)
+                                        },
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(15.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Color(0xFF080C18).copy(alpha = 0.65f + 0.35f * clampedOpacity))
+                                            .border(
+                                                1.5.dp,
+                                                if (task.isOverdue) PixelCrimson else Color(0xFF9EB0D8),
+                                                RoundedCornerShape(3.dp)
+                                            )
+                                    )
+                                }
+                                Text(
+                                    text = task.title,
+                                    color = PixelCream,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(shadow = textShadow),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { onOpenTaskDetail(task.id) }
                                         )
                                 )
+
+                                // Show overdue/recurring status tag alongside subtask pill if both apply
+                                if (task.isOverdue) {
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(PixelCrimson.copy(alpha = 0.24f))
+                                            .border(0.8.dp, PixelCrimsonSoft.copy(alpha = 0.65f), RoundedCornerShape(3.dp))
+                                            .padding(horizontal = 4.dp, vertical = 1.5.dp)
+                                    ) {
+                                        Text(
+                                            text = "! ${task.overdueDays.coerceAtLeast(1)}D",
+                                            color = PixelCrimsonSoft,
+                                            fontSize = 7.sp,
+                                            fontFamily = PixelCityFontFamily
+                                        )
+                                    }
+                                } else if (task.isRecurring) {
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(PixelCyan.copy(alpha = 0.16f))
+                                            .border(0.8.dp, PixelCyanSoft.copy(alpha = 0.65f), RoundedCornerShape(3.dp))
+                                            .padding(horizontal = 4.dp, vertical = 1.5.dp)
+                                    ) {
+                                        Text(
+                                            text = "WK",
+                                            color = PixelCyanSoft,
+                                            fontSize = 7.sp,
+                                            fontFamily = PixelCityFontFamily
+                                        )
+                                    }
+                                }
+
+                                if (hasSubtasks) {
+                                    val allDone = task.subtaskDone >= task.subtaskTotal
+                                    val pipCount = task.subtaskTotal.coerceAtMost(5)
+                                    val filledPips = ((task.subtaskDone.toFloat() / task.subtaskTotal.toFloat()) * pipCount)
+                                        .roundToInt()
+                                        .coerceIn(0, pipCount)
+                                    val pillAccent = if (allDone) PixelEmerald else PixelGold
+                                    val pillTextCol = if (allDone) PixelEmeraldSoft else PixelGoldHi
+                                    val arrow = if (isExpanded) "▴" else "▾"
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(pillAccent.copy(alpha = if (isExpanded) 0.24f else 0.14f))
+                                            .border(
+                                                0.8.dp,
+                                                if (isExpanded) pillTextCol.copy(alpha = 0.85f) else pillAccent.copy(alpha = 0.58f),
+                                                RoundedCornerShape(3.dp)
+                                            )
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Button,
+                                                onClickLabel = if (isExpanded) "Collapse subtasks" else "Expand subtasks"
+                                            ) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                expandedTaskIds = if (isExpanded) {
+                                                    expandedTaskIds - task.id
+                                                } else {
+                                                    expandedTaskIds + task.id
+                                                }
+                                            }
+                                            .padding(horizontal = 5.dp, vertical = 2.5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
+                                            for (pi in 0 until pipCount) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(width = 3.dp, height = 4.dp)
+                                                        .background(
+                                                            if (pi < filledPips) pillTextCol else PixelMuted.copy(alpha = 0.30f)
+                                                        )
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = "${task.subtaskDone}/${task.subtaskTotal} $arrow",
+                                            color = pillTextCol,
+                                            fontSize = 6.8.sp,
+                                            fontFamily = PixelCityFontFamily
+                                        )
+                                    }
+                                }
                             }
-                            Text(
-                                text = task.title,
-                                color = PixelCream,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(shadow = textShadow),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = { onOpenTaskDetail(task.id) }
-                                    )
-                            )
-                            val badgeText: String?
-                            val badgeColor: Color
-                            val badgeBg: Color
-                            when {
-                                task.isOverdue -> {
-                                    badgeText = "! ${task.overdueDays.coerceAtLeast(1)}D"
-                                    badgeColor = PixelCrimsonSoft
-                                    badgeBg = PixelCrimson.copy(alpha = 0.24f)
-                                }
-                                task.isRecurring -> {
-                                    badgeText = "WK"
-                                    badgeColor = PixelCyanSoft
-                                    badgeBg = PixelCyan.copy(alpha = 0.16f)
-                                }
-                                task.subtaskTotal > 0 -> {
-                                    badgeText = "${task.subtaskDone}/${task.subtaskTotal}"
-                                    badgeColor = PixelGoldHi
-                                    badgeBg = PixelGold.copy(alpha = 0.18f)
-                                }
-                                else -> {
-                                    badgeText = null
-                                    badgeColor = Color.Transparent
-                                    badgeBg = Color.Transparent
-                                }
-                            }
-                            if (badgeText != null) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Box(
+
+                            if (isExpanded) {
+                                Column(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(badgeBg)
-                                        .border(0.8.dp, badgeColor.copy(alpha = 0.65f), RoundedCornerShape(3.dp))
-                                        .padding(horizontal = 4.dp, vertical = 1.5.dp)
+                                        .fillMaxWidth()
+                                        .padding(start = 7.dp, bottom = 3.dp)
                                 ) {
-                                    Text(
-                                        text = badgeText,
-                                        color = badgeColor,
-                                        fontSize = 7.sp,
-                                        fontFamily = PixelCityFontFamily
-                                    )
+                                    task.subtasks.forEachIndexed { sIdx, sub ->
+                                        val isLast = sIdx == task.subtasks.lastIndex
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(24.dp)
+                                                .drawBehind {
+                                                    val strokePx = 1.dp.toPx()
+                                                    val lineCol = PixelMuted.copy(alpha = 0.34f)
+                                                    val trunkX = strokePx * 0.5f
+                                                    val midY = size.height * 0.5f
+                                                    drawLine(
+                                                        color = lineCol,
+                                                        start = Offset(trunkX, 0f),
+                                                        end = Offset(trunkX, if (isLast) midY else size.height),
+                                                        strokeWidth = strokePx
+                                                    )
+                                                    drawLine(
+                                                        color = lineCol,
+                                                        start = Offset(trunkX, midY),
+                                                        end = Offset(10.dp.toPx(), midY),
+                                                        strokeWidth = strokePx
+                                                    )
+                                                }
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Checkbox,
+                                                    onClickLabel = "Toggle subtask ${sub.title}"
+                                                ) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    onToggleSubtask(sub.id)
+                                                }
+                                                .padding(start = 14.dp, end = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(11.dp)
+                                                    .clip(RoundedCornerShape(2.dp))
+                                                    .background(
+                                                        if (sub.isDone) PixelEmerald.copy(alpha = 0.22f)
+                                                        else Color(0xFF070A14).copy(alpha = 0.65f)
+                                                    )
+                                                    .border(
+                                                        1.2.dp,
+                                                        if (sub.isDone) PixelEmerald else Color(0xFF9EB0D8).copy(alpha = 0.72f),
+                                                        RoundedCornerShape(2.dp)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (sub.isDone) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(5.dp)
+                                                            .background(PixelEmerald)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = sub.title,
+                                                color = if (sub.isDone) PixelMuted.copy(alpha = 0.56f) else PixelCream.copy(alpha = 0.90f),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = TextStyle(
+                                                    shadow = textShadow,
+                                                    textDecoration = if (sub.isDone) TextDecoration.LineThrough else TextDecoration.None
+                                                ),
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -940,20 +1399,6 @@ fun PixelCityHubRoutinesCard(
             }
 
             when {
-                !todoState.isInstalled -> {
-                    Text(
-                        text = "Install Obsidian ToDo to show your Skincare & Workout routines here.",
-                        color = PixelMuted,
-                        fontSize = 12.sp
-                    )
-                }
-                todoState.hasPermissionError -> {
-                    Text(
-                        text = "Signing key mismatch with Obsidian ToDo. Install matching release builds.",
-                        color = PixelCrimsonSoft,
-                        fontSize = 12.sp
-                    )
-                }
                 dayRoutines.isEmpty() -> {
                     Text(
                         text = "No routines scheduled for ${RoutineDayNames[selectedDay - 1]}. Tap to edit.",

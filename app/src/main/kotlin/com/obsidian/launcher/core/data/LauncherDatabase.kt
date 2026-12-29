@@ -79,19 +79,6 @@ class LauncherDatabase(context: Context) : SQLiteOpenHelper(
     private fun createSpatialTables(db: SQLiteDatabase) {
         db.execSQL(
             """
-            CREATE TABLE IF NOT EXISTS tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL,
-                bucket TEXT NOT NULL,
-                repeat_rule TEXT NOT NULL,
-                completed_date TEXT,
-                created_at INTEGER NOT NULL,
-                sort_order INTEGER NOT NULL DEFAULT 0
-            )
-            """.trimIndent()
-        )
-        db.execSQL(
-            """
             CREATE TABLE IF NOT EXISTS shelves (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,

@@ -524,7 +524,7 @@ fun SettingsSheet(
                                                 ) == PackageManager.PERMISSION_GRANTED
                                                 when {
                                                     hasRefractionAccess -> {
-                                                        SystemWallpaperOpticalStore.syncRevision.intValue++
+                                                        SystemWallpaperOpticalStore.bumpSyncRevision()
                                                         Toast.makeText(context, "Refraction synced", Toast.LENGTH_SHORT).show()
                                                     }
                                                     !hasMedia -> mediaPermissionLauncher.launch(Manifest.permission.READ_MEDIA_IMAGES)

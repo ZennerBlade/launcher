@@ -11,6 +11,7 @@ import com.obsidian.launcher.core.model.GridItem.FolderEntry
 import com.obsidian.launcher.core.model.ShelfGroup
 import com.obsidian.launcher.core.model.WorkspacePage
 import com.obsidian.launcher.core.widgets.LauncherWidgetHost
+import com.obsidian.launcher.feature.shelves.MAX_SHELF_VISUAL_ROWS_PER_PAGE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,7 +67,6 @@ class WorkspaceRepository(
                 if (!seeded) {
                     seeded = true
                     seedIfEmpty(installed)
-                    settingsRepository.markSpatialHomeV8Migrated()
                     if (!settingsRepository.isOccludedFreeItemsRepairedV1()) {
                         repairOccludedFreeItemsOnce()
                         settingsRepository.markOccludedFreeItemsRepairedV1()
@@ -76,6 +76,7 @@ class WorkspaceRepository(
                         reconcileWidgets()
                     }
                     reconcileStaleLauncherAliases(installed)
+                    pruneEmptyPages()
                 } else {
                     reconcileStaleLauncherAliases(installed)
                     reloadFromDb()
@@ -774,6 +775,7 @@ class WorkspaceRepository(
             } finally {
                 db.endTransaction()
             }
+            pruneEmptyPagesLocked(db)
             reloadInternal(db)
         }
     }
@@ -860,6 +862,7 @@ class WorkspaceRepository(
                     })
                 }
                 ensureShelfPagesInternal(db)
+                pruneEmptyPagesLocked(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -868,7 +871,10 @@ class WorkspaceRepository(
         }
     }
 
-    private fun computeShelfPagesCountLocked(db: SQLiteDatabase, maxRowsPerPage: Int = 6): Int {
+    private fun computeShelfPagesCountLocked(
+        db: SQLiteDatabase,
+        maxRowsPerPage: Int = MAX_SHELF_VISUAL_ROWS_PER_PAGE
+    ): Int {
         val counts = mutableListOf<Int>()
         db.rawQuery(
             """
@@ -911,7 +917,10 @@ class WorkspaceRepository(
         return pagesNeeded
     }
 
-    private fun ensureShelfPagesInternal(db: SQLiteDatabase, maxRowsPerPage: Int = 6) {
+    private fun ensureShelfPagesInternal(
+        db: SQLiteDatabase,
+        maxRowsPerPage: Int = MAX_SHELF_VISUAL_ROWS_PER_PAGE
+    ) {
         val pagesNeeded = computeShelfPagesCountLocked(db, maxRowsPerPage)
         if (pagesNeeded <= 0) return
         for (pid in 1..pagesNeeded) {
@@ -924,46 +933,131 @@ class WorkspaceRepository(
         }
     }
 
+    /**
+     * Safely removes empty pages while guaranteeing `ON DELETE CASCADE` on `grid_items.page_id`
+     * can NEVER delete any shelf-owned item or active dynamic shelf page.
+     */
+    private fun pruneEmptyPagesLocked(db: SQLiteDatabase) {
+        // 1. Normalize non-home shelves & all shelf-owned items onto safe anchor pages (0 or 1)
+        db.execSQL("UPDATE shelves SET page_id = 1 WHERE page_id != 0 AND page_id != 1")
+        ensureShelfPagesInternal(db, MAX_SHELF_VISUAL_ROWS_PER_PAGE)
+        db.execSQL(
+            """
+            UPDATE grid_items SET page_id = 0
+            WHERE page_id != 0
+              AND id IN (
+                SELECT si.grid_item_id FROM shelf_items si
+                INNER JOIN shelves s ON s.id = si.shelf_id
+                WHERE s.page_id = 0
+              )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            UPDATE grid_items SET page_id = 1
+            WHERE page_id != 1
+              AND id IN (
+                SELECT si.grid_item_id FROM shelf_items si
+                INNER JOIN shelves s ON s.id = si.shelf_id
+                WHERE s.page_id != 0
+              )
+            """.trimIndent()
+        )
+
+        // 2. Collect protected pages (sidebar, default/home, active shelf pages, and pages with items)
+        val protectedPages = HashSet<Int>()
+        protectedPages.add(-1)
+        protectedPages.add(0)
+        protectedPages.add(settingsRepository.settings.value.defaultHomePageId)
+        val shelfPages = computeShelfPagesCountLocked(db, MAX_SHELF_VISUAL_ROWS_PER_PAGE)
+        for (pid in 1..shelfPages) protectedPages.add(pid)
+
+        db.rawQuery("SELECT DISTINCT page_id FROM grid_items", null).use { c ->
+            while (c.moveToNext()) protectedPages.add(c.getInt(0))
+        }
+
+        val allPages = mutableListOf<Int>()
+        db.rawQuery("SELECT page_id FROM pages ORDER BY page_id ASC", null).use { c ->
+            while (c.moveToNext()) allPages.add(c.getInt(0))
+        }
+        val remaining = allPages.filter { it in protectedPages }
+        if (remaining.isEmpty()) return
+        for (pid in allPages) {
+            if (pid !in protectedPages) {
+                db.delete("pages", "page_id = ?", arrayOf(pid.toString()))
+            }
+        }
+    }
+
+    private suspend fun pruneEmptyPages() = writeMutex.withLock {
+        val db = dbHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            pruneEmptyPagesLocked(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        reloadInternal(db)
+    }
+
     private suspend fun autoPlaceNewlyInstalledPackage(packageName: String, userSerial: Long) {
         val entries = appsRepository.queryLaunchableEntriesForPackage(packageName, userSerial)
         if (entries.isEmpty()) return
         writeMutex.withLock {
             val db = dbHelper.writableDatabase
-            val shelfPages = computeShelfPagesCountLocked(db)
-            val maxShelfFreePage = db.rawQuery(
-                "SELECT MAX(page_id) FROM pages WHERE page_id > ?",
-                arrayOf(shelfPages.toString())
-            ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else null }
-
-            var targetPageId = maxShelfFreePage ?: (shelfPages + 1)
             val curSettings = settingsRepository.settings.value
             val cols = curSettings.cols.coerceIn(4, 6)
             val rows = curSettings.rows.coerceIn(5, 7)
+            val startPageId = if (hasPage0ShelvesLocked(db)) 1 else 0
+            val shelfPages = computeShelfPagesCountLocked(db, MAX_SHELF_VISUAL_ROWS_PER_PAGE)
+            val candidatePages = mutableListOf<Int>()
+            db.rawQuery(
+                "SELECT page_id FROM pages WHERE page_id >= ? ORDER BY page_id ASC",
+                arrayOf(startPageId.toString())
+            ).use { c ->
+                while (c.moveToNext()) candidatePages.add(c.getInt(0))
+            }
+            if (candidatePages.isEmpty()) {
+                candidatePages.add(startPageId)
+            }
 
             var insertedAny = false
             db.beginTransaction()
             try {
-                db.insertWithOnConflict(
-                    "pages",
-                    null,
-                    ContentValues().apply { put("page_id", targetPageId) },
-                    SQLiteDatabase.CONFLICT_IGNORE
-                )
                 for (app in entries) {
                     if (_placedKeys.value.contains(app.key)) continue
-                    var free = findFirstFreeCellLocked(db, targetPageId, 1, 1, cols, rows)
+                    var placedPageId = -1
+                    var free: Pair<Int, Int>? = null
+                    for (pid in candidatePages) {
+                        val slot = findFirstFreeCellLocked(db, pid, 1, 1, cols, rows)
+                        if (slot != null) {
+                            placedPageId = pid
+                            free = slot
+                            break
+                        }
+                    }
                     if (free == null) {
-                        targetPageId += 1
+                        val nextPageId = (candidatePages.maxOrNull() ?: shelfPages).coerceAtLeast(shelfPages) + 1
                         db.insertWithOnConflict(
                             "pages",
                             null,
-                            ContentValues().apply { put("page_id", targetPageId) },
+                            ContentValues().apply { put("page_id", nextPageId) },
                             SQLiteDatabase.CONFLICT_IGNORE
                         )
+                        candidatePages.add(nextPageId)
+                        placedPageId = nextPageId
                         free = 0 to 0
+                    } else {
+                        db.insertWithOnConflict(
+                            "pages",
+                            null,
+                            ContentValues().apply { put("page_id", placedPageId) },
+                            SQLiteDatabase.CONFLICT_IGNORE
+                        )
                     }
                     val rowId = db.insert("grid_items", null, ContentValues().apply {
-                        put("page_id", targetPageId)
+                        put("page_id", placedPageId)
                         put("item_type", "APP")
                         put("col", free.first)
                         put("row", free.second)
@@ -1150,10 +1244,16 @@ class WorkspaceRepository(
                     "SELECT page_id FROM shelves WHERE id = ? LIMIT 1",
                     arrayOf(shelfId.toString())
                 ).use { c -> if (c.moveToFirst()) c.getInt(0) else null } ?: return@withLock
+                val isHome = pageId == 0
+                val groupPage = if (isHome) 0 else 1
                 val orderedIds = mutableListOf<Long>()
                 db.rawQuery(
-                    "SELECT id FROM shelves WHERE page_id = ? ORDER BY sort_order ASC, id ASC",
-                    arrayOf(pageId.toString())
+                    if (isHome) {
+                        "SELECT id FROM shelves WHERE page_id = 0 ORDER BY sort_order ASC, id ASC"
+                    } else {
+                        "SELECT id FROM shelves WHERE page_id != 0 ORDER BY sort_order ASC, id ASC"
+                    },
+                    null
                 ).use { c ->
                     while (c.moveToNext()) orderedIds.add(c.getLong(0))
                 }
@@ -1165,12 +1265,16 @@ class WorkspaceRepository(
                     orderedIds.forEachIndexed { order, sid ->
                         db.update(
                             "shelves",
-                            ContentValues().apply { put("sort_order", order) },
+                            ContentValues().apply {
+                                put("page_id", groupPage)
+                                put("sort_order", order)
+                            },
                             "id = ?",
                             arrayOf(sid.toString())
                         )
                     }
                     ensureShelfPagesInternal(db)
+                    pruneEmptyPagesLocked(db)
                 }
                 db.setTransactionSuccessful()
             } finally {
@@ -1187,8 +1291,9 @@ class WorkspaceRepository(
             db.beginTransaction()
             try {
                 val maxOrder = db.rawQuery(
-                    "SELECT MAX(sort_order) FROM shelves WHERE page_id = ?",
-                    arrayOf(safePage.toString())
+                    if (safePage == 0) "SELECT MAX(sort_order) FROM shelves WHERE page_id = 0"
+                    else "SELECT MAX(sort_order) FROM shelves WHERE page_id != 0",
+                    null
                 ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else -1 }
                 db.update(
                     "shelves",
@@ -1200,6 +1305,7 @@ class WorkspaceRepository(
                     arrayOf(shelfId.toString())
                 )
                 ensureShelfPagesInternal(db)
+                pruneEmptyPagesLocked(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -1224,6 +1330,7 @@ class WorkspaceRepository(
                 childItemIds.forEach { gid ->
                     db.delete("grid_items", "id = ?", arrayOf(gid.toString()))
                 }
+                pruneEmptyPagesLocked(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -1583,6 +1690,7 @@ class WorkspaceRepository(
             db.update("grid_items", ContentValues().apply {
                 put("page_id", targetPageId); put("col", safeCol); put("row", safeRow)
             }, "id = ?", arrayOf(itemId.toString()))
+            pruneEmptyPagesLocked(db)
             reloadInternal(db)
         }
     }
@@ -2432,6 +2540,7 @@ class WorkspaceRepository(
                 if (c.moveToFirst()) deletedWidgetId = c.getInt(0)
             }
             db.delete("grid_items", "id = ?", arrayOf(itemId.toString()))
+            pruneEmptyPagesLocked(db)
             reloadInternal(db)
         }
         if (deletedWidgetId > 0) {
@@ -2862,6 +2971,13 @@ class WorkspaceRepository(
             db.endTransaction()
         }
         if (changed) {
+            db.beginTransaction()
+            try {
+                pruneEmptyPagesLocked(db)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
             reloadInternal(db)
         }
     }
@@ -2978,7 +3094,10 @@ class WorkspaceRepository(
         return true
     }
 
-    private fun shelfVisualRowsByPageLocked(db: SQLiteDatabase, maxRowsPerPage: Int = 6): Map<Int, Int> {
+    private fun shelfVisualRowsByPageLocked(
+        db: SQLiteDatabase,
+        maxRowsPerPage: Int = MAX_SHELF_VISUAL_ROWS_PER_PAGE
+    ): Map<Int, Int> {
         val counts = mutableListOf<Int>()
         db.rawQuery(
             """
@@ -3052,7 +3171,9 @@ class WorkspaceRepository(
         } else if (pageId >= 1) {
             val visualRows = shelfVisualRowsByPageLocked(db)[pageId] ?: 0
             if (visualRows > 0) {
-                val coveredRows = kotlin.math.ceil(visualRows * 1.15f).toInt().coerceIn(1, rows)
+                val coveredRows = kotlin.math.ceil(
+                    visualRows * (rows.toFloat() / MAX_SHELF_VISUAL_ROWS_PER_PAGE.toFloat())
+                ).toInt().coerceIn(1, rows)
                 for (r in 0 until coveredRows) {
                     for (c in 0 until cols) occupied[r][c] = true
                 }
@@ -3101,7 +3222,13 @@ class WorkspaceRepository(
                     pid == 0 && hasP0Shelves && row >= rows - 2 -> true
                     pid >= 1 -> {
                         val visualRows = shelfRowsByPage[pid] ?: 0
-                        val covered = if (visualRows > 0) kotlin.math.ceil(visualRows * 1.15f).toInt().coerceIn(1, rows) else 0
+                        val covered = if (visualRows > 0) {
+                            kotlin.math.ceil(
+                                visualRows * (rows.toFloat() / MAX_SHELF_VISUAL_ROWS_PER_PAGE.toFloat())
+                            ).toInt().coerceIn(1, rows)
+                        } else {
+                            0
+                        }
                         row < covered
                     }
                     else -> false
