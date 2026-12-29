@@ -52,8 +52,9 @@ adb -s 3C161N001SQ00000 shell screencap -p /sdcard/check.png; adb -s 3C161N001SQ
 ---
 
 ## 3. Repo Map
+- `README.md` — Flagship GitHub product showcase README (`docs/assets/` visuals)
 - `GEMINI.md` — Agent entry point pointing here
-- `docs/` — `HANDBOOK.md`, `PRD.md`, `TECH_STACK.md`, `DESIGN.md`, `COMPONENTS.md`, `AGENT_PROPOSALS.md`
+- `docs/` — `HANDBOOK.md`, `PRD.md`, `TECH_STACK.md`, `DESIGN.md`, `COMPONENTS.md`, `AGENT_PROPOSALS.md`, `assets/` (curated `README.md` showcase PNGs)
 - `app/src/main/AndroidManifest.xml` — `CATEGORY_HOME` + `LAUNCHER`, `portrait`, `QUERY_ALL_PACKAGES`, `ScreenLockAccessibilityService`
 - `app/src/main/kotlin/com/obsidian/launcher/`:
   - `AppContainer.kt`, `LauncherApplication.kt`, `MainLauncherActivity.kt`
