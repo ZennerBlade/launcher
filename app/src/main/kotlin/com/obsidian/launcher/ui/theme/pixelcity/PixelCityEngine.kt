@@ -105,15 +105,39 @@ enum class PixelCityHoliday(val id: String, val label: String) {
     AUTO("auto", "Auto"),
     NONE("none", "Off"),
     CHRISTMAS("christmas", "Christmas"),
-    NEW_YEAR("new_year", "New Year");
+    NEW_YEAR("new_year", "New Year"),
+    SANKRANTI("sankranti", "Sankranti"),
+    REPUBLIC_DAY("republic_day", "Republic"),
+    LUNAR_NEW_YEAR("lunar_new_year", "Lunar NY"),
+    VALENTINE("valentine", "Valentine"),
+    SHIVRATRI("shivratri", "Shivratri");
 
-    fun resolveEffective(month1Based: Int, dayOfMonth: Int): PixelCityHoliday = when (this) {
+    fun resolveEffective(month1Based: Int, dayOfMonth: Int, year: Int = 2027): PixelCityHoliday = when (this) {
         AUTO -> when {
             month1Based == 12 && dayOfMonth in 20..30 -> CHRISTMAS
             (month1Based == 12 && dayOfMonth == 31) || (month1Based == 1 && dayOfMonth == 1) -> NEW_YEAR
+            month1Based == 1 && dayOfMonth in 14..15 -> SANKRANTI
+            month1Based == 1 && dayOfMonth == 26 -> REPUBLIC_DAY
+            isLunarNewYear(year, month1Based, dayOfMonth) -> LUNAR_NEW_YEAR
+            month1Based == 2 && dayOfMonth == 14 -> VALENTINE
+            isMahaShivratri(year, month1Based, dayOfMonth) -> SHIVRATRI
             else -> NONE
         }
         else -> this
+    }
+
+    fun hudLabel(month1Based: Int, dayOfMonth: Int, year: Int = 2027): String? {
+        val effective = resolveEffective(month1Based, dayOfMonth, year)
+        return when (effective) {
+            CHRISTMAS -> if (shouldShowSanta(month1Based, dayOfMonth)) "MERRY CHRISTMAS" else "HAPPY HOLIDAYS"
+            NEW_YEAR -> if (this == AUTO && month1Based == 12 && dayOfMonth == 31) "NEW YEAR'S EVE" else "HAPPY NEW YEAR"
+            SANKRANTI -> if (this == AUTO && month1Based == 1 && dayOfMonth == 14) "LOHRI" else "MAKAR SANKRANTI"
+            REPUBLIC_DAY -> "HAPPY REPUBLIC DAY"
+            LUNAR_NEW_YEAR -> "LUNAR NEW YEAR"
+            VALENTINE -> "VALENTINE'S DAY"
+            SHIVRATRI -> "MAHA SHIVRATRI"
+            else -> null
+        }
     }
 
     fun shouldShowSanta(month1Based: Int, dayOfMonth: Int): Boolean = when (this) {
@@ -125,6 +149,20 @@ enum class PixelCityHoliday(val id: String, val label: String) {
     companion object {
         fun fromId(id: String?): PixelCityHoliday =
             entries.firstOrNull { it.id == id } ?: AUTO
+
+        private fun isLunarNewYear(year: Int, month1Based: Int, dayOfMonth: Int): Boolean = when (year) {
+            2026 -> month1Based == 2 && dayOfMonth in 17..18
+            2027 -> month1Based == 2 && dayOfMonth in 6..7
+            2028 -> month1Based == 1 && dayOfMonth in 26..27
+            else -> false
+        }
+
+        private fun isMahaShivratri(year: Int, month1Based: Int, dayOfMonth: Int): Boolean = when (year) {
+            2026 -> month1Based == 2 && dayOfMonth == 15
+            2027 -> month1Based == 3 && dayOfMonth == 6
+            2028 -> month1Based == 2 && dayOfMonth == 23
+            else -> false
+        }
     }
 }
 
@@ -1199,6 +1237,240 @@ class PixelCityEngine {
                     }
                 }
             }
+            PixelCityHoliday.SANKRANTI -> {
+                // Warm marigold & tangerine bridge garland lights (reflect in bay!)
+                val phase = tick / 4
+                for (x in 0 until W step 4) {
+                    val spanPos = (x % 34) / 34.0
+                    val drop = (sin(Math.PI * spanPos) * 3.0).roundToInt()
+                    val by = BRIDGE_Y + 2 + drop
+                    val slot = (x / 4) and 1
+                    val bright = ((phase + slot) and 3) != 0
+                    val col = if (slot == 0) {
+                        if (bright) 0xFFFFD447.toInt() else 0xFFA67C24.toInt()
+                    } else {
+                        if (bright) 0xFFFF8A33.toInt() else 0xFFA64F1F.toInt()
+                    }
+                    drawPx(out, x, by, col)
+                }
+                // 4 swaying 8-bit diamond kites (occluded cleanly behind towers via drawSkyPx)
+                val kiteCount = 4
+                for (i in 0 until kiteCount) {
+                    val baseX = when (i) {
+                        0 -> 38
+                        1 -> 84
+                        2 -> 134
+                        else -> 168
+                    }
+                    val baseY = when (i) {
+                        0 -> 74
+                        1 -> 66
+                        2 -> 78
+                        else -> 88
+                    }
+                    val mainCol = when (i) {
+                        0 -> 0xFFFF8A33.toInt() // saffron
+                        1 -> 0xFFFF5286.toInt() // magenta
+                        2 -> 0xFF38D9C0.toInt() // turquoise
+                        else -> 0xFFFFD447.toInt() // marigold
+                    }
+                    val spar = 0xFF28202B.toInt()
+                    val kx = baseX + (sin(tick * 0.14 + i * 1.9) * 4.0).roundToInt()
+                    val ky = baseY + (sin(tick * 0.20 + i * 1.3) * 2.0).roundToInt()
+                    // Diamond body (radius 2)
+                    drawSkyPx(out, kx, ky - 2, mainCol)
+                    drawSkyPx(out, kx - 1, ky - 1, mainCol)
+                    drawSkyPx(out, kx, ky - 1, mainCol)
+                    drawSkyPx(out, kx + 1, ky - 1, mainCol)
+                    drawSkyPx(out, kx - 2, ky, mainCol)
+                    drawSkyPx(out, kx - 1, ky, mainCol)
+                    drawSkyPx(out, kx, ky, spar)
+                    drawSkyPx(out, kx + 1, ky, mainCol)
+                    drawSkyPx(out, kx + 2, ky, mainCol)
+                    drawSkyPx(out, kx - 1, ky + 1, mainCol)
+                    drawSkyPx(out, kx, ky + 1, mainCol)
+                    drawSkyPx(out, kx + 1, ky + 1, mainCol)
+                    drawSkyPx(out, kx, ky + 2, mainCol)
+                    // Subtle highlight + tail
+                    drawSkyPx(out, kx - 1, ky - 1, 0xFFFFF4D6.toInt())
+                    val tailFlip = if (((tick / 3) + i) % 2 == 0) 1 else -1
+                    drawSkyPx(out, kx, ky + 3, spar)
+                    drawSkyPx(out, kx + tailFlip, ky + 4, mainCol)
+                    drawSkyPx(out, kx - tailFlip, ky + 5, 0xFFFFF4D6.toInt())
+                }
+            }
+            PixelCityHoliday.REPUBLIC_DAY -> {
+                val saffron = 0xFFFF8A33.toInt()
+                val saffronDim = 0xFFB0581E.toInt()
+                val ivory = 0xFFFFF6E5.toInt()
+                val ivoryDim = 0xFFB3AA9B.toInt()
+                val emerald = 0xFF28B86A.toInt()
+                val emeraldDim = 0xFF196E41.toInt()
+                val navy = 0xFF3560CC.toInt()
+
+                // Tricolour bridge illumination in clean repeating bands
+                val phase = tick / 5
+                for (x in 0 until W step 3) {
+                    val spanPos = (x % 34) / 34.0
+                    val drop = (sin(Math.PI * spanPos) * 3.0).roundToInt()
+                    val by = BRIDGE_Y + 2 + drop
+                    val band = (x / 12) % 3
+                    val pulse = ((phase + x / 6) and 3) != 0
+                    val col = when (band) {
+                        0 -> if (pulse) saffron else saffronDim
+                        1 -> if (pulse) ivory else ivoryDim
+                        else -> if (pulse) emerald else emeraldDim
+                    }
+                    drawPx(out, x, by, col)
+                }
+
+                // Rooftop marquee (x in 76 until 95) — Saffron / Ivory / Emerald with Ashoka navy center pulse
+                for (mx in 76 until 95) {
+                    val col = when {
+                        mx in 85..86 -> if ((tick / 4) % 2 == 0) navy else ivory
+                        mx < 82 -> saffron
+                        mx < 89 -> ivory
+                        else -> emerald
+                    }
+                    drawPx(out, mx, 139, col)
+                    drawPx(out, mx, 140, col)
+                }
+
+                // Dignified high-altitude tricolour contrail streaks gliding slowly across upper sky
+                val headX = ((tick * 2) % (W + 120)) - 40
+                for (dx in 0 until 44) {
+                    val cx = headX - dx
+                    if (dx < 3) {
+                        drawSkyPx(out, cx, 58, ivory)
+                        drawSkyPx(out, cx, 60, ivory)
+                        drawSkyPx(out, cx, 62, ivory)
+                    } else if (dx < 30 || ((dx + tick) and 1) == 0) {
+                        drawSkyPx(out, cx, 58, if (dx < 26) saffron else saffronDim)
+                        drawSkyPx(out, cx, 60, if (dx < 26) ivory else ivoryDim)
+                        drawSkyPx(out, cx, 62, if (dx < 26) emerald else emeraldDim)
+                    }
+                }
+            }
+            PixelCityHoliday.LUNAR_NEW_YEAR -> {
+                val crimson = 0xFFFF4248.toInt()
+                val crimsonDim = 0xFF9E2228.toInt()
+                val gold = 0xFFFFE27A.toInt()
+                val goldDim = 0xFFA6862C.toInt()
+
+                // Vermilion crimson & imperial gold bridge garland lights
+                val phase = tick / 4
+                for (x in 0 until W step 4) {
+                    val spanPos = (x % 34) / 34.0
+                    val drop = (sin(Math.PI * spanPos) * 3.0).roundToInt()
+                    val by = BRIDGE_Y + 2 + drop
+                    val isGold = ((x / 4) and 1) == 0
+                    val lit = ((phase + (x / 4)) and 3) != 0
+                    drawPx(out, x, by, if (isGold) (if (lit) gold else goldDim) else (if (lit) crimson else crimsonDim))
+                }
+
+                // Rooftop marquee alternating crimson / imperial gold lantern glow
+                for (mx in 76 until 95) {
+                    val litGold = ((mx - 76 + tick / 4) and 1) == 0
+                    val col = if (litGold) gold else crimson
+                    drawPx(out, mx, 139, col)
+                    drawPx(out, mx, 140, if (litGold) 0xFFFFC947.toInt() else crimsonDim)
+                }
+
+                // 5 rising Kongming floating sky lanterns
+                for (i in 0 until 5) {
+                    val baseX = when (i) {
+                        0 -> 34
+                        1 -> 72
+                        2 -> 108
+                        3 -> 146
+                        else -> 174
+                    }
+                    val lx = baseX + (sin(tick * 0.11 + i * 2.1) * 3.0).roundToInt()
+                    val ly = 112 - ((tick / 2 + i * 11) % 56)
+                    drawSkyPx(out, lx - 1, ly, crimson)
+                    drawSkyPx(out, lx, ly, crimson)
+                    drawSkyPx(out, lx + 1, ly, crimson)
+                    drawSkyPx(out, lx - 1, ly + 1, crimson)
+                    drawSkyPx(out, lx, ly + 1, gold)
+                    drawSkyPx(out, lx + 1, ly + 1, crimson)
+                    drawSkyPx(out, lx, ly + 2, if (((tick / 2) + i) % 2 == 0) gold else 0xFFFFB84D.toInt())
+                }
+            }
+            PixelCityHoliday.VALENTINE -> {
+                val rose = 0xFFFF78A8.toInt()
+                val roseDim = 0xFF9C4264.toInt()
+                val peach = 0xFFFFC4B0.toInt()
+                val ivory = 0xFFFFF0E8.toInt()
+
+                // Soft rose-gold, blush-peach & ivory bridge garland lights
+                val phase = tick / 5
+                for (x in 0 until W step 4) {
+                    val spanPos = (x % 34) / 34.0
+                    val drop = (sin(Math.PI * spanPos) * 3.0).roundToInt()
+                    val by = BRIDGE_Y + 2 + drop
+                    val slot = (x / 4) % 3
+                    val lit = ((phase + slot) and 3) != 0
+                    val col = when (slot) {
+                        0 -> if (lit) rose else roseDim
+                        1 -> if (lit) peach else roseDim
+                        else -> if (lit) ivory else peach
+                    }
+                    drawPx(out, x, by, col)
+                }
+
+                // Subtle pulsing rose-pink pixel heart motif on rooftop marquee (centered at x = 85)
+                val pulse = (tick / 6) % 2 == 0
+                val heartCol = if (pulse) 0xFFFF78A8.toInt() else 0xFFE65C8E.toInt()
+                for (mx in 76 until 95) {
+                    drawPx(out, mx, 139, 0xFF2E1A2A.toInt())
+                    drawPx(out, mx, 140, 0xFF2E1A2A.toInt())
+                }
+                drawSkyPx(out, 83, 136, heartCol)
+                drawSkyPx(out, 84, 136, heartCol)
+                drawSkyPx(out, 86, 136, heartCol)
+                drawSkyPx(out, 87, 136, heartCol)
+                drawPx(out, 83, 137, heartCol)
+                drawPx(out, 84, 137, ivory)
+                drawPx(out, 85, 137, heartCol)
+                drawPx(out, 86, 137, heartCol)
+                drawPx(out, 87, 137, heartCol)
+                drawPx(out, 84, 138, heartCol)
+                drawPx(out, 85, 138, heartCol)
+                drawPx(out, 86, 138, heartCol)
+                drawPx(out, 85, 139, heartCol)
+
+                // Sparse, calm rising rose-gold firefly sparks above the harbor
+                for (i in 0 until 6) {
+                    val fx = 28 + i * 28 + (sin(tick * 0.12 + i * 1.7) * 5.0).roundToInt()
+                    val fy = 124 - ((tick + i * 9) % 58)
+                    val bright = ((tick / 3 + i) % 3) != 0
+                    drawSkyPx(out, fx, fy, if (bright) rose else peach)
+                }
+            }
+            PixelCityHoliday.SHIVRATRI -> {
+                val diyaBase = 0xFFFF9F3A.toInt()
+                val flameCore = 0xFFFFF2B2.toInt()
+                val flameTip = 0xFFFFC95C.toInt()
+                val mystic = 0xFFC8D6FF.toInt()
+                val mysticDim = 0xFF7B8BB8.toInt()
+
+                // Sacred golden oil-lamp diyas spaced cleanly along bridge parapet (reflect in bay!)
+                for (x in 6 until W step 12) {
+                    val flick = ((tick / 3) + (x / 12)) % 3
+                    drawPx(out, x - 1, BRIDGE_Y + 2, diyaBase)
+                    drawPx(out, x, BRIDGE_Y + 2, diyaBase)
+                    drawPx(out, x + 1, BRIDGE_Y + 2, diyaBase)
+                    drawPx(out, x, BRIDGE_Y + 1, if (flick == 0) flameTip else flameCore)
+                }
+
+                // Serene drifting indigo-silver starlight motes across the upper sky
+                for (i in 0 until 6) {
+                    val mx = 24 + i * 29 + (sin(tick * 0.08 + i * 2.3) * 4.0).roundToInt()
+                    val my = 118 - ((tick / 2 + i * 10) % 56)
+                    val bright = ((tick / 4 + i) and 1) == 0
+                    drawSkyPx(out, mx, my, if (bright) mystic else mysticDim)
+                }
+            }
             else -> Unit
         }
     }
@@ -1296,6 +1568,67 @@ class PixelCityEngine {
                     val ry = cliffProfile[rx] - 5
                     val lit = ((tw + rx) and 1) == 0
                     drawPx(out, rx, ry, if (lit) 0xFFFFF8D6.toInt() else 0xFFFFE680.toInt())
+                }
+            }
+            PixelCityHoliday.SANKRANTI -> {
+                val tw = tick / 4
+                // Warm bonfire amber railing lights on right cliff
+                for (rx in 164..192 step 5) {
+                    val ry = cliffProfile[rx] - 5
+                    val lit = ((tw + rx) and 1) == 0
+                    drawPx(out, rx, ry, if (lit) 0xFFFFD447.toInt() else 0xFFFF8A33.toInt())
+                }
+                // Subtle golden sparks rising near left cliffside pines
+                for (i in 0 until 4) {
+                    val sx = 6 + i * 7 + (((tick / 2) + i) % 3) - 1
+                    val sy = cliffProfile[sx] - 8 - ((tick + i * 5) % 18)
+                    drawPx(out, sx, sy, if (((tick + i) and 1) == 0) 0xFFFFD447.toInt() else 0xFFFF8A33.toInt())
+                }
+            }
+            PixelCityHoliday.REPUBLIC_DAY -> {
+                val tw = tick / 4
+                for (rx in 164..192 step 4) {
+                    val ry = cliffProfile[rx] - 5
+                    val band = ((rx - 164) / 4) % 3
+                    val col = when (band) {
+                        0 -> if (((tw + rx) and 3) != 0) 0xFFFF8A33.toInt() else 0xFFB0581E.toInt()
+                        1 -> if (((tw + rx) and 3) != 0) 0xFFFFF6E5.toInt() else 0xFFB3AA9B.toInt()
+                        else -> if (((tw + rx) and 3) != 0) 0xFF28B86A.toInt() else 0xFF196E41.toInt()
+                    }
+                    drawPx(out, rx, ry, col)
+                }
+            }
+            PixelCityHoliday.LUNAR_NEW_YEAR -> {
+                val tw = tick / 3
+                for (rx in 164..192 step 5) {
+                    val ry = cliffProfile[rx] - 5
+                    val isGold = ((rx / 5 + tw) and 1) == 0
+                    drawPx(out, rx, ry, if (isGold) 0xFFFFE27A.toInt() else 0xFFFF4248.toInt())
+                }
+            }
+            PixelCityHoliday.VALENTINE -> {
+                val tw = tick / 5
+                for (rx in 164..192 step 5) {
+                    val ry = cliffProfile[rx] - 5
+                    val col = when (((rx / 5) + tw) % 3) {
+                        0 -> 0xFFFF78A8.toInt()
+                        1 -> 0xFFFFC4B0.toInt()
+                        else -> 0xFFFFF0E8.toInt()
+                    }
+                    drawPx(out, rx, ry, col)
+                }
+                // Gentle rising blush-gold firefly near right railing
+                val fy = cliffProfile[176] - 10 - (tick % 16)
+                drawPx(out, 176 + ((tick / 3) % 3) - 1, fy, 0xFFFFC4B0.toInt())
+            }
+            PixelCityHoliday.SHIVRATRI -> {
+                val tw = tick / 3
+                for (rx in 164..192 step 7) {
+                    val ry = cliffProfile[rx] - 5
+                    drawPx(out, rx - 1, ry, 0xFFFF9F3A.toInt())
+                    drawPx(out, rx, ry, 0xFFFF9F3A.toInt())
+                    drawPx(out, rx + 1, ry, 0xFFFF9F3A.toInt())
+                    drawPx(out, rx, ry - 1, if (((tw + rx) and 1) == 0) 0xFFFFF2B2.toInt() else 0xFFFFC95C.toInt())
                 }
             }
             else -> Unit

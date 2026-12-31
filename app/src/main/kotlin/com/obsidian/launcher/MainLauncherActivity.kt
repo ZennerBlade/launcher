@@ -85,6 +85,7 @@ import com.obsidian.launcher.ui.theme.pixelcity.LocalPixelCityMotion
 import com.obsidian.launcher.ui.theme.pixelcity.LocalPixelCityRuntimeState
 import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityHoliday
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityLiveWallpaperService
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityMotionState
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityRuntimeState
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityTimeOfDay
@@ -143,7 +144,13 @@ class MainLauncherActivity : ComponentActivity() {
     private val unlockProgressState = mutableFloatStateOf(1f)
     private val thickGlassMotion = ThickGlassMotionState()
     private val pixelCityMotion = PixelCityMotionState()
+    private val isPixelHomeLiveWallpaperState = mutableStateOf(false)
     private var activeUnlockRevealStyle: UnlockRevealStyle = UnlockRevealStyle.NONE
+
+    private fun refreshPixelHomeLiveWallpaperState() {
+        isPixelHomeLiveWallpaperState.value =
+            PixelCityLiveWallpaperService.isActiveHomeLiveWallpaper(this)
+    }
 
     private fun syncUnlockMotionProgress(value: Float) {
         unlockProgressState.floatValue = value
@@ -211,6 +218,7 @@ class MainLauncherActivity : ComponentActivity() {
         // otherwise flashes as SnapshotStartingWindow over our pre-armed Frame 0 on unlock.
         setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
+        refreshPixelHomeLiveWallpaperState()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
@@ -256,6 +264,7 @@ class MainLauncherActivity : ComponentActivity() {
                 val listener = WallpaperManager.OnColorsChangedListener { colors, which ->
                     if ((which and WallpaperManager.FLAG_SYSTEM) != 0) {
                         applyColors(colors)
+                        refreshPixelHomeLiveWallpaperState()
                         wallpaperRefreshTrigger++
                     }
                 }
@@ -428,17 +437,20 @@ class MainLauncherActivity : ComponentActivity() {
                         pixelCityMotion.blimpTasks.value = emptyList()
                     }
                 }
+                val isPixelHomeLiveActive = isPixelHomeLiveWallpaperState.value
                 val pixelRuntimeState = remember(
                     rootSettings.themePixelTime,
                     rootSettings.themePixelWeather,
                     rootSettings.themePixelHoliday,
-                    isPixelOverlayCovering
+                    isPixelOverlayCovering,
+                    isPixelHomeLiveActive
                 ) {
                     PixelCityRuntimeState(
                         timeMode = PixelCityTimeOfDay.fromId(rootSettings.themePixelTime),
                         weather = PixelCityWeather.fromId(rootSettings.themePixelWeather),
                         holidayMode = PixelCityHoliday.fromId(rootSettings.themePixelHoliday),
-                        isPaused = isPixelOverlayCovering
+                        isPaused = isPixelOverlayCovering,
+                        isHomeLiveWallpaperActive = isPixelHomeLiveActive
                     )
                 }
                 CompositionLocalProvider(
@@ -447,9 +459,11 @@ class MainLauncherActivity : ComponentActivity() {
                     LocalPixelCityRuntimeState provides pixelRuntimeState,
                     LocalPixelCityMotion provides (if (activeTheme.id == PIXEL_CITY_THEME_ID) pixelCityMotion else null)
                 ) {
-                val hasOpaqueOverlayBackdrop = activeTheme.wallpaper.overlayBackdrop != null
-                LaunchedEffect(hasOpaqueOverlayBackdrop) {
-                    if (hasOpaqueOverlayBackdrop) {
+                val hasOverlayBackdrop = activeTheme.wallpaper.overlayBackdrop != null
+                val useSystemPixelWallpaper = activeTheme.id == PIXEL_CITY_THEME_ID && isPixelHomeLiveActive
+                val wantsOpaqueBackdropWindow = hasOverlayBackdrop && !useSystemPixelWallpaper
+                LaunchedEffect(wantsOpaqueBackdropWindow) {
+                    if (wantsOpaqueBackdropWindow) {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
                         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF050814.toInt()))
                     } else {
@@ -457,7 +471,7 @@ class MainLauncherActivity : ComponentActivity() {
                         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
                     }
                 }
-                if (hasOpaqueOverlayBackdrop) {
+                if (hasOverlayBackdrop) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -978,6 +992,7 @@ class MainLauncherActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshPixelHomeLiveWallpaperState()
         BiometricSleepLockController.restoreIfNeeded(this, this)
         NotificationBadgeStore.requestRebindIfEnabled(this)
         container.obsidianTodoBridge.refresh()

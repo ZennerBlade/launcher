@@ -88,7 +88,8 @@ data class PixelCityRuntimeState(
     val timeMode: PixelCityTimeOfDay = PixelCityTimeOfDay.AUTO,
     val weather: PixelCityWeather = PixelCityWeather.AUTO,
     val holidayMode: PixelCityHoliday = PixelCityHoliday.AUTO,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    val isHomeLiveWallpaperActive: Boolean = false
 )
 
 val LocalPixelCityRuntimeState = staticCompositionLocalOf { PixelCityRuntimeState() }
@@ -140,6 +141,7 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
     fun syncAndBlit() {
         val cal = Calendar.getInstance()
         val minuteOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val year = cal.get(Calendar.YEAR)
         val month1Based = cal.get(Calendar.MONTH) + 1
         val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH)
         val effectiveTime = runtime.timeMode.resolveEffective(
@@ -151,7 +153,7 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
         if (effectiveTimeState != effectiveTime) effectiveTimeState = effectiveTime
         if (effectiveWeatherState != effectiveWeather) effectiveWeatherState = effectiveWeather
         engine.setEffectiveTime(effectiveTime)
-        val effectiveHoliday = runtime.holidayMode.resolveEffective(month1Based, dayOfMonth)
+        val effectiveHoliday = runtime.holidayMode.resolveEffective(month1Based, dayOfMonth, year)
         val showSanta = runtime.holidayMode.shouldShowSanta(month1Based, dayOfMonth)
         val celestialProgress = runtime.timeMode.computeCelestialProgress(
             minuteOfDay = minuteOfDay,
@@ -174,18 +176,51 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
         frameSeq++
     }
 
-    // Immediate crisp frame on state changes even when paused
-    LaunchedEffect(runtime.timeMode, runtime.weather, runtime.holidayMode, atmosphere) {
-        syncAndBlit()
+    // Immediate crisp frame on state changes even when paused (or lightweight time/weather sync when live wallpaper owns skyline)
+    LaunchedEffect(runtime.isHomeLiveWallpaperActive, runtime.timeMode, runtime.weather, runtime.holidayMode, atmosphere) {
+        if (runtime.isHomeLiveWallpaperActive) {
+            val cal = Calendar.getInstance()
+            val minuteOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+            effectiveTimeState = runtime.timeMode.resolveEffective(
+                minuteOfDay = minuteOfDay,
+                sunriseMin = atmosphere?.sunriseMin,
+                sunsetMin = atmosphere?.sunsetMin
+            )
+            effectiveWeatherState = runtime.weather.resolveEffective(atmosphere?.weather)
+        } else {
+            syncAndBlit()
+        }
     }
 
-    // Discrete 8 FPS CLUT cycling only while resumed & visible
-    LaunchedEffect(isResumed, runtime.isPaused, runtime.timeMode, runtime.weather, runtime.holidayMode, atmosphere) {
+    // Discrete 8 FPS CLUT cycling only while resumed, visible & NOT delegated to the system Live Wallpaper
+    LaunchedEffect(
+        isResumed,
+        runtime.isPaused,
+        runtime.isHomeLiveWallpaperActive,
+        runtime.timeMode,
+        runtime.weather,
+        runtime.holidayMode,
+        atmosphere
+    ) {
         if (!isResumed || runtime.isPaused) return@LaunchedEffect
-        while (true) {
-            delay(125L)
-            engine.advanceTick()
-            syncAndBlit()
+        if (runtime.isHomeLiveWallpaperActive) {
+            while (true) {
+                delay(60_000L)
+                val cal = Calendar.getInstance()
+                val minuteOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                effectiveTimeState = runtime.timeMode.resolveEffective(
+                    minuteOfDay = minuteOfDay,
+                    sunriseMin = atmosphere?.sunriseMin,
+                    sunsetMin = atmosphere?.sunsetMin
+                )
+                effectiveWeatherState = runtime.weather.resolveEffective(atmosphere?.weather)
+            }
+        } else {
+            while (true) {
+                delay(125L)
+                engine.advanceTick()
+                syncAndBlit()
+            }
         }
     }
 
@@ -201,28 +236,39 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
     val pixelMotion = LocalPixelCityMotion.current
 
     Box(modifier = modifier.fillMaxSize()) {
-        // 1. Live indexed palette-cycling pixel skyline
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            // Read frameSeq strictly in draw phase so ticks never trigger recomposition.
-            @Suppress("UNUSED_VARIABLE")
-            val seq = frameSeq
+        // 1. Live indexed palette-cycling pixel skyline (skipped when system Live Wallpaper renders Home)
+        if (!runtime.isHomeLiveWallpaperActive) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                // Read frameSeq strictly in draw phase so ticks never trigger recomposition.
+                @Suppress("UNUSED_VARIABLE")
+                val seq = frameSeq
 
-            val scale = max(size.width / PixelCityEngine.W, size.height / PixelCityEngine.H)
-            val dstW = (PixelCityEngine.W * scale).roundToInt()
-            val dstH = (PixelCityEngine.H * scale).roundToInt()
-            val dstX = ((size.width - dstW) * 0.5f).roundToInt()
-            // Anchor bottom flush so cliff rim + basalt dock zone stay aligned across aspect ratios.
-            val dstY = (size.height - dstH).roundToInt()
+                val scale = max(size.width / PixelCityEngine.W, size.height / PixelCityEngine.H)
+                val dstW = (PixelCityEngine.W * scale).roundToInt()
+                val dstH = (PixelCityEngine.H * scale).roundToInt()
+                val dstX = ((size.width - dstW) * 0.5f).roundToInt()
+                // Anchor bottom flush so cliff rim + basalt dock zone stay aligned across aspect ratios.
+                val dstY = (size.height - dstH).roundToInt()
 
-            val wakeRaw = pixelMotion?.unlockWakeProgress?.floatValue ?: 1f
-            if (wakeRaw < 0.999f) {
-                val zoomP = easeOutCubic((wakeRaw / 0.62f).coerceIn(0f, 1f))
-                val zoomScale = 0.86f + 0.14f * zoomP
-                scale(
-                    scaleX = zoomScale,
-                    scaleY = zoomScale,
-                    pivot = Offset(size.width * 0.5f, size.height * 0.48f)
-                ) {
+                val wakeRaw = pixelMotion?.unlockWakeProgress?.floatValue ?: 1f
+                if (wakeRaw < 0.999f) {
+                    val zoomP = easeOutCubic((wakeRaw / 0.62f).coerceIn(0f, 1f))
+                    val zoomScale = 0.86f + 0.14f * zoomP
+                    scale(
+                        scaleX = zoomScale,
+                        scaleY = zoomScale,
+                        pivot = Offset(size.width * 0.5f, size.height * 0.48f)
+                    ) {
+                        drawImage(
+                            image = imageBitmap,
+                            srcOffset = IntOffset.Zero,
+                            srcSize = IntSize(PixelCityEngine.W, PixelCityEngine.H),
+                            dstOffset = IntOffset(dstX, dstY),
+                            dstSize = IntSize(dstW, dstH),
+                            filterQuality = FilterQuality.None
+                        )
+                    }
+                } else {
                     drawImage(
                         image = imageBitmap,
                         srcOffset = IntOffset.Zero,
@@ -232,15 +278,6 @@ fun PixelCityBackdrop(modifier: Modifier = Modifier) {
                         filterQuality = FilterQuality.None
                     )
                 }
-            } else {
-                drawImage(
-                    image = imageBitmap,
-                    srcOffset = IntOffset.Zero,
-                    srcSize = IntSize(PixelCityEngine.W, PixelCityEngine.H),
-                    dstOffset = IntOffset(dstX, dstY),
-                    dstSize = IntSize(dstW, dstH),
-                    filterQuality = FilterQuality.None
-                )
             }
         }
 

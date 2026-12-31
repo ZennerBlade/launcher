@@ -254,6 +254,7 @@ fun PixelCityAtAGlanceHud(
     }
 
     val minuteOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    val year = cal.get(Calendar.YEAR)
     val month1Based = cal.get(Calendar.MONTH) + 1
     val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH)
 
@@ -263,17 +264,11 @@ fun PixelCityAtAGlanceHud(
         sunsetMin = atmosphere?.sunsetMin
     )
     val effectiveWeather = runtime.weather.resolveEffective(atmosphere?.weather)
-    val effectiveHoliday = runtime.holidayMode.resolveEffective(month1Based, dayOfMonth)
 
     val tempPrefix = atmosphere?.temperatureC?.let { "${it}\u00B0C \u00B7 " }
         ?: if (!hasLocationPermission) "--\u00B0C \u00B7 " else ""
-    val statusPart = when {
-        effectiveHoliday == PixelCityHoliday.CHRISTMAS &&
-            runtime.holidayMode.shouldShowSanta(month1Based, dayOfMonth) -> "MERRY CHRISTMAS"
-        effectiveHoliday == PixelCityHoliday.CHRISTMAS -> "HAPPY HOLIDAYS"
-        effectiveHoliday == PixelCityHoliday.NEW_YEAR -> "HAPPY NEW YEAR"
-        else -> "${effectiveWeather.label.uppercase(Locale.ENGLISH)} ${effectiveTime.label.uppercase(Locale.ENGLISH)}"
-    }
+    val statusPart = runtime.holidayMode.hudLabel(month1Based, dayOfMonth, year)
+        ?: "${effectiveWeather.label.uppercase(Locale.ENGLISH)} ${effectiveTime.label.uppercase(Locale.ENGLISH)}"
     val subtitle = "$tempPrefix$statusPart"
 
     val isDay = effectiveTime == PixelCityTimeOfDay.DAY

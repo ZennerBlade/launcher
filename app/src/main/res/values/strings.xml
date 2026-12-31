@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Obsidian Launcher</string>
-    <string name="pixel_city_wallpaper_label">Nocturne 8-Bit · Distant City</string>
-    <string name="pixel_city_wallpaper_desc">Atmospheric distant pixel-art metropolis with live clouds, rain, snow, and thunderstorms behind your Lock Screen.</string>
+    <string name="pixel_city_wallpaper_label">Nocturne 8-Bit · Live City</string>
+    <string name="pixel_city_wallpaper_desc">Living pixel-art skyline for Home, Recents &amp; Lock Screen — quiet distant vista when locked, full animated city when unlocked.</string>
     <string name="todo_app_name">Obsidian ToDo</string>
     <string name="todo_quick_add_label">Add to Obsidian ToDo</string>
 </resources>

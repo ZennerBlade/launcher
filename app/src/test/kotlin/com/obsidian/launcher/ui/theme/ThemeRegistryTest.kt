@@ -8,7 +8,10 @@ import com.obsidian.launcher.ui.theme.pixelcity.Nocturne8BitTheme
 import com.obsidian.launcher.ui.theme.pixelcity.PIXEL_CITY_THEME_ID
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityAtmosphereStore
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityChrome
+import android.app.WallpaperManager
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityDistantEngine
+import com.obsidian.launcher.ui.theme.pixelcity.PixelCityWallpaperMode
+import com.obsidian.launcher.ui.theme.pixelcity.resolveWallpaperRenderMode
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityEngine
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityHoliday
 import com.obsidian.launcher.ui.theme.pixelcity.PixelCityIconCatalog
@@ -234,19 +237,47 @@ class ThemeRegistryTest {
         assertNull(PixelCityAtmosphereStore.parseIsoMinutesOfDay("invalid"))
 
         assertEquals(PixelCityHoliday.AUTO, PixelCityHoliday.fromId("unknown"))
-        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 20))
-        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 24))
-        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 25))
-        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 26))
-        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 28))
-        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 30))
-        assertEquals(PixelCityHoliday.NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(12, 31))
-        assertEquals(PixelCityHoliday.NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(1, 1))
-        assertEquals(PixelCityHoliday.NONE, PixelCityHoliday.AUTO.resolveEffective(1, 2))
-        assertEquals(PixelCityHoliday.NONE, PixelCityHoliday.AUTO.resolveEffective(6, 15))
-        assertEquals(PixelCityHoliday.NONE, PixelCityHoliday.NONE.resolveEffective(12, 25))
-        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.CHRISTMAS.resolveEffective(6, 15))
-        assertEquals(PixelCityHoliday.NEW_YEAR, PixelCityHoliday.NEW_YEAR.resolveEffective(6, 15))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 20, 2026))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 24, 2026))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 25, 2026))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 26, 2026))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 28, 2026))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.AUTO.resolveEffective(12, 30, 2026))
+        assertEquals(PixelCityHoliday.NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(12, 31, 2026))
+        assertEquals(PixelCityHoliday.NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(1, 1, 2027))
+        assertEquals(PixelCityHoliday.NONE, PixelCityHoliday.AUTO.resolveEffective(1, 2, 2027))
+        assertEquals(PixelCityHoliday.SANKRANTI, PixelCityHoliday.AUTO.resolveEffective(1, 14, 2027))
+        assertEquals(PixelCityHoliday.SANKRANTI, PixelCityHoliday.AUTO.resolveEffective(1, 15, 2027))
+        assertEquals(PixelCityHoliday.REPUBLIC_DAY, PixelCityHoliday.AUTO.resolveEffective(1, 26, 2027))
+        assertEquals(PixelCityHoliday.LUNAR_NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(2, 6, 2027))
+        assertEquals(PixelCityHoliday.LUNAR_NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(2, 7, 2027))
+        assertEquals(PixelCityHoliday.LUNAR_NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(2, 17, 2026))
+        // 2028-01-26 overlaps Republic Day (takes priority); Lunar New Year shows on 2028-01-27
+        assertEquals(PixelCityHoliday.REPUBLIC_DAY, PixelCityHoliday.AUTO.resolveEffective(1, 26, 2028))
+        assertEquals(PixelCityHoliday.LUNAR_NEW_YEAR, PixelCityHoliday.AUTO.resolveEffective(1, 27, 2028))
+        assertEquals(PixelCityHoliday.VALENTINE, PixelCityHoliday.AUTO.resolveEffective(2, 14, 2027))
+        assertEquals(PixelCityHoliday.SHIVRATRI, PixelCityHoliday.AUTO.resolveEffective(3, 6, 2027))
+        assertEquals(PixelCityHoliday.SHIVRATRI, PixelCityHoliday.AUTO.resolveEffective(2, 15, 2026))
+        assertEquals(PixelCityHoliday.SHIVRATRI, PixelCityHoliday.AUTO.resolveEffective(2, 23, 2028))
+        assertEquals(PixelCityHoliday.NONE, PixelCityHoliday.AUTO.resolveEffective(6, 15, 2027))
+        assertEquals(PixelCityHoliday.NONE, PixelCityHoliday.NONE.resolveEffective(12, 25, 2026))
+        assertEquals(PixelCityHoliday.CHRISTMAS, PixelCityHoliday.CHRISTMAS.resolveEffective(6, 15, 2027))
+        assertEquals(PixelCityHoliday.NEW_YEAR, PixelCityHoliday.NEW_YEAR.resolveEffective(6, 15, 2027))
+
+        // HUD labels (including Dec 31 "NEW YEAR'S EVE" split & Jan 14 "LOHRI" split)
+        assertEquals("HAPPY HOLIDAYS", PixelCityHoliday.AUTO.hudLabel(12, 23, 2026))
+        assertEquals("MERRY CHRISTMAS", PixelCityHoliday.AUTO.hudLabel(12, 25, 2026))
+        assertEquals("NEW YEAR'S EVE", PixelCityHoliday.AUTO.hudLabel(12, 31, 2026))
+        assertEquals("HAPPY NEW YEAR", PixelCityHoliday.AUTO.hudLabel(1, 1, 2027))
+        assertEquals("HAPPY NEW YEAR", PixelCityHoliday.NEW_YEAR.hudLabel(12, 31, 2026))
+        assertEquals("LOHRI", PixelCityHoliday.AUTO.hudLabel(1, 14, 2027))
+        assertEquals("MAKAR SANKRANTI", PixelCityHoliday.AUTO.hudLabel(1, 15, 2027))
+        assertEquals("HAPPY REPUBLIC DAY", PixelCityHoliday.AUTO.hudLabel(1, 26, 2027))
+        assertEquals("LUNAR NEW YEAR", PixelCityHoliday.AUTO.hudLabel(2, 6, 2027))
+        assertEquals("VALENTINE'S DAY", PixelCityHoliday.AUTO.hudLabel(2, 14, 2027))
+        assertEquals("MAHA SHIVRATRI", PixelCityHoliday.AUTO.hudLabel(3, 6, 2027))
+        assertNull(PixelCityHoliday.AUTO.hudLabel(6, 15, 2027))
+        assertNull(PixelCityHoliday.NONE.hudLabel(12, 31, 2026))
 
         assertFalse(PixelCityHoliday.AUTO.shouldShowSanta(12, 23))
         assertTrue(PixelCityHoliday.AUTO.shouldShowSanta(12, 24))
@@ -422,5 +453,66 @@ class ThemeRegistryTest {
                 assertTrue(topPixel != bottomPixel)
             }
         }
+    }
+
+    @Test
+    fun allHolidayScenesRenderSafelyOnHomeAndLockScreen() {
+        val homeEngine = PixelCityEngine()
+        val homePixels = IntArray(PixelCityEngine.W * PixelCityEngine.H)
+        val distantEngine = PixelCityDistantEngine()
+        val distantPixels = IntArray(PixelCityDistantEngine.W * PixelCityDistantEngine.H)
+
+        val holidays = PixelCityHoliday.entries.filter { it != PixelCityHoliday.AUTO }
+        for (holiday in holidays) {
+            homeEngine.setEffectiveTime(PixelCityTimeOfDay.NIGHT)
+            homeEngine.renderFrame(
+                outPixels = homePixels,
+                weather = PixelCityWeather.CLEAR,
+                holiday = holiday,
+                showSanta = holiday == PixelCityHoliday.CHRISTMAS,
+                celestialProgress = 0.5f,
+                minuteOfDay = 21 * 60,
+                moonPhase = 0.5f,
+                southernHemisphere = false
+            )
+            homeEngine.advanceTick()
+            assertTrue((homePixels[0] ushr 24) == 0xFF)
+            assertTrue((homePixels[homePixels.size - 1] ushr 24) == 0xFF)
+
+            distantEngine.renderFrame(
+                out = distantPixels,
+                time = PixelCityTimeOfDay.NIGHT,
+                weather = PixelCityWeather.CLEAR,
+                holiday = holiday,
+                moonPhase = 0.5f,
+                southernHemisphere = false
+            )
+            distantEngine.advanceTick()
+            assertTrue((distantPixels[0] ushr 24) == 0xFF)
+            assertTrue((distantPixels[distantPixels.size - 1] ushr 24) == 0xFF)
+        }
+    }
+
+    @Test
+    fun pixelCityLiveWallpaperRenderModeRouting() {
+        val bothFlags = WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+
+        // Preview always showcases the vibrant full close-up city
+        assertEquals(PixelCityWallpaperMode.HOME, resolveWallpaperRenderMode(true, WallpaperManager.FLAG_LOCK, true))
+        assertEquals(PixelCityWallpaperMode.HOME, resolveWallpaperRenderMode(true, WallpaperManager.FLAG_SYSTEM, false))
+
+        // Lock-only binding renders calm distant skyline
+        assertEquals(PixelCityWallpaperMode.DISTANT, resolveWallpaperRenderMode(false, WallpaperManager.FLAG_LOCK, false))
+        assertEquals(PixelCityWallpaperMode.DISTANT, resolveWallpaperRenderMode(false, WallpaperManager.FLAG_LOCK, true))
+
+        // Home-only binding always renders close-up city for Home & Recents
+        assertEquals(PixelCityWallpaperMode.HOME, resolveWallpaperRenderMode(false, WallpaperManager.FLAG_SYSTEM, false))
+        assertEquals(PixelCityWallpaperMode.HOME, resolveWallpaperRenderMode(false, WallpaperManager.FLAG_SYSTEM, true))
+
+        // Combined Home + Lock (or legacy 0 flags) switches dynamically with keyguard state
+        assertEquals(PixelCityWallpaperMode.DISTANT, resolveWallpaperRenderMode(false, bothFlags, true))
+        assertEquals(PixelCityWallpaperMode.HOME, resolveWallpaperRenderMode(false, bothFlags, false))
+        assertEquals(PixelCityWallpaperMode.DISTANT, resolveWallpaperRenderMode(false, 0, true))
+        assertEquals(PixelCityWallpaperMode.HOME, resolveWallpaperRenderMode(false, 0, false))
     }
 }

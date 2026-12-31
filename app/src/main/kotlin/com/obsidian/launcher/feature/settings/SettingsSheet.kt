@@ -21,6 +21,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -155,7 +157,8 @@ fun SettingsSheet(
     val isDefaultHome = remember(refreshTick) { HomeRoleHelper.isDefaultHome(context) }
     val hasColorOsOneKeyLock = remember(refreshTick) { SystemActions.isColorOsOneKeyLockAvailable(context) }
     val canWriteSettings = remember(refreshTick) { HomeRoleHelper.canWriteSettings(context) }
-    val isPixelLiveWallpaperActive = remember(refreshTick) { PixelCityLiveWallpaperService.isActiveLiveWallpaper(context) }
+    val isPixelHomeWallpaperActive = remember(refreshTick) { PixelCityLiveWallpaperService.isActiveHomeLiveWallpaper(context) }
+    val isPixelLockWallpaperActive = remember(refreshTick) { PixelCityLiveWallpaperService.isActiveLockLiveWallpaper(context) }
     val isNotificationAccessEnabled = remember(refreshTick) { NotificationBadgeStore.isListenerEnabled(context) }
     val isIgnoringBattery = remember(refreshTick) { HomeRoleHelper.isIgnoringBatteryOptimizations(context) }
     val hasRefractionAccess = remember(refreshTick) { SystemWallpaperOpticalStore.hasDirectReadPermission(context) }
@@ -606,11 +609,21 @@ fun SettingsSheet(
                                                 }
                                             }
                                         )
+                                        val liveWallpaperSubtitle = when {
+                                            isPixelHomeWallpaperActive && isPixelLockWallpaperActive ->
+                                                "Active on Home, Recents & Lock Screen (0% idle battery)"
+                                            isPixelHomeWallpaperActive ->
+                                                "Active on Home & Recents — apply to Home & Lock for Lock Screen vista"
+                                            isPixelLockWallpaperActive ->
+                                                "Lock Screen only — tap Apply and choose Home & Lock Screen for Recents"
+                                            else ->
+                                                "Apply to Home & Lock Screen so Nocturne 8-Bit appears in Recents & Lock Screen"
+                                        }
                                         SetupChecklistRow(
-                                            title = "Lock Screen Live Vista",
-                                            subtitle = "Animated distant metropolis behind ColorOS Lock Screen (0% idle battery)",
-                                            isComplete = isPixelLiveWallpaperActive,
-                                            actionLabel = if (isPixelLiveWallpaperActive) "Active" else "Apply",
+                                            title = "Live System Wallpaper",
+                                            subtitle = liveWallpaperSubtitle,
+                                            isComplete = isPixelHomeWallpaperActive,
+                                            actionLabel = if (isPixelHomeWallpaperActive) "Active" else "Apply",
                                             onActionClick = {
                                                 val ok = PixelCityLiveWallpaperService.openLiveWallpaperPicker(context)
                                                 if (!ok) {
@@ -637,11 +650,15 @@ fun SettingsSheet(
                                             onSelect = { w -> settingsRepository.update { it.copy(themePixelWeather = w.id) } }
                                         )
                                         val todayCal = remember { java.util.Calendar.getInstance() }
-                                        val activeHolidayToday = PixelCityHoliday.fromId(settings.themePixelHoliday)
-                                            .resolveEffective(
-                                                todayCal.get(java.util.Calendar.MONTH) + 1,
-                                                todayCal.get(java.util.Calendar.DAY_OF_MONTH)
-                                            )
+                                        val todayYear = todayCal.get(java.util.Calendar.YEAR)
+                                        val todayMonth = todayCal.get(java.util.Calendar.MONTH) + 1
+                                        val todayDay = todayCal.get(java.util.Calendar.DAY_OF_MONTH)
+                                        val selectedHolidayMode = PixelCityHoliday.fromId(settings.themePixelHoliday)
+                                        val activeHolidayToday = selectedHolidayMode.resolveEffective(
+                                            todayMonth,
+                                            todayDay,
+                                            todayYear
+                                        )
                                         if (activeHolidayToday == PixelCityHoliday.CHRISTMAS) {
                                             Text(
                                                 text = "Christmas adds cozy snowfall on Clear & Cloudy days",
@@ -683,13 +700,34 @@ fun SettingsSheet(
                                                 }
                                             )
                                         }
-                                        SettingsSegmentRow(
+                                        val activeHolidayHudToday = selectedHolidayMode.hudLabel(
+                                            todayMonth,
+                                            todayDay,
+                                            todayYear
+                                        )
+                                        SettingsChipScrollRow(
                                             title = "Holiday Theme",
                                             options = PixelCityHoliday.entries.toList(),
-                                            selected = PixelCityHoliday.fromId(settings.themePixelHoliday),
+                                            selected = selectedHolidayMode,
                                             labelFor = { it.label },
                                             onSelect = { h -> settingsRepository.update { it.copy(themePixelHoliday = h.id) } }
                                         )
+                                        if (selectedHolidayMode == PixelCityHoliday.AUTO && activeHolidayHudToday != null) {
+                                            val readableEvent = activeHolidayHudToday
+                                                .lowercase(java.util.Locale.ENGLISH)
+                                                .split(" ")
+                                                .joinToString(" ") { word ->
+                                                    word.replaceFirstChar { ch ->
+                                                        if (ch.isLowerCase()) ch.titlecase(java.util.Locale.ENGLISH) else ch.toString()
+                                                    }
+                                                }
+                                            Text(
+                                                text = "Active today: $readableEvent",
+                                                color = activeTheme.surfaces.settingsTextSecondary,
+                                                fontSize = 11.5.sp,
+                                                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+                                            )
+                                        }
                                     }
 
                                     else -> {
@@ -1193,6 +1231,86 @@ private fun ObsidianSwitch(
                     }
                 )
         )
+    }
+}
+
+@Composable
+private fun <T> SettingsChipScrollRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    labelFor: (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    val theme = LocalLauncherTheme.current
+    val palette = theme.palette
+    val surfaces = theme.surfaces
+    val scrollState = rememberScrollState()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = title,
+            color = surfaces.settingsTextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(999.dp))
+                .background(surfaces.settingsControlTrackBg)
+                .border(0.75.dp, surfaces.settingsControlTrackBorder, RoundedCornerShape(999.dp))
+                .horizontalScroll(scrollState)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                val ink by animateColorAsState(
+                    targetValue = if (isSelected) palette.onAccent else surfaces.settingsInactiveInk,
+                    animationSpec = tween(durationMillis = 160),
+                    label = "chipOptionInk"
+                )
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .then(
+                            if (isSelected) {
+                                Modifier.background(
+                                    Brush.verticalGradient(listOf(palette.accent, palette.accentDeep))
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab
+                        ) { onSelect(option) }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = labelFor(option),
+                        color = ink,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
     }
 }
 

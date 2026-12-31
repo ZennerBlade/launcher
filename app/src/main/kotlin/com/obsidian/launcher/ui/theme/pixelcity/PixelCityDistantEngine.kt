@@ -586,13 +586,92 @@ class PixelCityDistantEngine {
             blendPx(out, w.x, w.y, pal.win, if (pal.isDay) 0.14f else (0.28f + 0.18f * w.ph))
         }
 
-        // Subtle New Year distant fireworks over the city
-        if (holiday == PixelCityHoliday.NEW_YEAR) {
-            val fx = 52 + (((tick / 18) * 37) % 90)
-            val fy = 264 + (((tick / 18) * 13) % 14)
-            for (i in FIREWORK_DX.indices) {
-                blendPx(out, fx + FIREWORK_DX[i], fy + FIREWORK_DY[i], 0xFFFFE293.toInt(), 0.52f)
+        // Subtle distant festive accents strictly near the skyline/embankment (y >= 250)
+        when (holiday) {
+            PixelCityHoliday.NEW_YEAR -> {
+                val fx = 52 + (((tick / 18) * 37) % 90)
+                val fy = 264 + (((tick / 18) * 13) % 14)
+                for (i in FIREWORK_DX.indices) {
+                    blendPx(out, fx + FIREWORK_DX[i], fy + FIREWORK_DY[i], 0xFFFFE293.toInt(), 0.52f)
+                }
             }
+            PixelCityHoliday.SANKRANTI -> {
+                // 3 tiny distant diamond kites bobbing near y = 258..272
+                for (i in 0 until 3) {
+                    val kx = when (i) {
+                        0 -> 44
+                        1 -> 98
+                        else -> 152
+                    } + (sin(tick * 0.14 + i * 2.0) * 3f).roundToInt()
+                    val ky = when (i) {
+                        0 -> 262
+                        1 -> 258
+                        else -> 268
+                    } + (sin(tick * 0.18 + i * 1.4) * 2f).roundToInt()
+                    val col = when (i) {
+                        0 -> 0xFFFF8A33.toInt()
+                        1 -> 0xFFFF5286.toInt()
+                        else -> 0xFF38D9C0.toInt()
+                    }
+                    blendPx(out, kx, ky - 1, col, 0.72f)
+                    blendPx(out, kx - 1, ky, col, 0.72f)
+                    blendPx(out, kx, ky, 0xFFFFF4D6.toInt(), 0.75f)
+                    blendPx(out, kx + 1, ky, col, 0.72f)
+                    blendPx(out, kx, ky + 1, col, 0.72f)
+                    blendPx(out, kx, ky + 2, col, 0.45f)
+                }
+                // Warm marigold harbor pinpricks along HORIZON + 1
+                var hx = 10
+                while (hx < W) {
+                    val col = if (((hx / 12) and 1) == 0) 0xFFFFD447.toInt() else 0xFFFF8A33.toInt()
+                    blendPx(out, hx, HORIZON + 1, col, 0.48f)
+                    hx += 12
+                }
+            }
+            PixelCityHoliday.REPUBLIC_DAY -> {
+                // Subtle Saffron / Ivory / Emerald light pinpricks along distant embankment
+                var hx = 6
+                while (hx < W) {
+                    val band = ((hx / 8) % 3)
+                    val col = when (band) {
+                        0 -> 0xFFFF8A33.toInt()
+                        1 -> 0xFFFFF6E5.toInt()
+                        else -> 0xFF28B86A.toInt()
+                    }
+                    blendPx(out, hx, HORIZON + 1, col, 0.54f)
+                    if (hx % 16 == 6) blendPx(out, hx, brY, col, 0.40f)
+                    hx += 8
+                }
+            }
+            PixelCityHoliday.LUNAR_NEW_YEAR -> {
+                // 4 tiny warm golden-crimson Kongming lanterns rising across y = 252..276
+                for (i in 0 until 4) {
+                    val lx = 36 + i * 40 + (sin(tick * 0.12 + i * 1.9) * 2f).roundToInt()
+                    val ly = 276 - ((tick / 2 + i * 7) % 24)
+                    blendPx(out, lx, ly, 0xFFFF4248.toInt(), 0.70f)
+                    blendPx(out, lx, ly + 1, 0xFFFFE27A.toInt(), 0.65f)
+                }
+            }
+            PixelCityHoliday.VALENTINE -> {
+                // Soft rose-gold & blush embankment accent pinpricks
+                var hx = 8
+                while (hx < W) {
+                    val col = if (((hx / 12) and 1) == 0) 0xFFFF78A8.toInt() else 0xFFFFC4B0.toInt()
+                    blendPx(out, hx, HORIZON + 1, col, 0.46f)
+                    hx += 12
+                }
+            }
+            PixelCityHoliday.SHIVRATRI -> {
+                // Serene flickering golden diya points spaced along distant waterfront embankment
+                var hx = 10
+                while (hx < W) {
+                    val flick = ((tick / 4) + (hx / 14)) % 3
+                    val col = if (flick == 0) 0xFFFFC95C.toInt() else 0xFFFFF2B2.toInt()
+                    blendPx(out, hx, HORIZON + 1, col, 0.60f)
+                    hx += 14
+                }
+            }
+            else -> Unit
         }
 
         // 10. Continuous distant waterfront embankment + calm harbor shimmer (zero vertical comb legs)
